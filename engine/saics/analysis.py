@@ -554,7 +554,8 @@ def analyze(folder: Path, triage_report: Path | None = None, workers: int = 3, l
     groups: dict = {}
     names = _group_names(triage_report)
     for e in entries:
-        g = groups.setdefault(e.group, {"name": names.get(e.group, e.group), "tracks": []})
+        # A song added after the triage has no reviewed group name: name it after its file, not its id.
+        g = groups.setdefault(e.group, {"name": names.get(e.group) or Path(e.file).stem, "tracks": []})
         g["tracks"].append({"id": e.id, "version": e.version})
     lib = Library(generated=time.strftime("%Y-%m-%dT%H:%M:%S"), tracks=entries,
                   groups={k: LibraryGroup(**v) for k, v in groups.items()})  # fmt: skip
