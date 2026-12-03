@@ -318,6 +318,10 @@ def run_eval(args) -> int:
             from saics.round5 import report_round5
 
             md += "\n\n## Round 5: level matching at portals\n\n" + report_round5(root)
+        if (root / "round6" / "manifest.json").exists():
+            from saics.round6 import report_round6
+
+            md += "\n\n## Round 6: can Gemini fix near-miss portals?\n\n" + report_round6(root)
         (root / "report.md").write_text(md + "\n", encoding="utf-8")
         print(md)
         return 0
