@@ -1,4 +1,5 @@
 import { parseBundle, type Bundle } from "../core/bundle";
+import { parseJukeboxIndex, type JukeboxIndex } from "../core/jukebox";
 import { parseGraph, type PortalGraph } from "../core/mixWalk";
 import type { Source } from "./source";
 
@@ -22,6 +23,7 @@ export interface SongGroup {
 export interface Library {
   tracks: Track[];
   graph: PortalGraph | null;
+  jukebox: JukeboxIndex | null; // .saics/jukebox.json: where each song's final stretch starts
   source: Source;
   bundle(t: Track): Promise<Bundle | null>;
 }
@@ -51,6 +53,7 @@ function parseCsvLine(line: string): string[] {
 export async function loadLibrary(source: Source): Promise<Library> {
   const lib = JSON.parse((await source.text(".saics/library.json")) ?? '{"tracks":[],"groups":{}}');
   const graph = parseGraph((await source.text(".saics/portals.json")) ?? "");
+  const jukebox = parseJukeboxIndex((await source.text(".saics/jukebox.json")) ?? "");
   const names: Record<string, { name?: string }> = lib.groups ?? {};
   const meta = new Map<string, { id: string; group: string; version: string; cls: string }>();
   for (const t of lib.tracks ?? []) meta.set(t.file, { id: t.id, group: t.group, version: t.version, cls: t.class });
@@ -90,6 +93,7 @@ export async function loadLibrary(source: Source): Promise<Library> {
   return {
     tracks,
     graph,
+    jukebox,
     source,
     bundle(t: Track) {
       if (!t.id) return Promise.resolve(null);

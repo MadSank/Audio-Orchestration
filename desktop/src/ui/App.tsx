@@ -158,6 +158,7 @@ export function App() {
       : s.next ? `${s.next.kind === "portal" ? "Portal" : s.next.kind === "back" ? "Back" : "Cut"} in ${s.next.inBars} ${s.next.inBars === 1 ? "bar" : "bars"}: ${displayName(s.next.title).title}`
       : t && s.jumpPoints == null ? "Not analysed · plays straight through"
       : s.forever && s.jumpPoints === 0 ? "Forever · no loop points in this song"
+      : s.jukebox ? `Jukebox · slot ${s.jukebox.slot} · ${s.forever ? "Forever" : `play ${Math.min(s.jukebox.done + 1, s.jukebox.completions)} of ${s.jukebox.completions}`}`
       : s.forever ? `Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}`
       : s.station ?? "");
 
@@ -230,7 +231,7 @@ export function App() {
           </div>
         ) : null}
       </main>
-      <Side player={player} tracks={lib.tracks} current={t} />
+      <Side player={player} tracks={lib.tracks} graph={lib.graph} current={t} />
       <aside className="obi" aria-hidden="true" style={crossing ? { transform: `translateX(${obiShift(p, u)}px)` } : undefined}>
         <div className="obi-title">{crossing ? (landed(p) ? crossing.to : crossing.from) : name.title}</div>
         <div className="mono">

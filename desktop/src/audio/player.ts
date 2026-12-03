@@ -1,8 +1,10 @@
 import { barAt, barTimes, type Bundle } from "../core/bundle";
 import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
+import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
 import { MixWalk, Seams, type Move } from "../core/mixWalk";
 import { Rng } from "../core/rng";
 import type { Library, Track } from "./library";
+import { Plans } from "./plans";
 
 /**
  * The desktop player: the phone engine (Engine.kt) on Web Audio. Each song is decoded whole, and
@@ -14,7 +16,8 @@ const SEAM_S = 0.03; // render.py's 30 ms seam crossfade, centred on the downbea
 const SWITCH_S = 0.05; // a song picked by hand, a version, a cut
 const MAX_BOOST_DB = 10;
 const KEEP_DECODED = 4; // whole songs in memory (about 90 MB each as float audio)
-export const STATIONS = ["Infinite Ride", "Late Night", "Liked"] as const;
+export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox"] as const;
+export const JUKEBOX = 3; // the Planned Jukebox: pinned songs, bridges planned between them
 
 interface Loaded {
   track: Track;
@@ -55,6 +58,7 @@ export interface PlayerState {
   bpm: number;
   camelot: string;
   next: { kind: string; title: string; inBars: number; atBar: number } | null;
+  jukebox: { slot: number; done: number; completions: number; plan: JukeboxPlan | null } | null;
 }
 
 const dbToGain = (db: number) => 10 ** (Math.max(-30, Math.min(MAX_BOOST_DB, db)) / 20);
@@ -65,6 +69,11 @@ export class Player {
   private lib: Library | null = null;
   private byId = new Map<string, Track>();
   private mix: MixWalk | null = null;
+  private juke: JukeboxWalk | null = null;
+  private jukeOn = false;
+  private jukeSkip: boolean | null = null; // Next pressed while the Jukebox's song was still loading (true: x2)
+  private songStartMs = 0;
+  private plans: Plans | null = null;
   private mixOn = false;
   private entered = false;
   private stationIndex = -1;
@@ -114,6 +123,12 @@ export class Player {
     this.lib = lib;
     this.byId = new Map(lib.tracks.filter((t) => t.id).map((t) => [t.id, t]));
     this.mix = lib.graph ? new MixWalk(lib.graph, new Rng()) : null;
+    this.juke = null;
+    this.jukeOn = false;
+    if (lib.graph) {
+      this.plans ??= new Plans();
+      this.plans.setLibrary(lib.graph, lib.jukebox);
+    }
     if (this.mix) {
       this.mix.forever = this.forever;
       this.mix.blocked = (id) => this.isBad(this.byId.get(id)?.file);
@@ -126,7 +141,12 @@ export class Player {
   }
 
   private get mixActive(): boolean {
-    return !!this.mix && (this.mixOn || this.forever);
+    return this.jukeOn ? !!this.juke : !!this.mix && (this.mixOn || this.forever);
+  }
+
+  /** The walk deciding across songs: the Jukebox's, else the Infinite Ride's. */
+  private get walker(): MixWalk | JukeboxWalk | null {
+    return this.jukeOn ? this.juke : this.mix;
   }
 
   state(): PlayerState {
@@ -138,12 +158,13 @@ export class Player {
       playing: this.playing,
       loading: this.loading,
       forever: this.forever,
-      station: this.stationIndex >= 0 ? STATIONS[this.stationIndex] : null,
+      station: this.jukeOn ? STATIONS[JUKEBOX] : this.stationIndex >= 0 ? STATIONS[this.stationIndex] : null,
       jumps: this.jumps,
       jumpPoints: L ? (L.bundle ? L.bundle.jumps.length : null) : null,
       bpm: L?.bundle?.bpm ?? 0,
       camelot: L?.bundle?.camelot ?? "",
-      next: p && this.mixOn ? { kind: p.kind, title: this.byId.get(p.to)?.title ?? "", inBars: Math.max(0, p.at - bar), atBar: p.at } : null,
+      next: p && (this.mixOn || this.jukeOn) ? { kind: p.kind, title: this.byId.get(p.to)?.title ?? "", inBars: Math.max(0, p.at - bar), atBar: p.at } : null,
+      jukebox: this.jukeOn && this.juke ? { slot: this.juke.slot, done: this.juke.done, completions: this.juke.completions, plan: this.juke.plan } : null,
     };
   }
 
@@ -187,6 +208,7 @@ export class Player {
       this.decoded.delete(t.file);
       this.bad.set(t.file, Date.now() + 2 * 60_000); // a passing failure: try again later
       this.mix?.markBad(t.id);
+      this.juke?.markBad(t.id);
       this.emit({ type: "error", message: `Couldn't play ${t.title}` });
     });
     this.decoded.set(t.file, p);
@@ -299,9 +321,10 @@ export class Player {
   private decide(boundary: number): void {
     const L = this.live!.loaded;
     const n = L.barT!.length - 1;
-    if (this.mixActive && this.entered && this.mix) {
-      const d = this.mix.step(boundary);
-      this.plan = this.mixOn ? this.mix.peek(boundary) : null;
+    const w = this.walker;
+    if (this.mixActive && this.entered && w) {
+      const d = w.step(boundary);
+      this.plan = this.mixOn || this.jukeOn ? w.peek(boundary) : null;
       if (this.plan) {
         const t = this.byId.get(this.plan.to);
         if (t) void this.load(t).catch(() => {});
@@ -331,7 +354,7 @@ export class Player {
 
   private repeatOne(): void {
     const L = this.live!.loaded;
-    this.mix?.repeatOne();
+    if (!this.jukeOn) this.mix?.repeatOne(); // the Jukebox's walk has already counted the completion
     L.walk?.repeatOne();
     const when = this.when(L.buffer.duration) + REPEAT_ONE_GAP_S;
     this.seam(L, when, 0, 0, { why: "repeat" });
@@ -415,7 +438,8 @@ export class Player {
     }
     if (songChanged) {
       this.jumps = 0;
-      if (prev && this.entered) this.mix?.left();
+      if (prev && this.entered) this.walker?.left();
+      this.songStartMs = performance.now();
       this.entered = false;
       L.walk?.newVisit();
       const i = this.queue.indexOf(L.track);
@@ -424,14 +448,21 @@ export class Player {
         this.emit({ type: "portal", kind: seg.move?.kind ?? "cut", title: L.track.title, pair: seg.move?.kind === "portal" ? seg.move.pair : "" });
       }
       const g = this.lib?.graph?.get(L.track.id);
-      if (this.mix && g && L.bundle && L.barT && this.mixActive) {
+      const w = this.walker;
+      if (w && g && L.bundle && L.barT && this.mixActive) {
         const landBar = seg.move ? seg.move.toBar : L.barT ? Math.max(0, barAt(L.barT, seg.offset)) : 0;
-        this.mix.enter(g, L.barT, L.bundle.sections, L.bundle.jumps, L.bundle.outroBar, L.bundle.loopable && !L.track.notLoopable,
+        w.enter(g, L.barT, L.bundle.sections, L.bundle.jumps, L.bundle.outroBar, L.bundle.loopable && !L.track.notLoopable,
           landBar, seg.came ?? null, seg.cameOffset ?? 0);
         this.entered = true;
       }
       this.lastBar = -2;
       this.updateMedia();
+      // A Next pressed while this song was loading: now it can skip, once.
+      if (this.jukeSkip != null && this.jukeOn && this.entered && this.juke?.current === L.track.id) {
+        const hard = this.jukeSkip;
+        this.jukeSkip = null;
+        this.jukeNext(hard);
+      }
     }
     this.emit();
   }
@@ -461,6 +492,8 @@ export class Player {
     this.queue = this.lib.tracks;
     this.index = this.queue.indexOf(t);
     this.mixOn = false;
+    this.jukeOn = false;
+    this.jukeSkip = null;
     this.stationIndex = -1;
     if (this.mix) this.mix.pool = null;
     void this.startNow(t);
@@ -468,7 +501,7 @@ export class Player {
 
   /** A station: one version per song, shuffled, walked as an Infinite Ride. */
   startStation(i: number): void {
-    if (!this.lib) return;
+    if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
     const all = this.lib.tracks;
     let pool = i === 1 ? all.filter((t) => t.version.includes("slowed")) : i === 2 ? all.filter((t) => this.liked.has(t.file)) : all;
     if (!pool.length) pool = all;
@@ -484,6 +517,8 @@ export class Player {
     this.index = 0;
     this.stationIndex = i;
     this.mixOn = true;
+    this.jukeOn = false;
+    this.jukeSkip = null;
     if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
     void this.startNow(queue[0]);
   }
@@ -518,6 +553,12 @@ export class Player {
     if (!L || !this.lib) return;
     const bar = L.barT ? barAt(L.barT, this.position()) : -1;
     if (this.pending && this.pending.why === "jump") this.cancelPending();
+    if (this.jukeOn && this.juke) {
+      // Into the next slot's song; before the song has started, once it does.
+      if (this.entered && this.juke.current === L.track.id) this.jukeNext(hard);
+      else this.jukeSkip = hard;
+      return;
+    }
     if (!(hard && this.forever) && this.mixActive && this.entered && this.mix) {
       const m = this.mix.nextNow(bar);
       if (m) {
@@ -540,10 +581,38 @@ export class Player {
     if (nxt) void this.startNow(nxt, "skip");
   }
 
+  /** Jukebox Next: a portal into the next slot's song within two bars, else a cut on the phrase (x2: the next downbeat). */
+  private jukeNext(hard: boolean): void {
+    const L = this.live?.loaded;
+    const j = this.juke;
+    if (!L?.barT || !j) return;
+    const m = j.skip(barAt(L.barT, this.position()), hard);
+    if (!this.byId.has(m.to)) {
+      j.markBad(m.to); // not in this folder: plan around it
+      return;
+    }
+    void this.issueMove(m);
+  }
+
   /** Previous: the song before when it has only just started, else from the top. */
   previous(): void {
     const L = this.live?.loaded;
     if (!L) return;
+    if (this.jukeOn && this.juke && this.entered && this.juke.current === L.track.id) {
+      // Within 5 s of the song starting: the previous slot's song (slot 1: from the top).
+      const since = (performance.now() - this.songStartMs) / 1000;
+      this.songStartMs = performance.now();
+      if (since < 5) {
+        const id = this.juke.back();
+        const t = this.byId.get(id);
+        if (id !== L.track.id && t) return void this.startNow(t, "skip");
+      } else this.juke.restart();
+      this.cancelPending();
+      L.walk?.reset(0);
+      this.seam(L, this.ctx.currentTime + 0.06, 0, SWITCH_S, { why: "start" });
+      this.lastBar = -2;
+      return;
+    }
     if (this.position() < 5 && this.index > 0 && !this.mixOn) {
       void this.startNow(this.queue[this.index - 1], "skip");
       return;
@@ -557,6 +626,7 @@ export class Player {
   toggleForever(): void {
     this.forever = !this.forever;
     if (this.mix) this.mix.forever = this.forever;
+    if (this.juke) this.juke.forever = this.forever;
     if (!this.forever && this.pending?.why === "jump") this.cancelPending();
     localStorage.setItem("saics.forever", String(this.forever));
     // Re-enter the walk so the change counts from the next bar.
@@ -571,8 +641,9 @@ export class Player {
     if (!L) return;
     const g = this.lib?.graph?.get(L.track.id);
     this.entered = false;
-    if (this.mix && g && L.bundle && L.barT && this.mixActive) {
-      this.mix.enter(g, L.barT, L.bundle.sections, L.bundle.jumps, L.bundle.outroBar, L.bundle.loopable && !L.track.notLoopable, bar, null);
+    const w = this.walker;
+    if (w && g && L.bundle && L.barT && this.mixActive) {
+      w.enter(g, L.barT, L.bundle.sections, L.bundle.jumps, L.bundle.outroBar, L.bundle.loopable && !L.track.notLoopable, bar, null);
       this.entered = true;
     }
   }
@@ -620,6 +691,90 @@ export class Player {
     }
     this.reenter(bar);
     this.lastBar = -2;
+    this.emit();
+  }
+
+  // ── the Planned Jukebox ─────────────────────────────────────────────────────
+
+  /** The saved plan: pins by file (slot -> file), and how many times each song plays through. */
+  jukeboxSaved(): { pins: Map<number, string>; completions: number } {
+    try {
+      const o = JSON.parse(localStorage.getItem("saics.jukebox") ?? "{}");
+      return { pins: new Map(Object.entries<string>(o.pins ?? {}).map(([k, v]) => [Number(k), v])), completions: o.completions ?? 2 };
+    } catch {
+      return { pins: new Map(), completions: 2 };
+    }
+  }
+
+  private saveJukebox(pins: Map<number, string>, completions: number): void {
+    localStorage.setItem("saics.jukebox", JSON.stringify({ pins: Object.fromEntries(pins), completions }));
+  }
+
+  /** Songs the PC can play: analysed files in this folder that aren't failing. */
+  private jukePool(): Set<string> {
+    return new Set((this.lib?.tracks ?? []).filter((t) => t.id && !this.isBad(t.file)).map((t) => t.id));
+  }
+
+  private jukeExclude(): Set<string> {
+    const pool = this.jukePool();
+    return new Set([...(this.lib?.graph?.keys() ?? [])].filter((id) => !pool.has(id)));
+  }
+
+  /** Pins by file (what's saved) as pins by analysis id (what the planner takes); a song no longer here drops out. */
+  private pinIds(pins: Map<number, string>): Pins {
+    const byFile = new Map((this.lib?.tracks ?? []).filter((t) => t.id).map((t) => [t.file, t.id]));
+    return new Map([...pins].flatMap(([slot, file]) => (byFile.has(file) ? [[slot, byFile.get(file)!] as [number, string]] : [])));
+  }
+
+  /** A plan to show (nothing plays). Rejects with PlanError when the pins can't be planned. */
+  planJukebox(pins: Map<number, string>, completions: number): Promise<JukeboxPlan> {
+    if (!this.plans || !this.lib?.graph) return Promise.reject(new PlanError("No portals in this folder yet: analyse it on the laptop."));
+    return this.plans.plan(this.pinIds(pins), completions, this.jukeExclude());
+  }
+
+  /** Start the Jukebox: the plan for `pins` (none: Blind), from slot 1. */
+  async startJukebox(pins: Map<number, string>, completions: number): Promise<void> {
+    const lib = this.lib;
+    const graph = lib?.graph;
+    if (!lib || !graph || !this.plans) throw new PlanError("No portals in this folder yet: analyse it on the laptop.");
+    if (pins.size) this.saveJukebox(pins, completions);
+    const ids = this.pinIds(pins);
+    const plan = ids.size ? await this.plans.plan(ids, completions, this.jukeExclude()) : null;
+    const pool = this.jukePool();
+    let first = plan?.slots[0]?.track ?? null;
+    if (!first) {
+      const songs = [...pool].filter((id) => graph.get(id)?.walkable);
+      first = songs[Math.floor(Math.random() * songs.length)] ?? null;
+    }
+    const t = first ? this.byId.get(first) : undefined;
+    if (!first || !t) throw new PlanError("No analysed songs to play.");
+    const w = new JukeboxWalk(graph, lib.jukebox, plan, completions, new Rng(), [60, 120], first);
+    w.pool = pool;
+    w.blocked = (id) => this.isBad(this.byId.get(id)?.file);
+    w.forever = this.forever;
+    this.juke = w;
+    this.jukeOn = true;
+    this.jukeSkip = null;
+    this.mixOn = false;
+    this.stationIndex = JUKEBOX;
+    this.queue = [t];
+    this.index = 0;
+    this.bad.delete(t.file);
+    await this.startNow(t);
+    // The same song was already playing: no song change to enter the walk, so enter it here.
+    if (this.juke === w && w.current == null && this.live?.loaded.track === t) this.reenter(0);
+  }
+
+  /** Mid-ride: re-plan every slot after the one playing; the song playing carries on. */
+  async replanJukebox(pins: Map<number, string>, completions: number): Promise<void> {
+    const j = this.juke;
+    if (!this.jukeOn || !j || !this.plans || !this.lib?.graph) return this.startJukebox(pins, completions);
+    this.saveJukebox(pins, completions);
+    j.completions = completions;
+    const job = j.replanJob(this.pinIds(pins));
+    if (!job) return;
+    const plan = await this.plans.plan(job.keep, job.completions, job.exclude, [job.slot, job.track, job.land]);
+    j.applyPlan(job, plan); // dropped if the song changed meanwhile
     this.emit();
   }
 

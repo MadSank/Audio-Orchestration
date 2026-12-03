@@ -123,3 +123,24 @@ button { font: inherit; color: inherit; }
 .welcome-inner { max-width: 560px; display: flex; flex-direction: column; gap: 18px; }
 .welcome h1 { font-family: var(--serif); font-weight: 800; font-size: 64px; line-height: 1.02; margin: 0; }
 .welcome p { color: var(--paper-dim); font-size: 19px; margin: 0; line-height: 1.45; }
+
+/* ── the Planned Jukebox (Plan.tsx) ────────────────────────────────────── */
+.plan { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; }
+.plan-title { font-size: 40px; line-height: 1.02; margin: 0; }
+.plan-line { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.plan-line .word { padding: 2px 8px; }
+.plan-rows { list-style: none; margin: 4px 0; padding: 0; }
+.plan-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; }
+.plan-row .row-title { color: var(--paper-dim); }
+.plan-row.pinned .row-title { color: var(--paper); font-size: 20px; }
+.plan-row.pinned > span > .row-note:first-of-type, .plan-row.pinned .plan-slot { color: var(--vermilion); }
+.plan-row.now { opacity: 0.55; }
+.plan-slot { font-size: 20px; text-align: right; }
+.row-note.portal { color: var(--paper); }
+.row-note.cut { color: var(--unread); }
+.plan-moves { display: flex; gap: 4px; }
+.plan-moves .word { padding: 2px 6px; }
+.plan-bar { display: flex; justify-content: space-between; }
+.plan-error { color: var(--vermilion); margin: 0; font-size: 17px; }
+.plan-empty { color: var(--paper-dim); margin: 6px 0; font-size: 18px; line-height: 1.4; }
+.plan-found { grid-template-columns: minmax(0, 1fr); }
