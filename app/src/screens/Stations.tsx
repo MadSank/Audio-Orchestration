@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, Vibration, View } from "react-native";
+import { Alert, Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, Vibration, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -16,6 +16,7 @@ const STOPS: Stop[] = [
   { name: "Vinyl Ride", line: "The same walk, on a turntable", index: 1 },
   { name: "Late Night", line: "Slowed and reverb", index: 2 },
   { name: "Liked", line: "Only the songs you hearted", index: 3 },
+  { name: "Jukebox", line: "Pin songs to their turn; bridges flow into them", index: 4 },
   { name: "Forever", line: "Stay in this song, and loop it seamlessly", index: -1 },
 ];
 const STEP = 26; // degrees between names on the rim
@@ -114,7 +115,15 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
     if (stop.index < 0) {
       SaicsPlayer.toggleForever();
     } else if (stop.index === stationIndex && state?.title) {
-      router.push("/now-playing");
+      router.push(stop.index === 4 ? "/plan" : "/now-playing");
+    } else if (stop.index === 4) {
+      Alert.alert("Jukebox", "Plan your songs, or go in blind?", [
+        { text: "Plan", onPress: () => router.push("/plan") },
+        { text: "Blind", onPress: () => {
+          SaicsPlayer.startJukebox([], state?.jukeboxCompletions ?? 2).catch(() => {});
+          router.push("/now-playing");
+        } },
+      ]);
     } else {
       SaicsPlayer.startStation(stop.index).catch(() => {});
       router.push("/now-playing");

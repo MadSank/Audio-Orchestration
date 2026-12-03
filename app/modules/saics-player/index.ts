@@ -57,6 +57,34 @@ export interface PortalGroup {
   camelot: string;
 }
 
+/** One slot of a Planned Jukebox: a pinned song or a bridge, and its hand-off into the next slot. */
+export interface JukeboxRow {
+  slot: number;
+  trackId: string;
+  uri: string | null;
+  title: string;
+  pinned: boolean;
+  bpm: number;
+  camelot: string;
+  /** Into the next slot; null on the last planned slot. */
+  handoff: "portal" | "cut" | null;
+  score: number;
+}
+
+export interface JukeboxState {
+  slot: number;
+  /** Completions finished in the song playing. */
+  done: number;
+  completions: number;
+  repeats: boolean;
+  plan: JukeboxRow[] | null;
+}
+
+export interface JukeboxPin {
+  uri: string;
+  slot: number;
+}
+
 export interface PlayerState {
   isPlaying: boolean;
   title: string | null;
@@ -92,6 +120,11 @@ export interface PlayerState {
   /** Forever jumps taken in this song. */
   jumps?: number;
   nextPortal?: NextPortal | null;
+  /** The Planned Jukebox while its station plays. */
+  jukebox?: JukeboxState | null;
+  /** The saved plan: slot (as a string) -> song uri. */
+  jukeboxPins?: Record<string, string>;
+  jukeboxCompletions?: number;
 }
 
 export interface Analysis {
@@ -166,6 +199,10 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   hold(on: boolean): Promise<void>;
   getPortalsFrom(trackId: string): Promise<PortalGroup[]>;
   startStation(index: number): Promise<void>;
+  /** The plan these pins give, one row per slot (rejects with a reason for pins that can't be planned). */
+  planJukebox(pins: JukeboxPin[], completions: number): Promise<JukeboxRow[]>;
+  /** Start the Jukebox (no pins: Blind); while it plays, re-plan after the song playing. */
+  startJukebox(pins: JukeboxPin[], completions: number): Promise<void>;
   playTrack(uri: string): Promise<void>;
   togglePlay(): Promise<void>;
   next(): Promise<void>;
@@ -185,7 +222,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
 const SaicsPlayer = requireNativeModule<SaicsPlayerModule>("SaicsPlayer");
 export default SaicsPlayer;
 
-export const STATIONS = ["Infinite Ride", "Vinyl Ride", "Late Night", "Liked"] as const;
+export const STATIONS = ["Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox"] as const;
+export const JUKEBOX = 4;
 
 export function addListener<K extends keyof Events>(name: K, fn: Events[K]): EventSubscription {
   return SaicsPlayer.addListener(name, fn);

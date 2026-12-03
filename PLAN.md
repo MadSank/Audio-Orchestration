@@ -630,6 +630,16 @@ Each edge stores its score breakdown and its **chosen transition style**:
 - [ ] Vinyl (port `Vinyl.kt` to an AudioWorklet, matching the frozen chain), Ride mode, the Versions rings
 - [ ] Chrome's MP3 decoding may trim the encoder delay differently from ffmpeg: measure jump seams on the PC
 
+### P11 — Planned Jukebox (owner, 2026-12-03)
+Design: `docs/superpowers/specs/2026-12-03-planned-jukebox-design.md`; plan: `docs/superpowers/plans/2026-12-03-planned-jukebox.md`.
+- A new station, **Jukebox**: each song plays with its Forever jumps; reaching its end is a completion (back to its top, every jump allowed again). After N completions (default 2, 1-5) the song is over. Portals are used only for hand-offs.
+- Starting it asks **Plan** or **Blind**. Plan: pin songs (exact files) to slots; slots count songs, and a skip counts. Two pins need a song between them. The planner fills the other slots with bridges, portal-first, else a cut between close tempos and keys, on the song's final stretch (after its last jump-back) so a song always sounds finished. Moving a pin re-plans after the song playing.
+- [x] `engine/saics/jukebox.py`: planner (beam search over file and landing bar), walk, `saics plan "<folder>" --pin "<name>=<slot>"`. 3 pins up to slot 8 plan in 2.5 s on the 502-song library.
+- [x] `.saics/jukebox.json` (`saics.jukebox/1`): per-song final stretch, cut bar, bar length. Written by `saics portals` and `saics jukebox-index`; without it the phone plans with the whole song.
+- [x] Phone: `Jukebox.kt` mirrors `jukebox.py` (27 JVM tests, the Python cases one-for-one); Engine drives it through `SongWalk`; Next skips into the planned song, Previous restarts (within 5 s: back a slot), Forever holds the song; "Next: <title>" before a pinned song; plan and slot saved for resumption; Plan screen (`app/src/app/plan.tsx`).
+- [x] Checked on the phone (2026-12-03, media-session Next/Previous as the helmet sends them): Plan screen pins and live re-plans; Start plays slot 1; Next lands slot 2's pinned song, then slot 3's bridge, about 5 s after the press; a second press before landing aims at the same slot; moving a pin mid-song re-plans the slots ahead without touching the song playing; Previous restarts; pins survive an app restart. Not yet watched on the phone: two full completions before a hand-off (covered by JVM tests).
+- [ ] PC app port (`desktop/`).
+
 ### P9 — Virtual radio jockey (RJ): **DROPPED** (owner, 2026-11-06: "not worth it"; the idea below is kept for the record only; research in `docs/research/2026-11-03-mix-web-and-radio-jockey.md`)
 A spoken host that knows the time, the weather and the route, and talks like a DJ who is looping songs by hand, to keep the rider awake.
 

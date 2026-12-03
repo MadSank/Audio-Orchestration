@@ -112,8 +112,13 @@ class Engine(private val context: Context, private val listener: Listener) {
   private var skipTo: String? = null // a skip's target: it arrives with the two hands, like a portal
 
   // Mix Web (P4a).
-  private var graph: PortalGraph? = null
+  @Volatile private var graph: PortalGraph? = null
   private var mix: MixWalk? = null
+  // Planned Jukebox: on while its station plays (null otherwise); the walk the engine asks then.
+  @Volatile private var jukeIndex: JukeboxIndex? = null
+  private var juke: JukeboxWalk? = null
+  private var jukeAnnounced = "" // "slot|done" whose "Next: <pinned song>" was said
+  private val walker: SongWalk? get() = juke ?: mix
   private var mixOn = false // a station is walking the graph (plain queue otherwise)
   private var pool: Set<String>? = null
   private var byTrack: Map<String, Song> = emptyMap()
@@ -156,6 +161,63 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
     loaded.forEach { it?.entered = false }
     log("portal graph: ${graph?.tracks?.size ?: 0} songs")
+  }
+
+  /** `.saics/jukebox.json`; null or unreadable: the Jukebox plans with the whole song. */
+  fun setJukeboxIndex(uri: Uri?) = post {
+    jukeIndex = uri?.let { readText(it) }?.let { JukeboxIndex.parse(it) }
+    log("jukebox index: ${jukeIndex?.tracks?.size ?: 0} songs")
+  }
+
+  /** A plan for the Plan screen (any thread). Throws IllegalArgumentException for bad pins. */
+  fun planJukebox(pins: Map<Int, String>, completions: Int): JukeboxPlan {
+    val g = graph ?: throw IllegalArgumentException("No portals yet: run the PC analysis and rescan the folder")
+    return JukeboxPlanner(g, jukeIndex, emptySet()).plan(pins, completions)
+  }
+
+  /**
+   * Planned Jukebox on/off. [pins] (slot -> track id) are planned here, on the scheduler thread,
+   * so a graph that is still loading is ready; empty pins: Blind. [from] = (slot, track id) resumes
+   * a saved ride mid-plan. The caller then starts the plan's first song with [setQueue].
+   */
+  fun setJukebox(
+    on: Boolean, pins: Map<Int, String> = emptyMap(), completions: Int = JukeboxPlanner.COMPLETIONS,
+    from: Pair<Int, String>? = null, onPlanned: ((String?) -> Unit)? = null,
+  ) = post {
+    val g = graph
+    juke = if (!on || g == null) {
+      null
+    } else {
+      val keep = if (from == null) pins else pins.filter { (s, t) -> s > from.first || (s == from.first && t == from.second) }
+      val plan = try {
+        if (keep.isEmpty() && from == null) null
+        else JukeboxPlanner(g, jukeIndex, badTracks()).plan(keep, completions, from?.let { Triple(it.first, it.second, 0) })
+      } catch (e: IllegalArgumentException) {
+        event("error", e.message ?: "Can't plan that")
+        null
+      }
+      JukeboxWalk(g, jukeIndex, plan, completions, rng).also { w ->
+        w.forever = forever
+        w.blocked = { tid -> byTrack[tid]?.id?.let { it in bad } == true }
+      }
+    }
+    loaded.forEach { it?.entered = false }
+    log("jukebox ${if (juke != null) "on" else "off"}: ${juke?.plan?.slots?.size ?: 0} planned slots")
+    val first = juke?.plan?.slots?.firstOrNull()?.track
+    onPlanned?.let { cb -> main.post { cb(first) } } // the first slot's song, for the caller to start
+  }
+
+  /** Track ids of the songs that won't play just now (never planned). */
+  private fun badTracks(): Set<String> = byTrack.filterValues { it.id in bad }.keys
+
+    /** A pin moved while the Jukebox plays: re-plan after the song playing. */
+  fun replanJukebox(pins: Map<Int, String>) = post {
+    try {
+      juke?.replan(pins)
+    } catch (e: IllegalArgumentException) {
+      event("error", e.message ?: "Can't plan that")
+    }
+    lastKey = Long.MIN_VALUE // refresh the card
   }
 
   /** A station walks the graph; [songs] is its pool. Off: the queue plays in order. */
@@ -208,7 +270,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     return snapshot + ("bar" to l.barAt(renderer.frame))
   }
 
-  private val mixActive get() = mix != null && (mixOn || forever)
+  private val mixActive get() = juke != null || (mix != null && (mixOn || forever))
 
   fun setQueue(songs: List<Song>, start: Int) = post {
     queue = songs
@@ -232,8 +294,21 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   fun next(hard: Boolean) = post {
     log("next(hard=$hard) forever=$forever current=${current?.title} versions=${current?.let { versionsOf(it).size }} alt=${alt?.version}")
-    val w = mix
+    val jw = juke
     val here = loaded.getOrNull(renderer.slot)
+    if (jw != null) { // Jukebox: always the next slot's song, as planned
+      if (here != null && here.entered) {
+        val m = jw.skip(maxOf(0, here.barAt(renderer.frame)), hard)
+        byTrack[m.to]?.let { song ->
+          renderer.pending.get()?.let { if (it.tag == TAG_JUMP) renderer.pending.compareAndSet(it, null) }
+          intent = Intent(Kind.MOVE, song, move = m)
+        }
+      } else if (jw.current != null) { // still decoding: no bar grid yet, so a plain switch
+        jw.fallback?.let { byTrack[it] }?.let { intent = Intent(Kind.HARD_NEXT, it) }
+      }
+      return@post
+    }
+    val w = mix
     if (!(hard && forever) && w != null && mixActive && here != null && here.entered) {
       val move = w.nextNow(here.barAt(renderer.frame)) // x1: a close portal
       val song = move?.let { byTrack[it.to] }
@@ -269,12 +344,19 @@ class Engine(private val context: Context, private val listener: Listener) {
   fun previous() = post {
     val s = renderer.slot
     val sec = if (s >= 0) renderer.frame.toDouble() / ENGINE_RATE else 0.0
+    val jw = juke
+    if (jw != null && jw.current != null) { // Jukebox: restart, or back one slot within 5 s
+      val song = if (sec < 5.0) byTrack[jw.back()] else null.also { jw.restart() }
+      intent = if (song != null && song.id != current?.id) Intent(Kind.PREVIOUS, song) else current?.let { Intent(Kind.RESTART, it) }
+      return@post
+    }
     intent = if (sec < 5.0 && index > 0) Intent(Kind.PREVIOUS, queue[index - 1]) else current?.let { Intent(Kind.RESTART, it) }
   }
 
   fun setForever(on: Boolean) = post {
     forever = on
     mix?.forever = on
+    juke?.forever = on
     if (!on) renderer.pending.get()?.let { if (it.tag == TAG_JUMP) renderer.pending.compareAndSet(it, null) }
   }
 
@@ -463,7 +545,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     val n = bars.size - 1
     val boundary = bar + 1
     if (boundary > n) return
-    val w = mix
+    val w = walker
     if (w != null && mixActive && cur.entered) {
       when (val d = w.step(boundary)) {
         MixWalk.Decision.Carry -> {}
@@ -519,7 +601,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
     if (song.id in bad || slotOf(song)?.let { loaded[it]?.pcm?.failed } == true) {
       unplayable(song)
-      moveRetry = if (atEnd) mix?.fallback?.let { m.copy(to = it, toBar = 0) } else null // pick again
+      moveRetry = if (atEnd) walker?.fallback?.let { m.copy(to = it, toBar = 0) } else null // pick again
       return false
     }
     val s = slotOf(song) ?: load(song)
@@ -567,7 +649,7 @@ class Engine(private val context: Context, private val listener: Listener) {
   }
 
   private fun refreshStatus(cur: Loaded, bar: Int) {
-    val w = mix
+    val w = walker
     val g = graph
     val info = g?.tracks?.get(cur.song.trackId)
     val b = cur.bundle
@@ -582,6 +664,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       "sections" to sections.mapIndexed { i, x -> mapOf("bars" to (x.endBar - x.startBar), "kind" to (kinds?.getOrNull(i) ?: "section")) },
       "sectionKind" to (kinds?.getOrNull(sectionIndex) ?: ""), "jumps" to jumps,
       "jumpPoints" to b?.jumps?.size, // null: the song hasn't been analysed
+      "jukebox" to juke?.let { jukeboxStatus(it) },
       "nextPortal" to p?.let { m ->
         val t = g?.tracks?.get(m.to)
         val song = byTrack[m.to]
@@ -595,6 +678,31 @@ class Engine(private val context: Context, private val listener: Listener) {
           )
         }
       },
+    )
+  }
+
+  /** The Jukebox for the app: slot, completions, the plan; says "Next: <pinned song>" once per pass. */
+  private fun jukeboxStatus(jw: JukeboxWalk): Map<String, Any?> {
+    val p = jw.plan
+    val next = p?.at(jw.slot + 1)
+    val key = "${jw.slot}|${jw.done}"
+    if (next != null && next.pinned && !forever && jw.done >= jw.completions - 1 && key != jukeAnnounced) {
+      jukeAnnounced = key
+      event("jukebox-next", byTrack[next.track]?.title ?: next.track)
+    }
+    return mapOf(
+      "slot" to jw.slot, "done" to jw.done, "completions" to jw.completions, "repeats" to (p?.repeats ?: false),
+      "plan" to p?.slots?.map { jukeboxRow(it) },
+    )
+  }
+
+  fun jukeboxRow(s: JukeboxSlot): Map<String, Any?> {
+    val song = byTrack[s.track]
+    val t = graph?.tracks?.get(s.track)
+    return mapOf(
+      "slot" to s.slot, "trackId" to s.track, "uri" to song?.id, "title" to (song?.title ?: s.track),
+      "pinned" to s.pinned, "bpm" to (t?.bpm ?: 0.0), "camelot" to (t?.camelot ?: ""),
+      "handoff" to s.handoff?.kind, "score" to (s.handoff?.score ?: 0.0),
     )
   }
 
@@ -712,6 +820,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
     if (alt?.id == song.id) alt = null
     if (plan?.to == song.trackId) plan = null
+    if (song.trackId.isNotEmpty()) juke?.markBad(song.trackId) // plan around it
     val i = slotOf(song)
     if (i != null && i != renderer.slot && i != renderer.armedSlot) {
       loaded[i]?.pcm?.cancelled = true
@@ -755,7 +864,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     if (l != null) {
       val mv = moveInFlight
       moveInFlight = null
-      mix?.let { if (prev != null) it.left() }
+      walker?.let { if (prev != null) it.left() }
       l.entered = false
       l.came = null
       if (mv != null && mv.to == l.song.trackId) {
@@ -784,7 +893,7 @@ class Engine(private val context: Context, private val listener: Listener) {
   private fun reenter(l: Loaded, bar: Int) {
     l.walk?.reset(maxOf(0, bar))
     val info = graph?.tracks?.get(l.song.trackId) ?: return
-    val w = mix ?: return
+    val w = walker ?: return
     if (l.bundle == null || !l.pcm.complete) return
     val times = l.bundle.barTimes(l.pcm.frames.toDouble() / ENGINE_RATE)
     w.enter(info, times, l.bundle.sections, l.bundle.jumps, l.bundle.outroBar, l.bundle.loopable && !l.song.notLoopable, maxOf(0, bar), null, 0.0)
@@ -801,7 +910,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       if (l.landBar >= 0) l.walk?.reset(l.landBar)
     }
     val info = graph?.tracks?.get(l.song.trackId)
-    val w = mix
+    val w = walker
     if (w != null && info != null && !l.entered) {
       w.enter(info, times, l.bundle.sections, l.bundle.jumps, l.bundle.outroBar, loopable, maxOf(0, l.landBar), l.came, l.cameOffsetMs)
       l.entered = true
@@ -822,7 +931,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     // Near the end of a song on the walk: the fallback target must be ready.
     val here = loaded.getOrNull(renderer.slot)
     if (mixActive && here != null && here.pcm.complete && here.pcm.frames - renderer.frame < 40 * ENGINE_RATE) {
-      mix?.fallback?.let { byTrack[it] }?.let { slotOf(it) ?: load(it) }
+      walker?.fallback?.let { byTrack[it] }?.let { slotOf(it) ?: load(it) }
     }
     // The next song is only needed when this one can end into it.
     if (!mixOn && (!forever || c == null || versionsOf(c).isEmpty())) nextInQueue()?.let { slotOf(it) ?: load(it) }
