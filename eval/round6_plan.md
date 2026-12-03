@@ -45,3 +45,10 @@ probably fewer). Blind and shuffled on the usual scale, about 40 minutes.
 - If neither beats the originals, shifts don't fix near misses, and the 4s need a different search
   (another landing section, say).
 - Controls: if shifted versions beat the originals on the 5s, read the whole round with caution.
+
+## Build notes (2026-12-03)
+- 15 portals, not 24 (6 rated 4, 6 rated 3, 3 rated 5): that is how many unique spots were left with at
+  most 2 portals per song.
+- Gemini picked for all 15 (the original on 8). The Antigravity quota ran out during the second tries, so
+  only 1 of the 8 repeat checks finished, and Gemini changed its pick on it. Its consistency is untested.
+- The metric's pick matched Gemini's on 4 portals. Round 6 has 33 clips after merging duplicates.
