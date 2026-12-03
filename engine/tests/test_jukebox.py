@@ -414,3 +414,30 @@ def test_replan_mid_song():
     w.replan({1: "A", 4: "B"})
     assert w.plan.track_at(4) == "B" and (w.slot, w.cur.id) == (1, "A")
     assert w.target()[0] == w.plan.track_at(2)
+
+
+# ── Task 4: printing a plan ─────────────────────────────────────────────────
+
+
+def test_resolve_pin_by_file_name():
+    files = {"a1": "Songs/Dracula.mp3", "b2": "Songs/Dracula (vinyl).mp3", "c3": "x/Lemon.mp3"}
+    assert jukebox.resolve_pin("lemon", files) == "c3"
+    assert jukebox.resolve_pin("Dracula (vinyl)", files) == "b2"
+    assert jukebox.resolve_pin("dracula", files) == "a1"  # the exact name wins
+    with pytest.raises(ValueError, match="Dracula.mp3"):
+        jukebox.resolve_pin("drac", files)  # ambiguous: lists both
+    with pytest.raises(ValueError):
+        jukebox.resolve_pin("nothing", files)
+
+
+def test_format_plan_rows_and_summary():
+    g = graph(
+        track("A", portals=[(50, "X", 8, 0.82)]), track("X"), track("Y", bpm=150.0), track("B")
+    )
+    plan = jukebox.plan_queue(g, {1: "A", 3: "B"})
+    lines = jukebox.format_plan(plan, g, {t: f"{t}.mp3" for t in g})
+    assert len(lines) == 4
+    assert lines[0].split()[0] == "1" and "pinned" in lines[0] and "A.mp3" in lines[0]
+    assert "portal 0.82 @bar 50 -> bar 8" in lines[0]
+    assert "bridge" in lines[1] and "cut @bar 60" in lines[1]
+    assert lines[-1] == "1 portal, 1 cut"

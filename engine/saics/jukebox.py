@@ -457,3 +457,45 @@ def jukebox_path(
         else:
             bar += 1
     return log
+
+
+# ── printing (saics plan) ───────────────────────────────────────────────────
+
+
+def resolve_pin(name: str, files: dict) -> str:
+    """A track id from part of its file name (an exact file name, without extension, wins)."""
+    q = name.lower()
+    stems = {tid: Path(f).stem.lower() for tid, f in files.items()}
+    exact = [tid for tid, s in stems.items() if s == q]
+    hits = exact or [tid for tid, f in files.items() if q in Path(f).name.lower()]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        raise ValueError(f"no song matches {name!r}")
+    names = ", ".join(sorted(Path(files[t]).name for t in hits)[:8])
+    raise ValueError(f"{name!r} matches several songs: {names}")
+
+
+def format_plan(plan: Plan, graph: dict, files: dict) -> list:
+    """One line per slot, then 'N portals, M cuts'."""
+    lines = []
+    kinds = {"portal": 0, "cut": 0}
+    for s in plan.slots:
+        t = graph[s.track]
+        h = s.handoff
+        if h is None:
+            out = "-"
+        elif h.kind == "portal":
+            out = f"portal {h.score:.2f} @bar {h.at} -> bar {h.to_bar}"
+        else:
+            out = f"cut @bar {h.at}"
+        if h is not None:
+            kinds[h.kind] += 1
+        role = "pinned" if s.pinned else "bridge"
+        name = Path(files.get(s.track, s.track)).name
+        lines.append(f"{s.slot:>3}  {role:<6}  {name:<48}  {t.bpm:6.1f} {t.camelot:<3}  {out}")
+    p, c = kinds["portal"], kinds["cut"]
+    lines.append(f"{p} portal{'s' * (p != 1)}, {c} cut{'s' * (c != 1)}")
+    if plan.repeats:
+        lines.append("(the library is too small for this plan without repeating a song)")
+    return lines

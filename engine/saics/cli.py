@@ -53,6 +53,33 @@ def _jukebox_index(args) -> int:
     return 0
 
 
+def _plan(args) -> int:
+    from saics import jukebox
+    from saics.mixwalk import load_walk_graph
+    from saics.portals import read_graph
+
+    graph = load_walk_graph(args.folder)
+    files = {tid: t.file for tid, t in read_graph(args.folder).tracks.items()}
+    try:
+        pins = {}
+        for p in args.pin:
+            name, _, slot = p.rpartition("=")
+            pins[int(slot)] = jukebox.resolve_pin(name, files)
+        plan = jukebox.plan_queue(graph, pins, args.completions)
+    except ValueError as e:
+        print(f"error: {e}")
+        return 2
+    for line in jukebox.format_plan(plan, graph, files):
+        print(line)
+    if args.simulate:
+        for e in jukebox.jukebox_path(graph, plan, args.simulate, args.completions):
+            print(
+                f"slot {e['slot']}: {e['kind']} @bar {e['at']} -> "
+                f"{files.get(e['to'], e['to'])} bar {e['to_bar']}"
+            )
+    return 0
+
+
 def _analyze(args) -> int:
     from saics.analysis import run_analyze
 
@@ -106,6 +133,13 @@ def build_parser() -> argparse.ArgumentParser:
     jx = sub.add_parser("jukebox-index", help="write .saics/jukebox.json (Jukebox per-song facts)")
     jx.add_argument("folder")
     jx.set_defaults(func=_jukebox_index)
+
+    pl = sub.add_parser("plan", help="plan a Jukebox queue with pinned songs and print it")
+    pl.add_argument("folder")
+    pl.add_argument("--pin", action="append", default=[], help='"<part of file name>=<slot>"')
+    pl.add_argument("--completions", type=int, default=2)
+    pl.add_argument("--simulate", type=int, default=0, help="also simulate this many songs")
+    pl.set_defaults(func=_plan)
 
     a = sub.add_parser("analyze", help="write <folder>/.saics/ analysis bundles")
     a.add_argument("folder")
