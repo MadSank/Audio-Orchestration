@@ -283,6 +283,11 @@ def run_eval(args) -> int:
     if args.action == "build4":
         build_round4(Path(args.folder), root)
         return 0
+    if args.action == "build5":
+        from saics.round5 import build_round5
+
+        build_round5(Path(args.folder), root)
+        return 0
     if args.action == "feedback":
         write_jump_feedback(Path(args.folder), root)
         write_portal_feedback(Path(args.folder), root)
@@ -309,6 +314,10 @@ def run_eval(args) -> int:
             md += "\n\n## Round 3c: seam timing\n\n" + report_round3c(root)
         if (root / "round4" / "manifest.json").exists():
             md += "\n\n## Round 4: loop points for songs that had none\n\n" + report_round4(root)
+        if (root / "round5" / "manifest.json").exists():
+            from saics.round5 import report_round5
+
+            md += "\n\n## Round 5: level matching at portals\n\n" + report_round5(root)
         (root / "report.md").write_text(md + "\n", encoding="utf-8")
         print(md)
         return 0
