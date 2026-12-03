@@ -46,5 +46,9 @@ def test_session_flow(fake):
     assert r.status_code == 200 and set(r.json()["reveal"]) == {"a", "b"}
     assert c.post("/eval/ab", json={"pair_id": "000000000000", "choice": "a"}).status_code == 404
     assert c.post("/eval/ab", json={"pair_id": pair["id"], "choice": "maybe"}).status_code == 422
+    bad_how = {"pair_id": pair["id"], "choice": "a", "how": "guess"}
+    assert c.post("/eval/ab", json=bad_how).status_code == 422
+    tie = {"pair_id": pair["id"], "choice": "same", "how": "tiebreak"}
+    assert c.post("/eval/ab", json=tie).status_code == 200
     plan = c.get("/eval/session/plan").json()
     assert [i["done"] for i in plan["items"]] == [True, True]

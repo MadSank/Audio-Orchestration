@@ -35,6 +35,9 @@ class AbChoice(BaseModel):
     pair_id: str = Field(pattern=r"^[0-9a-f]{12}$")
     choice: str = Field(pattern=r"^(a|b|same)$")
     rater: str = Field("owner", max_length=40)
+    # "ratings": the owner rated both and the higher one wins; "tiebreak": equal ratings, then asked
+    # which is slightly better; "choice": session 1's forced A/B pick.
+    how: str = Field("choice", pattern=r"^(choice|ratings|tiebreak)$")
 
 
 class FullRating(BaseModel):

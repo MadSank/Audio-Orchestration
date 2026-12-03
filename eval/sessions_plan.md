@@ -8,7 +8,8 @@ rating fresh, spend it where the taste model learns most, and measure how steady
 ## A session (about 6 minutes)
 - **6 portals rated** on the owner's scale (5 perfect; 4 a perfect jump is nearby; 3 the songs could
   work but this spot is wildly off; 2 just bad; 1 jittery).
-- **3 A/B pairs**: two different portals, "which jump is better?" (or about the same).
+- **3 pairs**: two different portals side by side, each rated 1-5 (both good or both bad is fine); only
+  equal ratings ask "is one slightly better, or truly equal?" (Session 1 used a forced A/B pick.)
 - **2 hidden repeats**: one clip from an earlier round under a new id, and one clip of this session
   played again a few items later.
 

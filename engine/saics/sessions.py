@@ -208,6 +208,10 @@ def _prior_repeat(eval_dir: Path, got: dict[str, int], seed: int) -> dict | None
             wav = Path(eval_dir) / rd / f"{c['id']}.wav"
             if c.get("kind") == "portal" and c["id"] in got and wav.exists():
                 cands.append((rd, c))
+    same_len = [
+        x for x in cands if abs(float(x[1].get("duration_s") or 0) - BEFORE_S - AFTER_S) < 1
+    ]
+    cands = same_len or cands  # a shorter clip would give the repeat away
     if not cands:
         return None
     rd, c = cands[int(np.random.default_rng(seed).integers(len(cands)))]
@@ -366,12 +370,16 @@ def training_weights(eval_dir: Path, rows: list[dict]) -> np.ndarray:
 
 
 def pair_accuracy(eval_dir: Path, folder: Path) -> tuple[int, int, int]:
-    """(agree, disagree, same): the model trained on all ratings vs the owner's A/B choices."""
+    """(agree, disagree, same): the model vs which jump of each pair the owner preferred (the
+    higher of the two ratings, the tiebreak when they were equal, or session 1's forced pick). Pair
+    clips are left out of training so the model never sees the answer."""
     choices = ab_choices(Path(eval_dir) / "results")
     from saics.portals import read_graph
 
     by_file = {t.file: t for t in read_graph(Path(folder)).tracks.values()}
-    train = taste.dataset(eval_dir, folder)
+    in_pairs = {c for _, m in session_manifests(eval_dir) for p in m.get("pairs", [])
+                for c in (p["a"], p["b"])}  # fmt: skip
+    train = [r for r in taste.dataset(eval_dir, folder) if r["id"] not in in_pairs]
     if not train or not choices:
         return 0, 0, 0
     m = taste.make_model("boost").fit(taste.matrix(train, taste.LIBRARY_FEATURES),
@@ -410,8 +418,8 @@ def report(eval_dir: Path, folder: Path) -> str:
                      f"{ab}/{len(man.get('pairs', []))} | {'-' if d is None else int(d)} | "
                      f"{session_weight(d)} |")  # fmt: skip
     a, d, s = pair_accuracy(eval_dir, folder)
-    ab = (f"A/B: the model agrees with the owner on {a} of {a + d} pairs ({s} called the same)."
-          if a + d else "A/B: no pairs answered yet.")  # fmt: skip
+    ab = (f"Pairs: the model prefers the same jump as the owner on {a} of {a + d} ({s} equal)."
+          if a + d else "Pairs: none answered yet.")  # fmt: skip
     lines += ["", ab, "", taste.cv_report(eval_dir, folder)]
     return "\n".join(lines)
 

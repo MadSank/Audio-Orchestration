@@ -30,6 +30,13 @@
   .rates { display: grid; gap: 8px; margin-top: 16px; }
   .rates button { text-align: left; padding: 12px 14px; display: flex; gap: 12px; align-items: baseline; }
   .rates b { color: var(--amber); font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .side { display: grid; gap: 8px; }
+  .nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .nums button { padding: 10px 0; font-family: "IBM Plex Mono", ui-monospace, monospace; color: var(--amber); }
+  .nums button.on { background: var(--amber); color: #111; border-color: var(--amber); }
+  .key { margin-top: 16px; font-size: 13px; }
+  .key b { color: var(--amber); font-family: "IBM Plex Mono", ui-monospace, monospace; }
   .choice { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 16px; }
   .jitter { display: flex; gap: 10px; align-items: center; margin-top: 16px; padding: 12px 14px;
             border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
@@ -112,20 +119,42 @@
   }
 
   function pairItem(it) {
-    $("kind").textContent = "Which jump is better?";
-    $("help").innerHTML = `Two different jumps, each about <span class="seam">${ctx} seconds in</span>. Play both, then pick.`;
-    const heard = new Set();
-    const choice = document.createElement("div"); choice.className = "choice";
-    const opts = [["a", "A is better"], ["same", "About the same"], ["b", "B is better"]];
-    for (const [k, t] of opts) {
-      const b = document.createElement("button"); b.textContent = t; b.disabled = true;
-      b.onclick = () => pick(it, k); choice.appendChild(b);
+    $("kind").textContent = "Two jumps, side by side";
+    $("help").innerHTML = `Two different jumps, each about <span class="seam">${ctx} seconds in</span>. `
+      + `Rate both on your scale; both good or both bad is fine.`;
+    const got = {};
+    const tie = document.createElement("div"); tie.hidden = true;
+    const both = () => {
+      if (!got.a || !got.b) return;
+      if (got.a !== got.b) { pick(it, got.a > got.b ? "a" : "b", "ratings"); return; }
+      tie.hidden = false;
+    };
+    const duo = document.createElement("div"); duo.className = "pair";
+    for (const k of ["a", "b"]) {
+      const col = document.createElement("div"); col.className = "side";
+      const row = document.createElement("div"); row.className = "nums";
+      for (let r = 5; r >= 1; r--) {
+        const b = document.createElement("button"); b.textContent = r; b.title = LABELS[r]; b.disabled = true;
+        b.onclick = () => {
+          got[k] = r; [...row.children].forEach((x) => x.classList.toggle("on", x === b)); tie.hidden = true; both();
+        };
+        row.appendChild(b);
+      }
+      col.append(player(`Play ${k.toUpperCase()}`, it[k], () => [...row.children].forEach((b) => (b.disabled = false))), row);
+      duo.appendChild(col);
     }
-    const ready = (k) => { heard.add(k); if (heard.size === 2) [...choice.children].forEach((b) => (b.disabled = false)); };
-    const duo = document.createElement("div"); duo.className = "duo";
-    duo.append(player("Play A", it.a, () => ready("a")), player("Play B", it.b, () => ready("b")));
+    const key = document.createElement("p"); key.className = "help key";
+    key.innerHTML = [5, 4, 3, 2, 1].map((r) => `<b>${r}</b> ${LABELS[r]}`).join("<br>");
+    tie.innerHTML = `<p class="help">Same rating. Is one slightly better?</p>`;
+    const choice = document.createElement("div"); choice.className = "choice";
+    for (const [k, t] of [["a", "A, slightly"], ["same", "Truly equal"], ["b", "B, slightly"]]) {
+      const b = document.createElement("button"); b.textContent = t; b.onclick = () => pick(it, k, "tiebreak");
+      choice.appendChild(b);
+    }
+    tie.appendChild(choice);
     $("players").appendChild(duo);
-    $("answers").appendChild(choice);
+    $("answers").append(tie, key);
+    it.got = got;
   }
 
   async function post(url, body) {
@@ -142,11 +171,15 @@
     audio.pause(); it.done = true; show();
   }
 
-  async function pick(it, k) {
-    const out = await post("ab", { pair_id: it.id, choice: k, rater });
+  async function pick(it, k, how) {
+    for (const side of ["a", "b"]) {  // the two ratings first, as ordinary clip ratings
+      const r = it.got[side];
+      if (!(await post("rate", { clip_id: it[side], rating: r, rater, jittery: r === 1 }))) return;
+    }
+    const out = await post("ab", { pair_id: it.id, choice: k, rater, how });
     if (!out) return;
-    const said = { a: "A", b: "B", same: "about the same" }[k];
-    reveal(`Previous pair (you picked ${said}):<br>A <b>${esc(out.reveal.a)}</b><br>B <b>${esc(out.reveal.b)}</b>`);
+    reveal(`Previous pair (you rated A ${it.got.a}, B ${it.got.b}):<br>A <b>${esc(out.reveal.a)}</b>`
+      + `<br>B <b>${esc(out.reveal.b)}</b>`);
     audio.pause(); it.done = true; show();
   }
 
