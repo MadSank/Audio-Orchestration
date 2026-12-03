@@ -356,7 +356,8 @@ class JukeboxWalk:
         """A Move (loop, or the hand-off), a Forever jump tuple, or None to carry on."""
         c = self.cur
         if bar >= c.n:
-            self.done += 1
+            if not self.forever:  # Forever holds the song without using up its completions
+                self.done += 1
             if self.forever or self.done < self.completions:
                 self.steps.reset_bans()
                 return Move("loop", c.id, 0, bar, "loop")

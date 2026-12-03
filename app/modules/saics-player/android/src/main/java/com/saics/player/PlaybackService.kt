@@ -303,14 +303,15 @@ class PlaybackService : MediaLibraryService() {
   /** Start the Jukebox with these pins (none: Blind); while it plays, re-plan after the song playing. */
   fun startJukebox(pins: Map<Int, String>, completions: Int, announce: Boolean) {
     val tp = trackPins(pins)
-    if (tp.isNotEmpty()) player.engine.planJukebox(tp, completions) // refuse bad pins before anything changes
-    val replan = station == JUKEBOX && player.isPlaying && completions == jukeboxCompletions && player.engine.current != null
+    if (tp.isNotEmpty()) player.engine.validateJukebox(tp) // refuse bad pins before anything changes
+    // Playing or paused, the ride carries on: re-plan after the song in hand (with any new completions).
+    val replan = station == JUKEBOX && player.engine.current != null
     jukeboxPins = pins
     jukeboxCompletions = completions.coerceIn(1, 5)
     prefs.edit().putString("jukeboxPins", JSONObject(pins.mapKeys { it.key.toString() }).toString())
       .putInt("jukeboxCompletions", jukeboxCompletions).apply()
     if (replan) {
-      player.engine.replanJukebox(tp)
+      player.engine.replanJukebox(tp, jukeboxCompletions)
       emitState()
       return
     }

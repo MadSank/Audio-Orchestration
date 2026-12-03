@@ -79,8 +79,9 @@ export default function Plan() {
     setPins((p) => {
       const list = p ?? [];
       if (list.some((x) => x.uri === uri)) return list;
-      const last = list.length ? Math.max(...list.map((x) => x.slot)) : Math.max(0, nowSlot);
-      return [...list, { uri, slot: list.length || nowSlot ? last + 2 : 1 }];
+      // Two after the last pin, and never in a slot that has already played (mid-ride).
+      const last = Math.max(nowSlot, ...list.map((x) => x.slot));
+      return [...list, { uri, slot: last > 0 ? last + 2 : 1 }];
     });
     setQ("");
     setAdding(false);

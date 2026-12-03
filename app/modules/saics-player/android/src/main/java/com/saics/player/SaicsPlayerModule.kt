@@ -22,6 +22,7 @@ private val AUDIO_EXT = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac",
 
 /** JS bridge: folder access, library scan, playback controls, settings, Button test events. */
 class SaicsPlayerModule : Module() {
+  private val planExec = java.util.concurrent.Executors.newSingleThreadExecutor()
   private var controllerFuture: ListenableFuture<MediaController>? = null
   private var pickPromise: Promise? = null
 
@@ -260,7 +261,12 @@ class SaicsPlayerModule : Module() {
     // ── playback ──────────────────────────────────────────────────────────────
     // Planned Jukebox: pins are [{uri, slot}]. planJukebox previews; startJukebox starts or re-plans.
     AsyncFunction("planJukebox") { pins: List<Map<String, Any?>>, completions: Int, promise: Promise ->
-      onService(promise) { it.planJukebox(jukeboxPins(pins), completions) }
+      ensureService { svc -> // seconds of beam search: off the main thread
+        planExec.execute {
+          try { promise.resolve(svc.planJukebox(jukeboxPins(pins), completions)) }
+          catch (e: Exception) { promise.reject("ERR_SAICS", e.message, e) }
+        }
+      }
     }
     AsyncFunction("startJukebox") { pins: List<Map<String, Any?>>, completions: Int, promise: Promise ->
       onUiAction(promise) { it.startJukebox(jukeboxPins(pins), completions, announce = false); null }

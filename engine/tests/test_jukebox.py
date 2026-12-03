@@ -396,6 +396,21 @@ def test_forever_holds_the_slot():
     assert w.slot == 1
 
 
+def test_forever_does_not_use_up_completions():
+    w = skip_walk([])
+    w.forever = True
+    for _ in range(3):
+        m, _ = play(w)
+        w.arrive(m)
+    w.forever = False
+    assert w.done == 0
+    m, _ = play(w)
+    assert m.kind == "loop"  # pass 1 of 2
+    w.arrive(m)
+    m, _ = play(w)
+    assert m.kind == "cut"
+
+
 def test_blind_after_last_pin():
     g = graph(
         track("A"), track("X"), track("B", portals=[(50, "X", 8, 0.99), (52, "Y", 8, 0.7)]),

@@ -3,6 +3,7 @@ package com.saics.player.engine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -320,5 +321,78 @@ class JukeboxTest {
     val now = w.target().first
     assertTrue(now != planned && now in setOf("X", "Y"))
     assertEquals("B", w.plan!!.trackAt(3))
+  }
+
+  // ── review fixes ─────────────────────────────────────────────────────────
+
+  @Test fun startIgnoresTheSongStillPlaying() { // C1: Start while another station's song is loaded
+    val g = graph(track("S"), track("A"), track("X"), track("B")).also { tracks = it.tracks }
+    val p = plan(g, mapOf(1 to "A", 3 to "B"))
+    val w = JukeboxWalk(g, index(g), p, 2, Random(0), startTrack = "A")
+    w.go("S") // the old station's song is entered before the planned one starts
+    assertEquals(null, w.current)
+    w.go("A")
+    assertEquals(1 to "A", w.slot to w.current)
+    assertEquals(p.trackAt(2), w.target().first) // slot 2's bridge, not slot 3's pin
+  }
+
+  @Test fun foreverDoesNotUseUpCompletions() { // I3
+    val g = three()
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
+    w.go("A")
+    w.forever = true
+    repeat(3) { assertEquals("end", w.play().first.kind) }
+    w.forever = false
+    assertEquals(0, w.done)
+    assertEquals("end", w.play().first.kind) // pass 1 of 2
+    assertEquals("cut", w.play().first.kind)
+  }
+
+  @Test fun versionSwitchKeepsSlotAndCompletions() { // I6: the Versions sheet mid-song
+    val g = graph(track("A"), track("A2", group = "A"), track("X"), track("B")).also { tracks = it.tracks }
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
+    w.go("A")
+    w.play() // one completion
+    w.go("A2", 10)
+    assertEquals(Triple(1, "A2", 1), Triple(w.slot, w.current, w.done))
+    assertEquals("X", w.target().first)
+  }
+
+  @Test fun replanStaysInsideThePool() { // I8: a song the phone doesn't have is never planned
+    val g = graph(*"AXYB".mapIndexed { k, c -> track("$c", bpm = 120.0 + k) }.toTypedArray()).also { tracks = it.tracks }
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
+    w.pool = setOf("A", "Y", "B")
+    w.go("A")
+    w.replan(mapOf(3 to "B"))
+    assertEquals(listOf("A", "Y", "B"), ids(w.plan!!))
+  }
+
+  @Test fun replanOffThreadIsDroppedWhenTheSlotMoved() { // I5: plan elsewhere, apply only if still current
+    val g = graph(*"AXYZB".mapIndexed { k, c -> track("$c", bpm = 120.0 + k) }.toTypedArray()).also { tracks = it.tracks }
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
+    w.go("A")
+    val job = w.replanJob(mapOf(4 to "B"))!!
+    val fresh = JukeboxWalk.planFor(g, index(g), job)
+    val m = w.skip(5, false)
+    w.go(m.to, m.toBar) // the slot moved while planning
+    assertEquals(false, w.applyPlan(job, fresh))
+    val job2 = w.replanJob(mapOf(4 to "B"))!!
+    assertEquals(true, w.applyPlan(job2, JukeboxWalk.planFor(g, index(g), job2)))
+    assertEquals("B", w.plan!!.trackAt(4))
+  }
+
+  @Test fun validateRefusesWithoutPlanning() { // I5: the Start pre-check is cheap
+    val g = three()
+    JukeboxPlanner(g, index(g)).validate(mapOf(1 to "A", 3 to "B"))
+    assertThrows(IllegalArgumentException::class.java) { JukeboxPlanner(g, index(g)).validate(mapOf(1 to "A", 2 to "B")) }
+  }
+
+  @Test fun completionsChangeMidRide() { // I4: Re-plan with a new setting keeps the song
+    val g = three()
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")), completions = 2)
+    w.go("A")
+    w.completions = 3
+    repeat(2) { assertEquals("end", w.play().first.kind) }
+    assertEquals("cut", w.play().first.kind)
   }
 }

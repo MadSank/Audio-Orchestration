@@ -118,6 +118,9 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
     }
   }
 
+  /** The pins' checks alone (no planning): cheap enough for the main thread. */
+  fun validate(pins: Map<Int, String>) = check(pins, null)
+
   /** Fills the slots up to the last pin; [current] = (slot, track, landing bar) re-plans from the song playing. */
   fun plan(pins: Map<Int, String>, completions: Int = COMPLETIONS, current: Triple<Int, String, Int>? = null, beam: Int = BEAM): JukeboxPlan {
     check(pins, current)
@@ -196,10 +199,13 @@ class JukeboxWalk(
   private val graph: PortalGraph,
   private val index: JukeboxIndex?,
   plan: JukeboxPlan?,
-  val completions: Int = JukeboxPlanner.COMPLETIONS,
+  completions: Int = JukeboxPlanner.COMPLETIONS,
   private val rng: Random = Random(System.nanoTime()),
   private val pace: Pair<Double, Double> = 60.0 to 120.0,
+  startTrack: String? = null,
 ) : SongWalk {
+  /** Songs per pass; the owner may change it mid-ride (Re-plan). */
+  var completions = completions
   var plan: JukeboxPlan? = plan
     private set
   var slot = plan?.slots?.firstOrNull()?.slot ?: 1
@@ -221,8 +227,14 @@ class JukeboxWalk(
   private var expectBack: String? = null
   private var blind: Pair<String, Handoff>? = null
   private var sections: List<Bundle.Section> = emptyList()
+  private var awaiting: String? = startTrack // the plan's first song; anything entered before it is the old station's
 
-  private fun planner() = JukeboxPlanner(graph, index, bad)
+  private fun excluded(): Set<String> {
+    val p = pool ?: return bad.toSet()
+    return bad + graph.tracks.keys.filter { it !in p } // only songs the phone has
+  }
+
+  private fun planner() = JukeboxPlanner(graph, index, excluded())
 
   override val fallback: String? get() = if (cur == null) null else target().first
 
@@ -230,12 +242,13 @@ class JukeboxWalk(
     track: PortalGraph.Track, times: DoubleArray, secs: List<Bundle.Section>, jumps: List<Bundle.Jump>,
     outro: Int?, loopable: Boolean, bar: Int, came: Triple<String, Int, Int>?, cameOffset: Double,
   ) {
+    awaiting?.let { if (track.id != it) return else awaiting = null }
     val prev = cur
-    if (prev != null && track.id != prev.id) {
+    if (prev != null && track.id != prev.id && track.key != prev.key) {
       if (expectBack != track.id) slot++ // a hand-off, a skip, or a replacement: the next slot
       done = 0
       blind = null
-    }
+    } // another version of the same song (the Versions sheet): same slot, same completions
     expectBack = null
     cur = track
     land = max(0, bar)
@@ -284,7 +297,7 @@ class JukeboxWalk(
     val c = cur ?: return MixWalk.Decision.Carry
     val w = walk ?: return MixWalk.Decision.Carry
     if (bar >= n) {
-      done++
+      if (!forever) done++ // Forever holds the song without using up its completions
       if (forever || done < completions) {
         w.repeatOne()
         land = 0
@@ -353,12 +366,27 @@ class JukeboxWalk(
     return prev
   }
 
+  /** What a re-plan needs, taken on the walk's thread; the planning itself may run elsewhere ([planFor]). */
+  class ReplanJob(val keep: Map<Int, String>, val slot: Int, val track: String, val land: Int, val completions: Int, val exclude: Set<String>)
+
+  fun replanJob(pins: Map<Int, String>): ReplanJob? {
+    val c = cur ?: return null
+    val keep = pins.filter { (s, t) -> s > slot || (s == slot && t == c.id) }
+    return ReplanJob(keep, slot, c.id, land, completions, excluded())
+  }
+
+  /** Installs [plan] if the walk is still where [job] found it; false: dropped (the slot moved). */
+  fun applyPlan(job: ReplanJob, plan: JukeboxPlan): Boolean {
+    if (cur?.id != job.track || slot != job.slot) return false
+    this.plan = plan
+    blind = null
+    return true
+  }
+
   /** A pin moved: re-plan every slot after this one; the song playing stays. */
   fun replan(pins: Map<Int, String>) {
-    val c = cur ?: return
-    val keep = pins.filter { (s, t) -> s > slot || (s == slot && t == c.id) }
-    plan = planner().plan(keep, completions, Triple(slot, c.id, land))
-    blind = null
+    val job = replanJob(pins) ?: return
+    applyPlan(job, planFor(graph, index, job))
   }
 
   /** The next hand-off, once the song is on its last pass (shown on Now Playing). */
@@ -378,5 +406,11 @@ class JukeboxWalk(
     blind = null
     val p = plan ?: return
     if (p.slots.any { it.slot > slot && it.track == id }) replan(p.pins.filterValues { it != id })
+  }
+
+  companion object {
+    /** The beam search for [job]; any thread. */
+    fun planFor(graph: PortalGraph, index: JukeboxIndex?, job: ReplanJob): JukeboxPlan =
+      JukeboxPlanner(graph, index, job.exclude).plan(job.keep, job.completions, Triple(job.slot, job.track, job.land))
   }
 }
