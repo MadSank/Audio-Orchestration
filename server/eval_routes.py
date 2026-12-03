@@ -2,6 +2,7 @@
 
 /eval/        seam clips (round 1: 5 s context; round 2: 15 s + section reveal after rating)
 /eval/full/   full-song Forever renders: "felt wrong" marks + overall rating (P3 acceptance)
+/eval/session short sessions picked by the taste model: 1-5 ratings + A/B pairs (saics.sessions)
 """
 
 import json
@@ -18,6 +19,7 @@ ROUNDS = {"1": EVAL_DIR / "clips", "2": EVAL_DIR / "round2", "2b": EVAL_DIR / "r
           "3": EVAL_DIR / "round3", "3b": EVAL_DIR / "round3b", "3c": EVAL_DIR / "round3c",
           "4": EVAL_DIR / "round4", "5": EVAL_DIR / "round5", "6": EVAL_DIR / "round6"}  # fmt: skip
 LATEST_ROUND = "6"
+SESSIONS_DIR = EVAL_DIR / "sessions"  # short sessions: eval/sessions/<n>/, round "s<n>"
 FULL_DIR = EVAL_DIR / "walks"  # P4a walks; P3 renders stay in eval/full
 router = APIRouter(prefix="/eval", tags=["Eval"])
 
@@ -29,6 +31,12 @@ class Rating(BaseModel):
     jittery: bool = False  # stutter/flutter anywhere in the clip, independent of the seam
 
 
+class AbChoice(BaseModel):
+    pair_id: str = Field(pattern=r"^[0-9a-f]{12}$")
+    choice: str = Field(pattern=r"^(a|b|same)$")
+    rater: str = Field("owner", max_length=40)
+
+
 class FullRating(BaseModel):
     render_id: str = Field(pattern=r"^[0-9a-f]{12}$")
     overall: int = Field(ge=1, le=5)
@@ -37,8 +45,16 @@ class FullRating(BaseModel):
     rater: str = Field("owner", max_length=40)
 
 
+def _rounds() -> dict:
+    """The fixed rounds plus every short session on disk."""
+    out = dict(ROUNDS)
+    if SESSIONS_DIR.exists():
+        out.update({f"s{d.name}": d for d in SESSIONS_DIR.iterdir() if d.name.isdigit()})
+    return out
+
+
 def _manifest(rnd: str) -> dict:
-    d = ROUNDS.get(rnd)
+    d = _rounds().get(rnd)
     p = d / "manifest.json" if d else None
     if not p or not p.exists():
         raise HTTPException(404, f"no clips for round {rnd}: run `saics eval build`/`build2`")
@@ -47,7 +63,7 @@ def _manifest(rnd: str) -> dict:
 
 def _all_clips() -> dict:
     out = {}
-    for rnd, d in ROUNDS.items():
+    for rnd, d in _rounds().items():
         if (d / "manifest.json").exists():
             for c in json.loads((d / "manifest.json").read_text("utf-8"))["clips"]:
                 out[c["id"]] = (rnd, c)
@@ -98,7 +114,7 @@ def clip(clip_id: str):
     found = _all_clips().get(clip_id)
     if not found:
         raise HTTPException(404, "no such clip")
-    return FileResponse(ROUNDS[found[0]] / f"{clip_id}.wav", media_type="audio/wav")
+    return FileResponse(_rounds()[found[0]] / f"{clip_id}.wav", media_type="audio/wav")
 
 
 @router.post("/rate")
@@ -114,6 +130,53 @@ def rate(r: Rating):
     _append(f"{time.strftime('%Y-%m-%d')}.json", rec)
     # Reveal where the jump went (section labels) only after the rating is stored.
     return {"ok": True, "reveal": c.get("reveal")}
+
+
+# ── short sessions ────────────────────────────────────────────────────────────
+
+
+@router.get("/session")
+def session_page():
+    return FileResponse(EVAL_DIR / "session.html", media_type="text/html")
+
+
+@router.get("/session/plan")
+def session_plan(rater: str = "owner", n: str = ""):
+    """The latest session (or session `n`) in listening order, with what this rater has done."""
+    names = sorted((d.name for d in SESSIONS_DIR.glob("*") if d.name.isdigit()), key=int)
+    if not names:
+        raise HTTPException(404, "no sessions: run `python -m saics.sessions build <folder>`")
+    name = n or names[-1]
+    m = _manifest(f"s{name}")
+    rated, chosen = _rated("20", "clip_id", rater), _rated("ab-", "pair_id", rater)
+    pairs = {p["id"]: p for p in m.get("pairs", [])}
+    items = []
+    for it in m["order"]:
+        if it["type"] == "pair":
+            p = pairs[it["id"]]
+            items.append({"type": "pair", "id": p["id"], "a": p["a"], "b": p["b"],
+                          "done": p["id"] in chosen})  # fmt: skip
+        else:
+            items.append({"type": "clip", "id": it["id"], "done": it["id"] in rated})
+    return {"session": name, "sessions": names, "context_s": m.get("context_s", 10),
+            "items": items}  # fmt: skip
+
+
+@router.post("/ab")
+def ab(r: AbChoice):
+    """Store an A/B choice, then reveal both portals' spots."""
+    for rnd, d in _rounds().items():
+        if not rnd.startswith("s") or not (d / "manifest.json").exists():
+            continue
+        m = json.loads((d / "manifest.json").read_text("utf-8"))
+        p = next((x for x in m.get("pairs", []) if x["id"] == r.pair_id), None)
+        if p:
+            clips = {c["id"]: c for c in m["clips"]}
+            rec = {**r.model_dump(), "round": rnd, "a": p["a"], "b": p["b"]}
+            _append(f"ab-{time.strftime('%Y-%m-%d')}.json", rec)
+            rv = {k: (clips[p[k]].get("reveal") or {}).get("text", "") for k in ("a", "b")}
+            return {"ok": True, "reveal": rv}
+    raise HTTPException(404, "no such pair")
 
 
 # ── full-song test ────────────────────────────────────────────────────────────

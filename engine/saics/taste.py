@@ -86,12 +86,16 @@ def dataset(eval_dir: Path, folder: Path | None) -> list[dict]:
         by_file = {t.file: t for t in read_graph(Path(folder)).tracks.values()}
     got = latest_ratings(eval_dir / "results")
     rows = []
-    for rd in ROUNDS:
-        man = eval_dir / rd / "manifest.json"
+    mans = [(rd, eval_dir / rd / "manifest.json") for rd in ROUNDS]
+    sess = sorted((eval_dir / "sessions").glob("*/manifest.json"), key=lambda p: p.parent.name)
+    mans += [(f"s{p.parent.name}", p) for p in sess]  # short sessions (`saics.sessions`)
+    for rd, man in mans:
         if not man.exists():
             continue
         for c in json.loads(man.read_text(encoding="utf-8"))["clips"]:
             if c.get("kind") != "portal" or c["id"] not in got or c["id"] in SKIP:
+                continue
+            if c.get("role") == "repeat":  # hidden repeats measure consistency only
                 continue
             rv = c.get("reveal") or {}
             if "from_file" not in rv:
