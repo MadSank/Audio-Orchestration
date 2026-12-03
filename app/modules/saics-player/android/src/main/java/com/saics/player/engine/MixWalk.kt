@@ -86,20 +86,39 @@ object Seams {
     if ((kind == "portal" || kind == "back") && toBar > 0) EARLY_MS else 0.0
 }
 
+/** What Engine.kt asks of a walk over the portal graph: MixWalk (Infinite Ride) or JukeboxWalk. */
+interface SongWalk {
+  var forever: Boolean
+  var pool: Set<String>?
+  var blocked: (String) -> Boolean
+  /** The song a cut at the end would go to (preloaded near the end). */
+  val fallback: String?
+
+  fun enter(
+    track: PortalGraph.Track, times: DoubleArray, secs: List<Bundle.Section>, jumps: List<Bundle.Jump>,
+    outro: Int?, loopable: Boolean, bar: Int, came: Triple<String, Int, Int>?, cameOffset: Double = 0.0,
+  )
+  fun step(bar: Int): MixWalk.Decision
+  fun peek(bar: Int): Move?
+  fun left()
+  fun stay(m: Move?)
+  fun markBad(id: String)
+}
+
 /**
  * The Infinite Ride walk over the portal graph: engine/saics/mixwalk.py on the phone (same rules
  * and constants; keep the two in step). One visit at a time: the engine calls [enter] when a song
  * is ready and [step] once per bar, one bar ahead of the audio.
  */
-class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(System.nanoTime())) {
+class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(System.nanoTime())) : SongWalk {
   sealed class Decision {
     object Carry : Decision()
     data class Jump(val jump: Bundle.Jump, val why: String) : Decision()
     data class Leave(val move: Move) : Decision()
   }
 
-  var forever = false
-  var pool: Set<String>? = null
+  override var forever = false
+  override var pool: Set<String>? = null
 
   private val bad = HashSet<String>()
   private val history = ArrayList<Pair<String, Double>>() // song group, time it was left
@@ -122,14 +141,14 @@ class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(S
   private var deadSince: Double? = null
   private var holdUntil = 0.0
   private val stays = HashSet<Triple<Int, String, Int>>()
-  var fallback: String? = null
+  override var fallback: String? = null
     private set
 
   private val n get() = barT.size - 1
 
-  fun enter(
+  override fun enter(
     track: PortalGraph.Track, times: DoubleArray, secs: List<Bundle.Section>, jumps: List<Bundle.Jump>,
-    outro: Int?, loopable: Boolean, bar: Int, came: Triple<String, Int, Int>?, cameOffset: Double = 0.0,
+    outro: Int?, loopable: Boolean, bar: Int, came: Triple<String, Int, Int>?, cameOffset: Double,
   ) {
     cur = track
     barT = times
@@ -151,15 +170,15 @@ class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(S
   }
 
   /** Record leaving the current song (at the moment the next one starts). */
-  fun left() {
+  override fun left() {
     cur?.let { history.add(it.key to t) }
   }
 
   /** Songs the engine can't play just now (its bans run out); checked with [bad]. */
-  var blocked: (String) -> Boolean = { false }
+  override var blocked: (String) -> Boolean = { false }
 
   /** This song won't play on the phone: never walk into it. */
-  fun markBad(id: String) {
+  override fun markBad(id: String) {
     bad.add(id)
     if (fallback == id) fallback = pickTarget()
   }
@@ -190,7 +209,7 @@ class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(S
   private fun portalsFrom(bar: Int) = cur?.portals.orEmpty().filter { it.fromBar == bar && edgeOk(it) }
 
   /** The next portal the walk would take after [bar] (shown on Now Playing). */
-  fun peek(bar: Int): Move? {
+  override fun peek(bar: Int): Move? {
     for (b in maxOf(0, bar + 1) until n) {
       if (!dwelled(barT[b] - barT[maxOf(0, bar)])) continue
       val best = portalsFrom(b).maxByOrNull(::rank) ?: continue
@@ -200,14 +219,14 @@ class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(S
   }
 
   /** Skip this portal and keep the song. */
-  fun stay(m: Move?) {
+  override fun stay(m: Move?) {
     if (m != null) stays.add(Triple(m.at, m.to, m.toBar))
     holdUntil = t + STAY_HOLD_S
     deadSince = null
   }
 
   /** What to play instead of / as [bar] (decided one bar ahead). */
-  fun step(bar: Int): Decision {
+  override fun step(bar: Int): Decision {
     if (dwelled()) {
       portalsFrom(bar).maxByOrNull { rank(it) + rng.nextDouble() * 0.02 }?.let {
         return Decision.Leave(Move("portal", it.to, it.toBar, bar, it.pair, it.score, it.offsetMs))
