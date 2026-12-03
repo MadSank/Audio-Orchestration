@@ -52,3 +52,14 @@ probably fewer). Blind and shuffled on the usual scale, about 40 minutes.
 - Gemini picked for all 15 (the original on 8). The Antigravity quota ran out during the second tries, so
   only 1 of the 8 repeat checks finished, and Gemini changed its pick on it. Its consistency is untested.
 - The metric's pick matched Gemini's on 4 portals. Round 6 has 33 clips after merging duplicates.
+
+## Result (owner rated all 33 clips, 2026-12-03)
+- Near misses (12 portals): originals 3.58, Gemini's picks 3.75 (3 better, 1 worse), the metric's picks 3.58
+  (3 better, 3 worse). Gemini's pick beat the metric's on 4 portals and lost on 2.
+- Controls (3 portals rated 5): originals 4.67, Gemini 4.00 (it kept the original on 2), metric 3.00 (worse
+  on 2 of 3).
+- **Decision, by the rule above:** Gemini does not earn the fixer role (+0.17, not +0.5), and neither pick
+  clearly beats the originals. So small shifts don't reliably fix near misses. On this small sample, Gemini
+  is the safer chooser: it mostly keeps the original and rarely makes things worse, while the metric's bar
+  shifts often do. The owner's fresh ratings of the originals moved too (several 4s are now 5s), so
+  differences of 0.2 are within the noise.

@@ -59,3 +59,74 @@ Measured on the plain cut, before -> after the volume and timing fixes (median):
 | current | 20 | 3.85 | 65% | -0.30 | 10.2 |
 | early | 19 | 3.95 | 68% | -0.21 | 11.4 |
 | early_grid | 20 | 3.75 | 60% | -0.40 | 14.7 |
+
+## Round 4: loop points for songs that had none
+
+40 of 40 rated. Songs per kind: {'fallback': 52, 'cleaned': 64, 'control': 286}.
+
+| Kind | Rated | Mean | >=4 | <=2 |
+|---|---|---|---|---|
+| fallback | 20 | 4.35 | 80% | 15% |
+| cleaned | 10 | 4.30 | 80% | 20% |
+| control | 10 | 5.00 | 100% | 0% |
+
+群青  YOASOBI1978年.mp3: rated 3 (E1:8 → J1:6)
+
+## Round 5: level matching at portals
+
+72 of 72 rated.
+
+| Variant | Rated | Mean | >=4 | Better / worse than none | Median seam step dB |
+|---|---|---|---|---|---|
+| none | 20 | 3.55 | 55% |  | 3.11 |
+| half_slow | 20 | 3.30 | 45% | 2 / 4 (worst -3) | 1.34 |
+| full_slow | 20 | 3.15 | 35% | 2 / 7 (worst -3) | 0.21 |
+
+Within `none`: Spearman of |level step| vs rating -0.04 over 20 portals.
+
+### Gemini spot check (12 clips, blind re-rates)
+
+- You now vs you before: exact 6/12, within 1: 8, Spearman 0.38
+- Gemini vs you now: exact 3/12, within 1: 7, Spearman 0.16
+- Gemini vs you before: exact 4/12, within 1: 4, Spearman -0.04
+
+| group | you before | you now | Gemini (median of 3) |
+|---|---|---|---|
+| agree | 5 | 5 | 5 |
+| agree | 2 | 4 | 2 |
+| agree | 2 | 2 | 2 |
+| agree | 4 | 3 | 4 |
+| gemini_higher | 2 | 2 | 4 |
+| gemini_higher | 3 | 5 | 5 |
+| gemini_higher | 2 | 3 | 4 |
+| gemini_higher | 2 | 2 | 4 |
+| gemini_lower | 5 | 2 | 3 |
+| gemini_lower | 5 | 5 | 2 |
+| gemini_lower | 5 | 5 | 3 |
+| gemini_lower | 5 | 2 | 3 |
+
+## Round 6: can Gemini fix near-miss portals?
+
+33 of 33 rated.
+
+### Near misses (rated 4 or 3 before): 12 portals
+
+| pick | mean | better / worse than the original |
+|---|---|---|
+| original | 3.58 |  |
+| gemini | 3.75 | 3 / 1 |
+| metric | 3.58 | 3 / 3 |
+
+Gemini's pick vs the metric's: better on 4, worse on 2 of 12.
+
+### Controls (rated 5 before): 3 portals
+
+| pick | mean | better / worse than the original |
+|---|---|---|
+| original | 4.67 |  |
+| gemini | 4.00 | 0 / 1 |
+| metric | 3.00 | 0 / 2 |
+
+Gemini's pick vs the metric's: better on 1, worse on 0 of 3.
+
+Gemini picked the same version twice on 0 of 1 portals.
