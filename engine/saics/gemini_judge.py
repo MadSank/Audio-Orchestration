@@ -138,11 +138,15 @@ def prepare_audio(clips: list[Clip], audio_dir: Path) -> dict[str, Path]:
 # --------------------------------------------------------------------------- batching
 
 
-def pick_anchors(clips: list[Clip], kind: str, seed: int) -> list[Clip]:
-    """One clip rated 5, one rated 3 or 4 (portals only) and one rated 2, all of this kind."""
+def pick_anchors(clips: list[Clip], kind: str, seed: int, version: str = "v1") -> list[Clip]:
+    """v1: one clip rated 5, one rated 3 or 4 (portals only) and one rated 2, all of this kind.
+    v2 (portals): one clip for each of 5, 4, 3 and 2, since each means something different."""
     rng = random.Random(f"{seed}-{kind}")
     pool = [c for c in clips if c.kind == kind]
-    wanted = [(5,), (4, 3), (2,)] if kind == "portal" else [(5,), (2,)]
+    if version == "v2" and kind == "portal":
+        wanted = [(5,), (4,), (3,), (2,)]
+    else:
+        wanted = [(5,), (4, 3), (2,)] if kind == "portal" else [(5,), (2,)]
     out = []
     for ratings in wanted:
         cands = sorted((c for c in pool if c.rating in ratings), key=lambda c: c.id)
@@ -151,11 +155,13 @@ def pick_anchors(clips: list[Clip], kind: str, seed: int) -> list[Clip]:
     return out
 
 
-def plan_batches(clips: list[Clip], repeats: int, batch_size: int, seed: int) -> list[dict]:
+def plan_batches(
+    clips: list[Clip], repeats: int, batch_size: int, seed: int, version: str = "v1"
+) -> list[dict]:
     """Shuffled, kind-homogeneous batches; each non-anchor clip lands in ``repeats`` batches."""
     batches = []
     for kind in sorted({c.kind for c in clips}):
-        anchors = pick_anchors(clips, kind, seed)
+        anchors = pick_anchors(clips, kind, seed, version)
         aid = {a.id for a in anchors}
         judged = sorted(
             (c for c in clips if c.kind == kind and c.id not in aid), key=lambda c: c.id
@@ -257,6 +263,99 @@ def build_prompt(
     )
 
 
+PROMPT_V2 = """\
+You are an experienced DJ helping the owner of a music player find cross-song transitions
+("portals") worth keeping. The player jumps from one song into a different song (often another
+version or a cover); the owner listens on a motorbike helmet intercom. Each audio file is a short
+clip with exactly one seam at the stated time. Open every file and listen to all of it, paying
+most attention to the 5 seconds either side of the seam. You hear only this clip, so each one
+comes with what the player knows about the two songs at the seam: section kinds, tempo, key.
+
+The owner's scale does NOT rate the seam on its own. It rates this pair of songs at this spot,
+including what a small change would achieve:
+{scale}
+
+Example clips the owner rated. Listen to them first; they show what each number means:
+{anchors}
+
+Clips to judge:
+{judged}
+
+For each clip, answer in this order, then give the rating that follows from the answers:
+1. Is the seam as heard already perfect: beats line up, no clash, it flows? If yes: 5.
+2. If not: would starting the incoming song a few beats earlier or later, or landing a little
+   earlier or later inside the incoming song (same section), most likely make it perfect? If yes:
+   4, even if the seam as heard sounds bad.
+3. If not: do these two songs fit each other around here (compatible groove, harmony, energy),
+   so that a portal between them is promising but this one is far off the mark? If yes: 3.
+4. Otherwise: 2. Use 1 only for stutter or flutter in the playback itself.
+Also list audible problems as issues (category from [{cats}], t in seconds from the clip start,
+severity 1-3, a few words), and give "nearby" as the small change for a 4 ("2 beats later",
+"land 1 bar earlier", ...) or "" otherwise. Then rank ALL the clips to judge from most to least
+promising; ties are not allowed. The file order is random.
+
+Reply with only JSON, no prose (keys are the file names, e.g. abc123.wav):
+{{"clips": {{"<file name>": {{"perfect_now": true, "nearby_fix": false, "pair_fits": true,
+"rating": 2-5, "fix": "landing_nudge|different_spot|handover_style|trims|none",
+"nearby": "...", "issues": [{{"category": "...", "t": 12.3, "severity": 2,
+"detail": "..."}}]}}}}, "ranking": ["<most promising file name>", ..., "<least>"]}}
+"""
+
+SCALE_V2 = (
+    "5 = perfect, a portal to keep as it is.\n"
+    "4 = this transition is not quite good as heard, but a perfect one is right next to it: a few "
+    "beats earlier or later, or landing a little earlier or later in the incoming song.\n"
+    "3 = the songs have real potential for a nice portal around here, but this transition is "
+    "wildly off the mark.\n"
+    "2 = just bad: these songs at this spot do not work.\n"
+    "1 = jittery playback (stutter or flutter), whatever the seam."
+)
+
+
+def build_prompt_v2(
+    anchors: list[tuple[Path, float, int, str]], judged: list[tuple[Path, float, str]]
+) -> str:
+    return PROMPT_V2.format(
+        scale=SCALE_V2,
+        anchors="\n".join(
+            f"- {p.resolve()} (seam at {s:.1f} s; {ctx}) -> owner rated {r}"
+            for p, s, r, ctx in anchors
+        ),
+        judged="\n".join(f"- {p.resolve()} (seam at {s:.1f} s; {ctx})" for p, s, ctx in judged),
+        cats=", ".join(CATEGORIES),
+    )
+
+
+def clip_context(eval_dir: Path, folder: Path | None) -> dict[str, str]:
+    """clip id -> "verse at 128 BPM, key 8A -> chorus at 124 BPM, key 9A" (no song names)."""
+    by_file = {}
+    if folder is not None:
+        from saics.portals import read_graph
+
+        by_file = {t.file: t for t in read_graph(Path(folder)).tracks.values()}
+    out = {}
+    for rd in ROUNDS:
+        man = eval_dir / rd / "manifest.json"
+        if not man.exists():
+            continue
+        for c in json.loads(man.read_text(encoding="utf-8"))["clips"]:
+            rv = c.get("reveal") or {}
+            kinds = str(rv.get("label", "")).split(" → ")
+            if len(kinds) != 2 or "from_file" not in rv:
+                out[c["id"]] = "no song details"
+                continue
+
+            def side(kind, file):
+                t = by_file.get(file)
+                return f"{kind} at {t.bpm:.0f} BPM, key {t.camelot}" if t else kind
+
+            out[c["id"]] = (
+                f"outgoing {side(kinds[0], rv['from_file'])} -> "
+                f"incoming {side(kinds[1], rv['to_file'])}"
+            )
+    return out
+
+
 def parse_reply(reply: str, judged_ids: list[str]) -> dict:
     """Pull the JSON out of Gemini's reply; tolerate fences, missing clips and odd values."""
     m = re.search(r"\{.*\}", reply, re.S)
@@ -311,6 +410,10 @@ def _float(x) -> float | None:
 # --------------------------------------------------------------------------- run
 
 
+def results_dir(eval_dir: Path, version: str = "v1") -> Path:
+    return eval_dir / "results" / ("gemini" if version == "v1" else f"gemini_{version}")
+
+
 def run(
     eval_dir: Path,
     repeats: int = 3,
@@ -320,13 +423,19 @@ def run(
     limit: int | None = None,
     timeout_s: int = 900,
     retries: int = 1,
+    version: str = "v1",
+    folder: Path | None = None,
 ) -> Path:
-    out_dir = eval_dir / "results" / "gemini"
+    out_dir = results_dir(eval_dir, version)
     out_dir.mkdir(parents=True, exist_ok=True)
     clips = load_rated(eval_dir)
+    if version == "v2":  # portals only: the owner's scale is about portals
+        clips = [c for c in clips if c.kind == "portal"]
     by_id = {c.id: c for c in clips}
-    audio = prepare_audio(clips, out_dir / "audio")
-    batches = plan_batches(clips, repeats, batch_size, seed)
+    audio = prepare_audio(clips, eval_dir / "results" / "gemini" / "audio")
+    audio_dir = eval_dir / "results" / "gemini" / "audio"
+    ctx = clip_context(eval_dir, folder) if version == "v2" else {}
+    batches = plan_batches(clips, repeats, batch_size, seed, version)
     (out_dir / "plan.json").write_text(json.dumps(batches, indent=1), encoding="utf-8")
     runs = out_dir / "runs.jsonl"
     done = set()
@@ -345,13 +454,22 @@ def run(
     lock = threading.Lock()
 
     def one(b: dict) -> dict:
-        anchors = [(audio[a], by_id[a].seam_s, by_id[a].rating) for a in b["anchors"]]
-        judged = [(audio[c], by_id[c].seam_s) for c in b["clips"]]
-        prompt = build_prompt(b["kind"], anchors, judged)
+        if version == "v2":
+            prompt = build_prompt_v2(
+                [
+                    (audio[a], by_id[a].seam_s, by_id[a].rating, ctx.get(a, ""))
+                    for a in b["anchors"]
+                ],
+                [(audio[c], by_id[c].seam_s, ctx.get(c, "")) for c in b["clips"]],
+            )
+        else:
+            anchors = [(audio[a], by_id[a].seam_s, by_id[a].rating) for a in b["anchors"]]
+            judged = [(audio[c], by_id[c].seam_s) for c in b["clips"]]
+            prompt = build_prompt(b["kind"], anchors, judged)
         last = ""
         for attempt in range(retries + 1):
             try:
-                reply = ask(prompt, [out_dir / "audio"], timeout_s=timeout_s)
+                reply = ask(prompt, [audio_dir], timeout_s=timeout_s)
                 parsed = parse_reply(reply, b["clips"])
                 if len(parsed["clips"]) < len(b["clips"]) // 2 + 1:
                     raise GeminiError(
@@ -424,9 +542,9 @@ def _fmt(x: float) -> str:
     return "n/a" if x != x else f"{x:.2f}"
 
 
-def report(eval_dir: Path) -> Path:
+def report(eval_dir: Path, version: str = "v1") -> Path:
     clips = {c.id: c for c in load_rated(eval_dir)}
-    out_dir = eval_dir / "results" / "gemini"
+    out_dir = results_dir(eval_dir, version)
     per = collect(out_dir / "runs.jsonl")
     plan = json.loads((out_dir / "plan.json").read_text(encoding="utf-8"))
     anchors = {a for b in plan for a in b["anchors"]}
@@ -592,7 +710,8 @@ def report(eval_dir: Path) -> Path:
         *cat_lines,
         "",
     ]
-    path = eval_dir / "gemini_judge_report.md"
+    name = "gemini_judge_report.md" if version == "v1" else f"gemini_judge_report_{version}.md"
+    path = eval_dir / name
     path.write_text("\n".join(text), encoding="utf-8")
     return path
 
@@ -608,13 +727,19 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--workers", type=int, default=2)
     r.add_argument("--limit", type=int, default=None, help="run only this many pending batches")
     r.add_argument("--timeout", type=int, default=900)
+    r.add_argument("--version", choices=["v1", "v2"], default="v1",
+                   help="v2: the owner's meaning of each rating, portals only")  # fmt: skip
+    r.add_argument("--folder", type=Path, default=None,
+                   help="music folder, for v2's tempo and key context")  # fmt: skip
     p = sub.add_parser("report")
     p.add_argument("--eval-dir", type=Path, default=Path("eval"))
+    p.add_argument("--version", choices=["v1", "v2"], default="v1")
     a = ap.parse_args(argv)
     if a.cmd == "run":
-        run(a.eval_dir, a.repeats, a.batch_size, a.seed, a.workers, a.limit, a.timeout)
+        run(a.eval_dir, a.repeats, a.batch_size, a.seed, a.workers, a.limit, a.timeout,
+            version=a.version, folder=a.folder)  # fmt: skip
     else:
-        print(report(a.eval_dir))
+        print(report(a.eval_dir, a.version))
     return 0
 
 
