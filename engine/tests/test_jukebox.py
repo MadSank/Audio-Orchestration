@@ -267,3 +267,150 @@ def test_adjacent_pins_rejected():
 def test_deterministic():
     g = graph(*(track(i, bpm=120 + k) for k, i in enumerate("AXYZWVB")))
     assert jukebox.plan_queue(g, {1: "A", 5: "B"}) == jukebox.plan_queue(g, {1: "A", 5: "B"})
+
+
+# ── Task 3: the Jukebox walk ────────────────────────────────────────────────
+
+FAST = (1.0, 2.0)  # pacing for tests: jumps as soon as they're allowed
+
+
+def play(w, bar=0, limit=5000):
+    """Steps until the walk leaves or loops; returns (move, jumps taken as (from, to))."""
+    jumps = []
+    for _ in range(limit):
+        r = w.step(bar)
+        if isinstance(r, jukebox.Move):
+            return r, jumps
+        if isinstance(r, tuple):
+            jumps.append((bar, r[1]))
+            bar = r[1] + 1
+        else:
+            bar += 1
+    raise AssertionError("never left")
+
+
+def three(a_portals=(), x_portals=(), a_jumps=None):
+    return graph(
+        track("A", portals=list(a_portals), jumps=a_jumps), track("X", portals=list(x_portals)),
+        track("B"),
+    )  # fmt: skip
+
+
+def test_completion_resets_bans_and_loops():
+    g = three()
+    w = jukebox.JukeboxWalk(g, jukebox.plan_queue(g, {1: "A", 3: "B"}), completions=2)
+    m, jumps = play(w)
+    assert (m.kind, w.slot, w.cur.id) == ("loop", 1, "A") and (47, 15) in jumps
+    w.arrive(m)
+    m2, jumps2 = play(w)
+    assert (47, 15) in jumps2  # the last-chance jump is allowed again
+    assert (m2.kind, m2.to, m2.at) == ("cut", "X", 60)
+
+
+def test_song_over_after_n_completions():
+    g = three()
+    for n in (1, 3):
+        w = jukebox.JukeboxWalk(g, jukebox.plan_queue(g, {1: "A", 3: "B"}, n), completions=n)
+        kinds = []
+        while True:
+            m, _ = play(w)
+            kinds.append(m.kind)
+            if m.kind != "loop":
+                break
+            w.arrive(m)
+        assert kinds == ["loop"] * (n - 1) + ["cut"]
+
+
+def test_final_pass_takes_planned_portal():
+    jumps = [(47, 15, 0.9, "repeat", "back"), (49, 5, 0.9, "repeat-x", "late")]
+    g = three(a_portals=[(50, "X", 8, 0.8)], a_jumps=jumps)
+    w = jukebox.JukeboxWalk(g, jukebox.plan_queue(g, {1: "A", 3: "B"}), pace=FAST)
+    m, jumps1 = play(w)
+    assert m.kind == "loop" and (49, 5) in jumps1  # pass 1 jumps freely
+    w.arrive(m)
+    m2, jumps2 = play(w)
+    assert all(f < 48 for f, _ in jumps2)
+    assert (m2.kind, m2.to, m2.at, m2.to_bar) == ("portal", "X", 50, 8)
+
+
+def test_slots_count_skips():
+    g = graph(*(track(i, bpm=120 + k) for k, i in enumerate("SCPQRAZB")))
+    plan = jukebox.plan_queue(g, {2: "C", 6: "A", 8: "B"})
+    log = jukebox.jukebox_path(g, plan, songs=4, skips={1: 3, 3: 3, 4: 3})  # ends in slot 5
+    left = [e for e in log if e["kind"] != "loop"]
+    assert [e["slot"] for e in left] == [1, 2, 3, 4]
+    assert all(e["to"] == plan.track_at(e["slot"] + 1) for e in left)
+    assert left[-1]["to"] == plan.track_at(5)
+
+
+def skip_walk(a_portals):
+    g = three(a_portals=a_portals)
+    return jukebox.JukeboxWalk(g, jukebox.plan_queue(g, {1: "A", 3: "B"}))
+
+
+def test_skip_takes_close_portal_into_plan():
+    m = skip_walk([(20, "X", 12, 0.8)]).skip(19)
+    assert (m.kind, m.to, m.at, m.to_bar) == ("portal", "X", 20, 12)
+
+
+def test_skip_cuts_on_phrase_into_plan():
+    m = skip_walk([(20, "X", 12, 0.8)]).skip(5)
+    assert (m.kind, m.to, m.at, m.to_bar) == ("cut", "X", 8, 12)
+
+
+def test_skip_after_planned_exit_still_lands_on_plan():
+    w = skip_walk([(50, "X", 8, 0.8)])
+    m, _ = play(w)
+    w.arrive(m)  # pass 2 (final)
+    m = w.skip(55)
+    assert (m.kind, m.to, m.at) == ("cut", "X", 56)
+    w.arrive(m)
+    assert (w.slot, w.cur.id) == (2, "X")
+
+
+def test_hard_skip_cuts_next_downbeat():
+    m = skip_walk([(20, "X", 12, 0.8)]).skip(10, hard=True)
+    assert (m.kind, m.to, m.at) == ("cut", "X", 11)
+
+
+def test_previous_on_first_slot_restarts():
+    w = skip_walk([])
+    w.done = 1
+    assert w.back() == "A" and (w.slot, w.done) == (1, 0)
+
+
+def test_back_replays_previous_slot():
+    w = skip_walk([])
+    w.arrive(w.skip(5))
+    assert w.slot == 2
+    assert w.back() == "A" and (w.slot, w.cur.id, w.done) == (1, "A", 0)
+
+
+def test_forever_holds_the_slot():
+    w = skip_walk([])
+    w.forever = True
+    for _ in range(3):
+        m, _ = play(w)
+        assert m.kind == "loop"
+        w.arrive(m)
+    assert w.slot == 1
+
+
+def test_blind_after_last_pin():
+    g = graph(
+        track("A"), track("X"), track("B", portals=[(50, "X", 8, 0.99), (52, "Y", 8, 0.7)]),
+        track("Y"),
+    )  # fmt: skip
+    w = jukebox.JukeboxWalk(g, jukebox.plan_queue(g, {1: "A", 3: "B"}))
+    w.arrive(w.skip(5))
+    w.arrive(w.skip(5))
+    assert (w.slot, w.cur.id) == (3, "B")
+    assert w.target()[0] == "Y"  # X was played two slots ago
+
+
+def test_replan_mid_song():
+    g = graph(*(track(i, bpm=120 + k) for k, i in enumerate("AXYZB")))
+    w = jukebox.JukeboxWalk(g, jukebox.plan_queue(g, {1: "A", 3: "B"}))
+    w.replan({1: "A", 4: "B"})
+    assert w.plan.track_at(4) == "B" and (w.slot, w.cur.id) == (1, "A")
+    assert w.target()[0] == w.plan.track_at(2)

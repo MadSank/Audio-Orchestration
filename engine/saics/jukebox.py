@@ -16,7 +16,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from saics.mixwalk import MIN_DWELL_S, PORTAL_SCORE_MIN, TrackInfo
+import numpy as np
+
+from saics.mixwalk import (
+    MIN_DWELL_S,
+    NEXT_REACH_BARS,
+    NO_REPEAT_COUNT,
+    PORTAL_SCORE_MIN,
+    ForeverSteps,
+    Move,
+    TrackInfo,
+)
 from saics.portals import camelot_compatible
 from saics.schema import JukeboxIndex, JukeboxTrack
 
@@ -271,3 +281,179 @@ def plan_queue(
         for i, tid in enumerate(path)
     ]
     return Plan(slots, rep, completions)
+
+
+# ── the walk ────────────────────────────────────────────────────────────────
+
+
+class JukeboxWalk:
+    """Plays a plan (or Blind with none), one bar at a time, like mixwalk.MixWalk.step."""
+
+    def __init__(
+        self,
+        graph: dict,
+        plan: Plan | None,
+        completions: int = COMPLETIONS,
+        seed: int = 0,
+        start: str | None = None,
+        pace=(60.0, 120.0),
+    ):
+        self.graph, self.plan, self.completions, self.pace = graph, plan, completions, pace
+        self.rng = np.random.default_rng(seed)
+        self.forever = False
+        self.history: list = []  # track per slot played, slot 1 first
+        first = plan.slots[0] if plan is not None and plan.slots else None
+        self.slot = first.slot if first is not None else 1
+        tid = start or (first.track if first is not None else None)
+        if tid is None:
+            tid = sorted(i for i, t in graph.items() if t.walkable)[0]
+        self._enter(tid, first.land_bar if first is not None and first.track == tid else 0)
+
+    def _enter(self, tid: str, land: int) -> None:
+        self.cur = self.graph[tid]
+        self.land = land
+        self.done = 0
+        self.steps = ForeverSteps(self.cur, self.rng, pace=self.pace)
+        if land > 0:
+            self.steps.land(land)
+        while len(self.history) < self.slot:
+            self.history.append(None)
+        self.history[self.slot - 1] = tid
+        self._blind = None
+
+    def _final(self) -> bool:
+        return not self.forever and self.done >= self.completions - 1
+
+    def target(self) -> tuple:
+        """(next slot's file, hand-off from here): from the plan, else Blind."""
+        nxt = self.plan.at(self.slot + 1) if self.plan is not None else None
+        if nxt is not None:
+            here = self.plan.at(self.slot)
+            if here is not None and here.track == self.cur.id and here.land_bar == self.land:
+                return nxt.track, here.handoff
+            return nxt.track, handoff(self.cur, self.land, self.graph[nxt.track], self.completions)
+        if self._blind is None:
+            recent = {_key(self.graph[t]) for t in self.history[-NO_REPEAT_COUNT:] if t is not None}
+            best = None
+            for tid in sorted(self.graph):
+                t = self.graph[tid]
+                if not t.walkable or _key(t) in recent or _key(t) == _key(self.cur):
+                    continue
+                h = handoff(self.cur, self.land, t, self.completions)
+                v = h.value + float(self.rng.uniform(0, 0.02))
+                if best is None or v > best[0]:
+                    best = (v, tid, h)
+            if best is None:  # everything was played lately: any other song
+                others = sorted(
+                    i for i, t in self.graph.items() if t.walkable and _key(t) != _key(self.cur)
+                )
+                tid = others[0] if others else self.cur.id
+                best = (0.0, tid, handoff(self.cur, self.land, self.graph[tid], self.completions))
+            self._blind = (best[1], best[2])
+        return self._blind
+
+    def step(self, bar: int):
+        """A Move (loop, or the hand-off), a Forever jump tuple, or None to carry on."""
+        c = self.cur
+        if bar >= c.n:
+            self.done += 1
+            if self.forever or self.done < self.completions:
+                self.steps.reset_bans()
+                return Move("loop", c.id, 0, bar, "loop")
+            tid, h = self.target()  # the planned exit didn't happen: cut at the end
+            return Move("cut", tid, h.to_bar, bar, "cut")
+        final = self._final()
+        self.steps.stop_at = final_from(c) if final else None
+        if final:
+            tid, h = self.target()
+            if bar == h.at:
+                return Move(h.kind, tid, h.to_bar, bar, h.pair, h.score, h.offset_ms)
+        r = self.steps.step(bar)
+        return None if r == "end" else r
+
+    def skip(self, bar: int, hard: bool = False) -> Move:
+        """Next: into the next slot's file. A portal within NEXT_REACH_BARS, else a cut on the
+        next phrase (hard: the next downbeat), landing where a portal into it would."""
+        tid, _ = self.target()
+        c, t = self.cur, self.graph[tid]
+        into = [
+            e for e in c.portals if e.to == tid and not e.same_group and e.score >= PORTAL_SCORE_MIN
+        ]
+        if not hard:
+            close = [e for e in into if bar < e.from_bar <= bar + NEXT_REACH_BARS]
+            if close:
+                e = max(close, key=lambda e: e.score)
+                return Move("portal", tid, e.to_bar, e.from_bar, e.pair, e.score, e.offset_ms)
+        land = max(into, key=lambda e: e.score).to_bar if into else t.entries[0]
+        at = bar + 1 if hard else c.next_phrase(bar)
+        return Move("cut", tid, land, at, "cut")
+
+    def arrive(self, m: Move) -> None:
+        if m.kind == "loop":
+            self.steps.land(0)
+            return
+        self.slot += 1
+        self._enter(m.to, m.to_bar)
+
+    def restart(self) -> None:
+        """Previous: the song from its top, completions back to 0."""
+        self.done = 0
+        self.steps.reset_bans()
+        self.steps.land(0)
+
+    def back(self) -> str:
+        """Previous within 5 s: the previous slot's song from its top (slot 1: a restart)."""
+        if self.slot <= 1:
+            self.restart()
+            return self.cur.id
+        self.slot -= 1
+        prev = self.plan.track_at(self.slot) if self.plan is not None else None
+        tid = prev or self.history[self.slot - 1] or self.cur.id
+        self._enter(tid, 0)
+        return tid
+
+    def replan(self, pins: dict) -> None:
+        """A pin moved: re-plan every slot after this one; the song playing stays."""
+        keep = {
+            s: t for s, t in pins.items() if s > self.slot or (s == self.slot and t == self.cur.id)
+        }
+        self.plan = plan_queue(
+            self.graph, keep, self.completions, current=(self.slot, self.cur.id, self.land)
+        )
+        self._blind = None
+
+
+def jukebox_path(
+    graph: dict,
+    plan: Plan | None,
+    songs: int,
+    completions: int = COMPLETIONS,
+    seed: int = 0,
+    skips: dict | None = None,
+) -> list:
+    """Simulates a ride song by song (`skips`: slot -> bar where Next is pressed) and returns the
+    moves: slot (of the song left), from, to, kind, at, to_bar."""
+    w = JukeboxWalk(graph, plan, completions, seed)
+    skips = dict(skips or {})
+    log: list = []
+    bar = w.land
+    for _ in range(200000):
+        if w.slot > songs:
+            break
+        if skips.get(w.slot) == bar:
+            del skips[w.slot]
+            r = w.skip(bar)
+        else:
+            r = w.step(bar)
+        if isinstance(r, Move):
+            log.append(
+                {"slot": w.slot, "from": w.cur.id, "to": r.to, "kind": r.kind, "at": r.at,
+                 "to_bar": r.to_bar}
+            )  # fmt: skip
+            w.arrive(r)
+            bar = r.to_bar
+        elif isinstance(r, tuple):
+            bar = r[1] + 1
+        else:
+            bar += 1
+    return log
