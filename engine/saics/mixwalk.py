@@ -54,6 +54,7 @@ class TrackInfo:
     level_out: list = field(default_factory=list)  # saics.seams
     level_in: list = field(default_factory=list)
     walkable: bool = True
+    camelot: str = ""  # for the Jukebox planner
 
     @property
     def exits(self) -> int:
@@ -84,8 +85,9 @@ class TrackInfo:
 class ForeverSteps:
     """Incremental jumps.forever_path for one song (same rules; see ForeverWalk.kt)."""
 
-    def __init__(self, t: TrackInfo, rng, pace=(60.0, 120.0)):
+    def __init__(self, t: TrackInfo, rng, pace=(60.0, 120.0), stop_at: int | None = None):
         self.t, self.rng, self.pace = t, rng, pace
+        self.stop_at = stop_at  # Jukebox final stretch: no jumps from this bar on
         n = t.n
         self.sec = np.full(n, -1)
         for k, s in enumerate(t.sections):
@@ -113,6 +115,11 @@ class ForeverSteps:
         self.recent.append((self.time, bar))
         self.time += float(self.t.bar_t[bar + 1] - self.t.bar_t[bar])
 
+    def reset_bans(self) -> None:
+        """The song went back to its top (a Jukebox completion): every jump is new again."""
+        self.used.clear()
+        self.recent.clear()
+
     def plain(self, bar: int) -> None:
         """Bar played without a walk decision (keeps the clock and the recent list right)."""
         self._played(bar)
@@ -128,6 +135,8 @@ class ForeverSteps:
         self.recent = [(a, b) for a, b in self.recent if self.time - a < 60.0]
         fresh = {b for _, b in self.recent}
         use = lambda j: self.used.get(j[4], 0)  # noqa: E731
+        if self.stop_at is not None and bar >= self.stop_at:
+            here = []
         if self.last_back is not None and bar == self.last_back:
             usable = [j for j in here if j[1] < bar and use(j) < AVOID_MAX_USES]
             options = [j for j in usable if j[1] not in fresh] or usable
@@ -541,5 +550,6 @@ def load_walk_graph(folder) -> dict:
             level_out=t.level_out,
             level_in=t.level_in,
             walkable=t.walkable,
+            camelot=t.camelot,
         )
     return out

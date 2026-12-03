@@ -44,6 +44,15 @@ def _portals(args) -> int:
     return 0
 
 
+def _jukebox_index(args) -> int:
+    from saics.jukebox import write_index
+    from saics.mixwalk import load_walk_graph
+
+    idx = write_index(args.folder, load_walk_graph(args.folder))
+    print(f"wrote .saics/jukebox.json ({len(idx.tracks)} songs)")
+    return 0
+
+
 def _analyze(args) -> int:
     from saics.analysis import run_analyze
 
@@ -93,6 +102,10 @@ def build_parser() -> argparse.ArgumentParser:
     pg = sub.add_parser("portals", help="find cross-song portals: writes .saics/portals.json")
     pg.add_argument("folder")
     pg.set_defaults(func=_portals)
+
+    jx = sub.add_parser("jukebox-index", help="write .saics/jukebox.json (Jukebox per-song facts)")
+    jx.add_argument("folder")
+    jx.set_defaults(func=_jukebox_index)
 
     a = sub.add_parser("analyze", help="write <folder>/.saics/ analysis bundles")
     a.add_argument("folder")

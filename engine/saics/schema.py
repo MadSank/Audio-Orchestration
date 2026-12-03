@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 SCHEMA = "saics.analysis/9"  # /7: + breaks; /8: structural jumps; /9: Forever endings
 LIBRARY_SCHEMA = "saics.library/7"
 PORTALS_SCHEMA = "saics.portals/2"  # P4a: `.saics/portals.json` (saics.portals)
+JUKEBOX_SCHEMA = "saics.jukebox/1"  # `.saics/jukebox.json`: per-song facts for the Jukebox
 
 
 class _M(BaseModel):
@@ -193,3 +194,17 @@ class PortalGraph(_M):
     schema_: Literal["saics.portals/2"] = Field(PORTALS_SCHEMA, alias="schema")
     generated: str
     tracks: dict[str, PortalTrack]
+
+
+class JukeboxTrack(_M):
+    """What the phone's Jukebox planner needs per song beyond portals.json (saics.jukebox)."""
+
+    final_from: int  # first bar of the final stretch (after the last jump-back)
+    cut_at: int  # bar of a planned cut out of the song: last phrase of the final stretch
+    bar_s: float  # mean bar length in seconds (from the downbeats)
+
+
+class JukeboxIndex(_M):
+    schema_: Literal["saics.jukebox/1"] = Field(JUKEBOX_SCHEMA, alias="schema")
+    generated: str
+    tracks: dict[str, JukeboxTrack]
