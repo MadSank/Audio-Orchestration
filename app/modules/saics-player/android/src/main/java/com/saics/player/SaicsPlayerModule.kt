@@ -200,6 +200,23 @@ class SaicsPlayerModule : Module() {
       promise.resolve(out)
     }
 
+    /** The song's synced lyrics (.lrc text) from .saics/lyrics/, or null when it has none. */
+    AsyncFunction("getLyrics") { trackId: String, promise: Promise ->
+      val folder = prefs.getString("folder", null)
+      val doc = prefs.getString("saicsDoc", null)
+      if (folder == null || doc == null) return@AsyncFunction promise.resolve(null)
+      val tree = Uri.parse(folder)
+      val text = try {
+        LyricsFiles.find(doc, trackId) { children(tree, it) }?.let { id ->
+          context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))
+            ?.bufferedReader()?.use { it.readText() }
+        }
+      } catch (e: Exception) {
+        null // unreadable: no lyrics
+      }
+      promise.resolve(text)
+    }
+
     /** After the media permission is granted: look in Download now. */
     AsyncFunction("refreshAnalysis") { promise: Promise ->
       onService(promise) { it.setLibrary(it.library); null }

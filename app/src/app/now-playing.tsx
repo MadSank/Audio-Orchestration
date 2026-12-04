@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, ClipPath, Defs, Path } from "react-native-svg";
 
 import SaicsPlayer, { addListener, readingNote, type Timeline } from "../../modules/saics-player";
+import { Lyrics, lyricsShown, showLyrics } from "../Lyrics";
 import { displayName, versionLabel } from "../names";
 import { Mono, Narrow, ObiTitle, PlayButton, Record, Serif, SkipButton, useK, useSpin, Word } from "../obi";
 import { usePlayerState } from "../usePlayer";
@@ -22,6 +23,7 @@ const AHEAD_S = 4; // the record is driven this far ahead between the service's 
 export default function NowPlaying() {
   const router = useRouter();
   const state = usePlayerState();
+  const [lyricsOn, setLyricsOn] = useState(lyricsShown);
   const k = useK();
   const { width: W, height: H } = useWindowDimensions();
   const top = useSafeAreaInsets().top;
@@ -474,6 +476,7 @@ export default function NowPlaying() {
         <Pressable accessibilityRole="button" accessibilityLabel="Open versions" onPress={() => router.push("/versions")} style={{ minHeight: 28, justifyContent: "center" }}>
           <Narrow numberOfLines={1}>{[name.artist, state?.version ? versionLabel(state.version) : ""].filter(Boolean).join(" · ")}</Narrow>
         </Pressable>
+        {lyricsOn && !crossing ? <Lyrics trackId={state?.trackId} positionMs={state?.position ?? 0} playing={!!state?.isPlaying} k={k} /> : null}
         <View style={s.statusRow}>
           <Mono style={{ flex: 1 }}>{status}</Mono>
           {portal && !flash ? <Word label="Stay" size={17} onPress={() => SaicsPlayer.stayPortal()} /> : null}
@@ -481,6 +484,7 @@ export default function NowPlaying() {
         <View style={s.words}>
           <Word label="Forever" size={17} on={state?.forever} onPress={() => SaicsPlayer.toggleForever()} />
           <Word label="Vinyl" size={17} on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
+          <Word label="Lyrics" size={17} on={lyricsOn} onPress={() => setLyricsOn(showLyrics(!lyricsOn))} />
         </View>
         <View style={s.transport}>
           <SkipButton dir="prev" label="Previous" onPress={() => SaicsPlayer.previous()} />
