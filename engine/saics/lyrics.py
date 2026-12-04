@@ -299,6 +299,13 @@ def can_retime(version: str) -> bool:
     return all(p.strip() in RETIME_VERSIONS for p in (version or "original").split("+"))
 
 
+def same_title(file_a: str, file_b: str, min_jaccard: float = 0.6) -> bool:
+    """Both names, cleaned of junk and version labels, name the same song. Guards against a
+    parody or an answer song grouped with the original: same music, other words."""
+    a, b = _tokens(query_for(file_a)[0]), _tokens(query_for(file_b)[0])
+    return bool(a and b) and len(a & b) / len(a | b) >= min_jaccard
+
+
 def _unit(c: np.ndarray) -> np.ndarray:
     c = np.asarray(c, float)
     c = c - c.mean(axis=0, keepdims=True)
@@ -369,11 +376,30 @@ def retime_versions(folder: Path, min_conf: float = MIN_CONF, log=print) -> int:
         return (np.load(fp)["chroma"], beats) if len(beats) > 8 else None
 
     own = {"lrclib", "override"}
-    written = 0
+    groups = []
     for g in lib.get("groups", {}).values():
         members = [(m["id"], m.get("version", "original")) for m in g.get("tracks", [])]
         anchors = [i for i, v in members if can_retime(v) and index.get(i, {}).get("source") in own
                    and (out / f"{i}.lrc").exists()]  # fmt: skip
+        groups.append((members, anchors))
+
+    def ok(tid, version, a, anchors):
+        return (a in anchors and can_retime(version)
+                and same_title(files.get(a, ""), files.get(tid, "")))  # fmt: skip
+
+    # Withdraw earlier retimes that no longer qualify (anchor gone, renamed, regrouped).
+    valid = {tid for members, anchors in groups for tid, v in members
+             if ok(tid, v, index.get(tid, {}).get("anchor"), anchors)}  # fmt: skip
+    stale = [tid for tid, e in index.items() if e.get("source") == "retimed" and tid not in valid]
+    for tid in stale:
+        (out / f"{tid}.lrc").unlink(missing_ok=True)
+        del index[tid]
+    if stale:
+        log(f"  withdrew {len(stale)} retimed lyrics that no longer qualify")
+        _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
+
+    written = 0
+    for members, anchors in groups:
         if not anchors:
             continue
         for tid, version in members:
@@ -382,13 +408,15 @@ def retime_versions(folder: Path, min_conf: float = MIN_CONF, log=print) -> int:
                 continue
             if have.get("status") == "override":  # the owner said: no lyrics for this one
                 continue
-            if have.get("source") == "retimed" and have.get("anchor") in anchors:
+            if have.get("source") == "retimed":  # still valid (stale ones were withdrawn)
                 continue
             vb = loaded(tid)
             if vb is None:
                 continue
             best = None
             for a in anchors:
+                if not same_title(files.get(a, ""), files.get(tid, "")):
+                    continue
                 va = loaded(a)
                 if va is None:
                     continue

@@ -281,23 +281,27 @@ def test_label_rules():
         assert not L.can_retime(no), no
 
 
+def _song(v):
+    return "Same Song" + ("" if v == "original" else " (" + v.replace("+", " ") + ")") + ".mp3"
+
+
 def _group_lib(tmp_path, members, chroma, beats):
     """members: (id, version); chroma/beats: dict id -> array. First member is the anchor."""
     s = tmp_path / ".saics"
     (s / "tracks").mkdir(parents=True)
     (s / "features").mkdir()
     (s / "lyrics").mkdir()
-    lib = {"tracks": [{"id": i, "file": f"{i}.mp3", "class": "music", "group": "g", "version": v}
+    lib = {"tracks": [{"id": i, "file": _song(v), "class": "music", "group": "g", "version": v}
                       for i, v in members],
            "groups": {"g": {"name": "g", "tracks": [{"id": i, "version": v} for i, v in members]}}}  # fmt: skip
     (s / "library.json").write_text(json.dumps(lib), "utf-8")
-    for i, _ in members:
-        (s / "tracks" / f"{i}.json").write_text(json.dumps({"track": {"id": i, "file": f"{i}.mp3",
+    for i, v in members:
+        (s / "tracks" / f"{i}.json").write_text(json.dumps({"track": {"id": i, "file": _song(v),
             "duration_s": float(beats[i][-1] + 1)}, "beats": list(beats[i])}), "utf-8")  # fmt: skip
         np.savez(s / "features" / f"{i}.npz", chroma=chroma[i])
-    a = members[0][0]
+    a, va = members[0]
     (s / "lyrics" / f"{a}.lrc").write_text("[00:10.00]ten\n[00:40.00]forty\n", "utf-8")
-    (s / "lyrics" / "index.json").write_text(json.dumps({a: {"file": f"{a}.mp3", "source": "lrclib",
+    (s / "lyrics" / "index.json").write_text(json.dumps({a: {"file": _song(va), "source": "lrclib",
         "record_id": 1, "query": "q", "anchor": None, "status": "matched"}}), "utf-8")  # fmt: skip
     return tmp_path
 
@@ -343,3 +347,41 @@ def test_write_atomic_retries_a_briefly_locked_file(tmp_path, monkeypatch):
     monkeypatch.setattr(L.time, "sleep", lambda s: None)
     L._write_atomic(tmp_path / "x.json", "{}")
     assert (tmp_path / "x.json").read_text() == "{}" and len(calls) == 3
+
+
+def test_retime_versions_needs_the_same_title(tmp_path):
+    """A parody re-records the same music (alignment passes) but has other words."""
+    ca = _seq()
+    folder = _group_lib(tmp_path, [("a", "lyrics"), ("b", "original"), ("c", "slowed+reverb")],
+                        {"a": ca, "b": ca, "c": ca},
+                        {"a": np.arange(200) * 0.5, "b": np.arange(200) * 0.5,
+                         "c": np.arange(200) * 0.6})  # fmt: skip
+    lib_p = folder / ".saics" / "library.json"
+    lib = json.loads(lib_p.read_text("utf-8"))
+    names = {"a": "Backstreet Boys - I Want It That Way (Lyrics).mp3",
+             "b": "Ebay (Parody of I Want It That Way by the Backstreet Boys).mp3",
+             "c": "i want it that way slowed + reverb.mp3"}  # fmt: skip
+    for t in lib["tracks"]:
+        t["file"] = names[t["id"]]
+    lib_p.write_text(json.dumps(lib), "utf-8")
+    assert L.retime_versions(folder, min_conf=0.7, log=lambda *a: None) == 1
+    assert (folder / ".saics" / "lyrics" / "c.lrc").exists()
+    assert not (folder / ".saics" / "lyrics" / "b.lrc").exists()
+
+
+def test_retime_versions_withdraws_retimes_that_no_longer_qualify(tmp_path):
+    ca = _seq()
+    folder = _group_lib(tmp_path, [("a", "original"), ("b", "slowed")], {"a": ca, "b": ca},
+                        {"a": np.arange(200) * 0.5, "b": np.arange(200) * 0.6})  # fmt: skip
+    d = folder / ".saics" / "lyrics"
+    (d / "b.lrc").write_text("[00:01.00]wrong\n", "utf-8")
+    idx = L.load_index(folder)
+    idx["b"] = {"file": "x", "source": "retimed", "record_id": 1, "query": "", "anchor": "gone",
+                "status": "retimed"}  # fmt: skip
+    (d / "index.json").write_text(json.dumps(idx), "utf-8")
+    lib_p = folder / ".saics" / "library.json"
+    lib = json.loads(lib_p.read_text("utf-8"))
+    lib["tracks"][1]["file"] = "A Different Song (slowed).mp3"
+    lib_p.write_text(json.dumps(lib), "utf-8")
+    assert L.retime_versions(folder, min_conf=0.7, log=lambda *a: None) == 0
+    assert not (d / "b.lrc").exists() and "b" not in L.load_index(folder)
