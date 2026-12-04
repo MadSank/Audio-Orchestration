@@ -34,3 +34,106 @@ def test_plan_covers_every_clip_once():
 def test_verdict():
     assert [G.verdict(r) for r in (1, 2, 3, 4, 4.4, 4.5, 5)] == [
         "bad", "bad", "near", "near", "near", "good", "good"]  # fmt: skip
+
+
+FLAG_HEAD = "# c\nsource,verdict,gemini_rating,file,from_s,to_s,label,score,fix,issues\n"
+
+
+def test_agreement_counts_matching_jumps(tmp_path):
+    flags = tmp_path / "f.csv"
+    fb = tmp_path / "fb.csv"
+    flags.write_text(FLAG_HEAD + "gemini,bad,1,a.mp3,10.0,50.0,x,0.9,,\n"
+                     "gemini,good,5,b.mp3,20.0,80.0,x,0.9,,\n"
+                     "gemini,bad,1,c.mp3,5.0,9.0,x,0.9,,\n", encoding="utf-8")  # fmt: skip
+    fb.write_text("# c\nban,a.mp3,10.1,49.9,x,1\nkeep,b.mp3,20.0,80.0,x,5\nkeep,c.mp3,30.0,40.0,x,5\n",
+                  encoding="utf-8")  # fmt: skip
+    r = G.agreement(flags, fb)
+    assert r == {"n_overlap": 2, "bad_and_ban": 1, "bad_and_keep": 0, "good_and_keep": 1,
+                 "good_and_ban": 0}  # fmt: skip
+
+
+def test_agreement_normalises_backslashes_and_ignores_near(tmp_path):
+    flags = tmp_path / "f.csv"
+    fb = tmp_path / "fb.csv"
+    flags.write_text(FLAG_HEAD + 'gemini,bad,2,"sub\\a, b.mp3",10.0,50.0,x,0.9,,\n'
+                     "gemini,near,3,d.mp3,1.0,2.0,x,0.9,,\n", encoding="utf-8")  # fmt: skip
+    fb.write_text(
+        '# c\nkeep,"sub/a, b.mp3",10.0,50.2,x,5\nban,d.mp3,1.0,2.0,x,1\n', encoding="utf-8"
+    )
+    assert G.agreement(flags, fb) == {"n_overlap": 1, "bad_and_ban": 0, "bad_and_keep": 1,
+                                      "good_and_keep": 0, "good_and_ban": 0}  # fmt: skip
+
+
+def _fake_library(tmp_path, n_bad=20, n_good=10, n_near=5):
+    import json
+
+    folder, eval_dir = tmp_path / "music", tmp_path / "eval"
+    (folder / ".saics").mkdir(parents=True)
+    wd = G.work_dir(eval_dir)
+    wd.mkdir(parents=True)
+    rows, clips = [], []
+    for i in range(n_bad + n_good + n_near):
+        v, r = ("bad", 1 + i % 2) if i < n_bad else (("good", 5) if i < n_bad + n_good
+                                                     else ("near", 3))  # fmt: skip
+        f = f"s{i:02d}.mp3"
+        rows.append(f"gemini,{v},{r},{f},{10.0 + i},{40.0 + i},A → B,0.8,fix it,click@15s sev3")
+        clips.append({"id": f"j{i:03d}", "file": f, "from_s": 10.0 + i, "to_s": 40.0 + i,
+                      "label": "A → B", "score": 0.8, "xfade_ms": 25.0})  # fmt: skip
+    (folder / ".saics" / G.OUT_FILE).write_text(FLAG_HEAD + "\n".join(rows) + "\n", "utf-8")
+    (wd / "manifest.json").write_text(json.dumps({"clips": clips}), "utf-8")
+    return folder, eval_dir
+
+
+def _fake_render(folder, file, from_s, to_s, xfade_ms):
+    import numpy as np
+
+    return np.zeros((2, 44100)), 0.5
+
+
+def test_build_check_picks_bad_and_good_without_showing_verdicts(tmp_path):
+    import json
+
+    folder, eval_dir = _fake_library(tmp_path)
+    man = G.build_check(folder, eval_dir, render=_fake_render)
+    disk = json.loads((eval_dir / G.CHECK_ROUND_DIR / "manifest.json").read_text("utf-8"))
+    assert disk == man and len(man["clips"]) == 18
+    by_file = {f"s{i:02d}.mp3": ("bad" if i < 20 else "good" if i < 30 else "near")
+               for i in range(35)}  # fmt: skip
+    kinds = [by_file[c["song"]] for c in man["clips"]]
+    assert kinds.count("bad") == 12 and kinds.count("good") == 6
+    for c in man["clips"]:
+        assert c["variant"] == "current" and c["kind"] == "jump"
+        assert len(c["id"]) == 12 and int(c["id"], 16) >= 0
+        assert (eval_dir / G.CHECK_ROUND_DIR / f"{c['id']}.wav").exists()
+        assert {"from_s", "to_s", "label"} <= set(c["reveal"])
+        text = json.dumps(c).lower()
+        assert "gemini" not in text and "bad" not in text and "good" not in text
+        assert "fix it" not in text and "sev3" not in text
+    bad_ratings = sorted(int(by_file[c["song"]] == "bad") for c in man["clips"])
+    assert sum(bad_ratings) == 12
+    # worst first: every rating-1 bad jump (10 of them) is in before any rating-2 one
+    ones = {f"s{i:02d}.mp3" for i in range(0, 20, 2)}
+    assert ones <= {c["song"] for c in man["clips"]}
+
+
+def test_build_check_skips_jumps_the_owner_already_marked(tmp_path):
+    folder, eval_dir = _fake_library(tmp_path, n_bad=3, n_good=2, n_near=0)
+    (folder / ".saics" / "jump_feedback.csv").write_text(
+        "# c\nban,s00.mp3,10.0,40.0,x,1\n", "utf-8"
+    )
+    man = G.build_check(folder, eval_dir, n_bad=12, n_good=6, render=_fake_render)
+    assert sorted(c["song"] for c in man["clips"]) == ["s01.mp3", "s02.mp3", "s03.mp3", "s04.mp3"]
+
+
+def test_owner_feedback_reads_the_check_round(tmp_path):
+    import json
+
+    from saics.evaluation import write_jump_feedback
+
+    folder, eval_dir = _fake_library(tmp_path, n_bad=1, n_good=1, n_near=0)
+    man = G.build_check(folder, eval_dir, render=_fake_render)
+    (eval_dir / "results").mkdir(exist_ok=True)
+    ratings = [{"clip_id": c["id"], "rating": r, "rater": "owner"}
+               for c, r in zip(man["clips"], (1, 5), strict=True)]  # fmt: skip
+    (eval_dir / "results" / "ratings_check.json").write_text(json.dumps({"ratings": ratings}))
+    assert write_jump_feedback(folder, eval_dir, log=lambda *a: None) == 2

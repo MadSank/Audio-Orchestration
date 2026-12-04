@@ -10,6 +10,8 @@ owner's `jump_feedback.csv` is never touched, so nothing changes in the player y
     python -m saics.gemini_jumps render "<MusicFolder>" --n 300   # eval/results/gemini_jumps/
     python -m saics.gemini_jumps run "<MusicFolder>"              # resumable, uses agy
     python -m saics.gemini_jumps flags "<MusicFolder>"            # writes the flags CSV
+    python -m saics.gemini_jumps check "<MusicFolder>"            # owner check round (eval/round7)
+    python -m saics.gemini_jumps agreement "<MusicFolder>"        # Gemini vs the owner's verdicts
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ CTX_S = 15.0
 SAME_S = 0.3  # a feedback row this close to a jump's times is the same jump
 BATCH = 6
 OUT_FILE = "gemini_jump_flags.csv"
+CHECK_ROUND_DIR = "round7"  # the owner's check round: Gemini-bad and -good jumps, blind
 COLUMNS = ("source", "verdict", "gemini_rating", "file", "from_s", "to_s", "label", "score", "fix",
            "issues")  # fmt: skip
 
@@ -218,9 +221,130 @@ def flags(folder: Path, eval_dir: Path) -> Path:
     return p
 
 
+def _norm(f: str) -> str:
+    return f.replace("\\", "/")
+
+
+def _read_flags(flags_csv: Path) -> list[dict]:
+    p = Path(flags_csv)
+    if not p.exists():
+        return []
+    with p.open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(line for line in f if not line.startswith("#")))
+    out = []
+    for r in rows:
+        try:
+            times = float(r["from_s"]), float(r["to_s"]), float(r["gemini_rating"])
+            out.append({**r, "file": _norm(r["file"]), "from_s": times[0], "to_s": times[1],
+                        "gemini_rating": times[2]})  # fmt: skip
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def _read_owner(feedback_csv: Path) -> list[tuple[str, str, float, float]]:
+    p = Path(feedback_csv)
+    out = []
+    if p.exists():
+        with p.open(encoding="utf-8") as f:
+            for r in csv.reader(line for line in f if not line.startswith("#")):
+                if len(r) >= 4 and r[0] in ("keep", "ban"):
+                    try:
+                        out.append((r[0], _norm(r[1]), float(r[2]), float(r[3])))
+                    except ValueError:
+                        continue
+    return out
+
+
+def agreement(flags_csv: Path, feedback_csv: Path, tol_s: float = SAME_S) -> dict:
+    """Gemini's bad/good verdicts against the owner's keep/ban on the same jumps (file equal,
+    both times within `tol_s`). `near` verdicts are not counted."""
+    owner = _read_owner(feedback_csv)
+    res = {"n_overlap": 0, "bad_and_ban": 0, "bad_and_keep": 0, "good_and_keep": 0,
+           "good_and_ban": 0}  # fmt: skip
+    for g in _read_flags(flags_csv):
+        if g.get("verdict") not in ("bad", "good"):
+            continue
+        f0, t0, t1 = g["file"], g["from_s"], g["to_s"]
+        same = [a for a, f, a0, a1 in owner
+                if f == f0 and abs(a0 - t0) <= tol_s and abs(a1 - t1) <= tol_s]  # fmt: skip
+        hit = same[0] if same else None
+        if hit:
+            res["n_overlap"] += 1
+            res[f"{g['verdict']}_and_{hit}"] += 1
+    return res
+
+
+def gate(r: dict, min_overlap: int = 10) -> bool:
+    """Wire Gemini in only if its "bad" lines up with owner bans at least twice as often as with
+    owner keeps, over enough overlapping jumps."""
+    return r["n_overlap"] >= min_overlap and r["bad_and_ban"] >= 2 * r["bad_and_keep"]
+
+
+def _render_seam(folder: Path, file: str, from_s: float, to_s: float, xfade_ms: float):
+    from saics.evaluation import OUT_SR, _seam_clip
+    from saics.io import decode
+
+    y = decode(Path(folder) / file, sr=OUT_SR, mono=False)
+    y = np.stack([y, y]) if y.ndim == 1 else y
+    return _seam_clip(y, OUT_SR, from_s, to_s, xfade_ms)
+
+
+def build_check(folder: Path, eval_dir: Path, n_bad: int = 12, n_good: int = 6, seed: int = 8,
+                render=_render_seam, log=print) -> dict:  # fmt: skip
+    """A blind owner round of Gemini-rated jumps the owner hasn't marked: `n_bad` "bad" ones
+    (worst-rated first) and `n_good` "good" ones (seeded random), in round-4 manifest format
+    with variant `current`, so the rating page shows them and `saics eval feedback` turns the
+    ratings into keep/ban rows. Nothing Gemini said goes into the manifest."""
+    import secrets
+
+    from saics.evaluation import OUT_SR, ROUND2_CTX_S, _mmss, _normalise
+
+    folder, eval_dir = Path(folder), Path(eval_dir)
+    marked = {_norm(f): v for f, v in _feedback(folder).items()}
+    xf = {}
+    wm = work_dir(eval_dir) / "manifest.json"
+    if wm.exists():
+        xf = {(_norm(c["file"]), c["from_s"], c["to_s"]): c.get("xfade_ms", 30.0)
+              for c in json.loads(wm.read_text("utf-8"))["clips"]}  # fmt: skip
+    flags = [g for g in _read_flags(folder / ".saics" / OUT_FILE)
+             if not any(abs(g["from_s"] - a) < SAME_S and abs(g["to_s"] - b) < SAME_S
+                        for a, b in marked.get(g["file"], []))]  # fmt: skip
+    rng = random.Random(seed)
+    bad = sorted((g for g in flags if g["verdict"] == "bad"), key=lambda g: g["file"])
+    rng.shuffle(bad)
+    bad.sort(key=lambda g: g["gemini_rating"])  # stable: worst first, shuffled within a rating
+    good = sorted((g for g in flags if g["verdict"] == "good"), key=lambda g: g["file"])
+    rng.shuffle(good)
+    picked = bad[:n_bad] + good[:n_good]
+    rng.shuffle(picked)
+    out = eval_dir / CHECK_ROUND_DIR
+    out.mkdir(parents=True, exist_ok=True)
+    man = {"round": "7", "context_s": ROUND2_CTX_S, "clips": []}
+    for g in picked:
+        clip, seam_s = render(folder, g["file"], g["from_s"], g["to_s"],
+                              xf.get((g["file"], g["from_s"], g["to_s"]), 30.0))  # fmt: skip
+        cid = secrets.token_hex(6)
+        sf.write(out / f"{cid}.wav", _normalise(np.asarray(clip).T, OUT_SR), OUT_SR,
+                 subtype="PCM_16")  # fmt: skip
+        t0, t1 = g["from_s"], g["to_s"]
+        man["clips"].append({
+            "id": cid, "kind": "jump", "round": "7", "song": g["file"], "variant": "current",
+            "seam_s": round(float(seam_s), 3),
+            "duration_s": round(np.asarray(clip).shape[1] / OUT_SR, 3),
+            "score": float(g.get("score") or 0),
+            "reveal": {"label": g.get("label", ""), "from_s": round(t0, 2), "to_s": round(t1, 2),
+                       "text": f"{g.get('label', '')}  ({_mmss(t0)} → {_mmss(t1)} in the song, "
+                               f"{t1 - t0:+.0f} s)"},
+        })  # fmt: skip
+    (out / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), "utf-8")
+    log(f"{len(man['clips'])} check clips in {out}")
+    return man
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m saics.gemini_jumps")
-    ap.add_argument("step", choices=["render", "run", "flags"])
+    ap.add_argument("step", choices=["render", "run", "flags", "check", "agreement"])
     ap.add_argument("folder", type=Path)
     ap.add_argument("--eval-dir", type=Path, default=Path("eval"))
     ap.add_argument("--n", type=int, default=300)
@@ -231,6 +355,14 @@ def main(argv: list[str] | None = None) -> int:
         render(a.folder, a.eval_dir, a.n)
     elif a.step == "run":
         run(a.eval_dir, a.workers, a.limit)
+    elif a.step == "check":
+        build_check(a.folder, a.eval_dir)
+    elif a.step == "agreement":
+        r = agreement(a.folder / ".saics" / OUT_FILE, a.folder / ".saics" / "jump_feedback.csv")
+        print(r)
+        ok = "gate passed: Gemini-bad agrees with the owner's bans"
+        no = "gate failed: too little overlap, or Gemini-bad hits owner keeps too often"
+        print(ok if gate(r) else no)
     else:
         print(flags(a.folder, a.eval_dir))
     return 0
