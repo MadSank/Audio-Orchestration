@@ -104,3 +104,16 @@ def test_cli_sync_phone_parses():
 
     a = build_parser().parse_args(["sync-phone", "m", "--device-path", "/x", "--dry-run"])
     assert a.command == "sync-phone" and a.device_path == "/x" and a.dry_run
+
+
+def test_finds_adb_in_the_android_sdk_when_not_on_path(tmp_path, monkeypatch):
+    sdk = tmp_path / "Android" / "Sdk" / "platform-tools"
+    sdk.mkdir(parents=True)
+    (sdk / "adb.exe").write_text("")
+    monkeypatch.setattr(P.shutil, "which", lambda name: None)
+    monkeypatch.delenv("ANDROID_HOME", raising=False)
+    monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert P.adb_path() == str(sdk / "adb.exe")
+    monkeypatch.setattr(P.shutil, "which", lambda name: "C:/tools/adb.exe")
+    assert P.adb_path() == "C:/tools/adb.exe"

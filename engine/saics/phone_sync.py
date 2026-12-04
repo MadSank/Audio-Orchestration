@@ -11,12 +11,29 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
 STATE = "phone_sync.json"
 FILES = {"library.json", "portals.json"}
 DIRS = ("tracks/", "lyrics/")
+
+
+def adb_path() -> str:
+    """adb on PATH, else the Android SDK's platform-tools (Android Studio's default place)."""
+    found = shutil.which("adb")
+    if found:
+        return found
+    roots = [os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT")]
+    if os.environ.get("LOCALAPPDATA"):
+        roots.append(str(Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk"))
+    for r in filter(None, roots):
+        for name in ("adb.exe", "adb"):
+            cand = Path(r) / "platform-tools" / name
+            if cand.exists():
+                return str(cand)
+    return "adb"
 
 
 def _wanted(rel: str) -> bool:
@@ -48,8 +65,10 @@ def sync(folder: Path, device_path: str = "/sdcard/Music/songs", run=subprocess.
     dev = device_path.rstrip("/") + "/.saics"
     res = {"pushed": 0, "deleted": 0, "unchanged": 0, "failed": 0}
 
+    exe = adb_path() if run is subprocess.run else "adb"
+
     def adb(*args):
-        return run(["adb", *args], capture_output=True, text=True)
+        return run([exe, *args], capture_output=True, text=True)
 
     try:
         st = adb("get-state")
