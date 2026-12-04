@@ -266,3 +266,41 @@ def test_rules_japanese_hepburn():
 def test_rules_keep_english_lines():
     assert rules_backup(["I'm with you"], "ja")[0] == ["I'm with you"]
     assert rules_backup(["", "ok"], "hi")[0] == ["", "ok"]
+
+
+# ── Task 5: the CLI ──
+
+
+def test_cli_lyrics_runs_extras_after_fetch(monkeypatch, tmp_path):
+    import saics.lyrics as ly
+    import saics.lyrics_extras as lx
+    from saics import cli
+
+    calls, seen = [], {}
+    monkeypatch.setattr(ly, "Lrclib", lambda: None)
+    monkeypatch.setattr(ly, "fetch", lambda *a, **k: calls.append("fetch") or {})
+
+    def fake_extras(folder, ask=None, backup=None, force=False, log=print):
+        calls.append("extras")
+        seen.update(ask=ask, backup=backup, force=force)
+        return {}
+
+    monkeypatch.setattr(lx, "make_extras", fake_extras)
+    assert cli.main(["lyrics", str(tmp_path), "--no-gemini", "--force-extras"]) == 0
+    assert calls == ["fetch", "extras"]
+    assert seen["backup"] is lx.rules_backup and seen["force"] is True
+    with pytest.raises(lx.ExtrasUnavailable):
+        seen["ask"]("prompt", [])
+
+
+def test_cli_lyrics_no_extras(monkeypatch, tmp_path):
+    import saics.lyrics as ly
+    import saics.lyrics_extras as lx
+    from saics import cli
+
+    calls = []
+    monkeypatch.setattr(ly, "Lrclib", lambda: None)
+    monkeypatch.setattr(ly, "fetch", lambda *a, **k: calls.append("fetch") or {})
+    monkeypatch.setattr(lx, "make_extras", lambda *a, **k: calls.append("extras") or {})
+    cli.main(["lyrics", str(tmp_path), "--no-extras"])
+    assert calls == ["fetch"]

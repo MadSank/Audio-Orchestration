@@ -92,9 +92,19 @@ def _analyze(args) -> int:
 def _lyrics(args) -> int:
     from pathlib import Path
 
+    import saics.lyrics_extras as lx
     from saics.lyrics import Lrclib, fetch
 
     counts = fetch(Path(args.folder), Lrclib(), force=args.force)
+    if not getattr(args, "no_extras", False):
+        ask = None  # Gemini through the owner's agy
+        if getattr(args, "no_gemini", False):
+
+            def ask(*_a, **_k):
+                raise lx.ExtrasUnavailable("--no-gemini")
+
+        lx.make_extras(Path(args.folder), ask=ask, backup=lx.rules_backup,
+                       force=getattr(args, "force_extras", False))  # fmt: skip
     return 1 if "stopped" in counts else 0
 
 
@@ -178,6 +188,12 @@ def build_parser() -> argparse.ArgumentParser:
     ly = sub.add_parser("lyrics", help="fetch synced lyrics from LRCLIB into .saics/lyrics/")
     ly.add_argument("folder")
     ly.add_argument("--force", action="store_true", help="look up songs already in the index")
+    ly.add_argument("--force-extras", action="store_true",
+                    help="remake romanised and English lyrics even if up to date")  # fmt: skip
+    ly.add_argument("--no-gemini", action="store_true",
+                    help="romanise by rules only (no English); Gemini isn't asked")  # fmt: skip
+    ly.add_argument("--no-extras", action="store_true",
+                    help="only fetch; no romanised or English lyrics")  # fmt: skip
     ly.set_defaults(func=_lyrics)
 
     sp = sub.add_parser("sync-phone", help="copy .saics (library, bundles, lyrics) to the phone")
