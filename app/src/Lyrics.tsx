@@ -2,40 +2,65 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import SaicsPlayer from "../modules/saics-player";
-import { lineAt, parseLrc, type LrcLine } from "./lrc";
+import { LYRIC_KINDS, lineAt, parseLrc, type LrcLine, type LyricKind, type LyricMode } from "./lrc";
 import { Narrow, Serif } from "./obi";
 import { color } from "./theme/tokens";
 
-const cache = new Map<string, LrcLine[] | null>(); // track id -> lines (null: none)
+type Forms = Partial<Record<LyricKind, LrcLine[]>>;
+const cache = new Map<string, Forms>(); // track id -> the forms it has (none: an empty object)
+
+async function load(trackId: string): Promise<Forms> {
+  const forms: Forms = {};
+  await Promise.all(
+    LYRIC_KINDS.map(async (kind) => {
+      const text = await SaicsPlayer.getLyrics(trackId, kind).catch(() => null);
+      const parsed = text ? parseLrc(text) : [];
+      if (parsed.length) forms[kind] = parsed;
+    }),
+  );
+  return forms;
+}
 
 /**
- * Now Playing only (never Ride mode): the lyric line now, and the next one dim. The player
+ * Now Playing only (never Ride mode): the lyric line now, and the next one dim, in the chosen
+ * form (as sung, romanised or English; a song without that form shows its original lyrics). The player
  * reports its position about once a second; between reports the position runs on with the clock,
  * and every report (a Forever jump, a seek, a new song in a mix) resets it, so the line can go
  * backwards as easily as forwards.
  */
-export function Lyrics({ trackId, positionMs, playing, k }: { trackId?: string; positionMs: number; playing: boolean; k: number }) {
-  const [lines, setLines] = useState<LrcLine[] | null>(trackId ? (cache.get(trackId) ?? null) : null);
+export function Lyrics({ trackId, positionMs, playing, k, mode, onKinds }: {
+  trackId?: string;
+  positionMs: number;
+  playing: boolean;
+  k: number;
+  mode: LyricKind;
+  onKinds?: (have: ReadonlySet<LyricKind>) => void;
+}) {
+  const [forms, setForms] = useState<Forms>(() => (trackId ? (cache.get(trackId) ?? {}) : {}));
   const [, setTick] = useState(0);
   const base = useRef({ pos: positionMs, at: Date.now() });
   base.current = base.current.pos === positionMs ? base.current : { pos: positionMs, at: Date.now() };
 
   useEffect(() => {
-    if (!trackId) return setLines(null);
-    if (cache.has(trackId)) return setLines(cache.get(trackId) ?? null);
-    setLines(null);
+    if (!trackId) return setForms({});
+    const known = cache.get(trackId);
+    if (known) return setForms(known);
+    setForms({});
     let live = true;
-    SaicsPlayer.getLyrics(trackId)
-      .catch(() => null)
-      .then((text) => {
-        const parsed = text ? parseLrc(text) : [];
-        cache.set(trackId, parsed.length ? parsed : null);
-        if (live) setLines(parsed.length ? parsed : null);
-      });
+    void load(trackId).then((f) => {
+      cache.set(trackId, f);
+      if (live) setForms(f);
+    });
     return () => {
       live = false;
     };
   }, [trackId]);
+
+  useEffect(() => {
+    onKinds?.(new Set(Object.keys(forms) as LyricKind[]));
+  }, [forms, onKinds]);
+
+  const lines = forms[mode] ?? forms.orig ?? null;
 
   useEffect(() => {
     if (!lines || !playing) return;
@@ -54,9 +79,9 @@ export function Lyrics({ trackId, positionMs, playing, k }: { trackId?: string; 
   );
 }
 
-let shown = true; // the Lyrics word on Now Playing; kept while the app runs
-export const lyricsShown = () => shown;
-export function showLyrics(on: boolean): boolean {
-  shown = on;
-  return on;
+let mode: LyricMode = "orig"; // the Lyrics word on Now Playing; kept while the app runs
+export const lyricMode = () => mode;
+export function setLyricMode(m: LyricMode): LyricMode {
+  mode = m;
+  return m;
 }

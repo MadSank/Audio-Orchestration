@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { lineAt, parseLrc } from "./lrc";
+import { lineAt, lyricFile, modeLabel, nextMode, parseLrc, type LyricKind } from "./lrc";
 
 test("offset and multiple stamps", () => {
   expect(parseLrc("[offset:+500]\n[00:10.00][00:20.50]Hello")).toEqual([
@@ -26,4 +26,31 @@ test("lineAt goes backwards after a jump", () => {
   expect(lineAt(l, 0.5)).toBe(-1);
   expect(lineAt(l, 5)).toBe(1);
   expect(lineAt([], 3)).toBe(-1);
+});
+
+test("nextMode cycles orig, roman, en, off", () => {
+  const all = new Set<LyricKind>(["orig", "roman", "en"]);
+  expect(nextMode("orig", all)).toBe("roman");
+  expect(nextMode("roman", all)).toBe("en");
+  expect(nextMode("en", all)).toBe("off");
+  expect(nextMode("off", all)).toBe("orig");
+});
+
+test("nextMode skips kinds a song lacks", () => {
+  expect(nextMode("roman", new Set<LyricKind>(["orig", "roman"]))).toBe("off");
+  expect(nextMode("orig", new Set<LyricKind>(["orig"]))).toBe("off");
+  expect(nextMode("orig", new Set<LyricKind>(["orig", "en"]))).toBe("en");
+});
+
+test("lyricFile names", () => {
+  expect(lyricFile("ab12cd34", "en")).toBe("ab12cd34.en.lrc");
+  expect(lyricFile("ab12cd34", "roman")).toBe("ab12cd34.roman.lrc");
+  expect(lyricFile("ab12cd34", "orig")).toBe("ab12cd34.lrc");
+});
+
+test("modeLabel", () => {
+  expect(modeLabel("orig")).toBe("Lyrics");
+  expect(modeLabel("roman")).toBe("Romanised");
+  expect(modeLabel("en")).toBe("English");
+  expect(modeLabel("off")).toBe("Lyrics");
 });

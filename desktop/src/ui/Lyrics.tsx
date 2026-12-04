@@ -1,35 +1,59 @@
 import { useEffect, useState } from "react";
 import type { Source } from "../audio/source";
-import { lineAt, parseLrc, type LrcLine } from "../core/lrc";
+import { LYRIC_KINDS, lineAt, lyricFile, parseLrc, type LrcLine, type LyricKind } from "../core/lrc";
 
-const cache = new Map<string, LrcLine[] | null>(); // track id -> lines (null: this song has none)
+type Forms = Partial<Record<LyricKind, LrcLine[]>>;
+const cache = new Map<string, Forms>(); // track id -> the forms it has (none: an empty object)
+
+async function load(source: Source, trackId: string): Promise<Forms> {
+  const forms: Forms = {};
+  await Promise.all(
+    LYRIC_KINDS.map(async (kind) => {
+      const text = await source.text(`.saics/lyrics/${lyricFile(trackId, kind)}`).catch(() => null);
+      const parsed = text ? parseLrc(text) : [];
+      if (parsed.length) forms[kind] = parsed;
+    }),
+  );
+  return forms;
+}
 
 /**
- * The current lyric line, large, and the next one, dim. Reads `.saics/lyrics/<id>.lrc` from the
- * music folder; a song without one shows nothing. The line comes from the song position on every
- * update (4 times a second), so Forever jumps and turning the record move it either way.
+ * The current lyric line, large, and the next one, dim, in the chosen form (as sung, romanised or
+ * English). Reads `.saics/lyrics/<id>[.roman|.en].lrc` from the music folder; a song without the
+ * chosen form shows its original lyrics, and a song with none shows nothing. `onKinds` hears which
+ * forms the song has, so the toggle can skip the rest. The line comes from the song position on
+ * every update (4 times a second), so Forever jumps and turning the record move it either way.
  */
-export function Lyrics({ trackId, position, source }: { trackId: string | null; position: () => number; source: Source }) {
-  const [lines, setLines] = useState<LrcLine[] | null>(trackId ? (cache.get(trackId) ?? null) : null);
+export function Lyrics({ trackId, position, source, mode, onKinds }: {
+  trackId: string | null;
+  position: () => number;
+  source: Source;
+  mode: LyricKind;
+  onKinds?: (have: ReadonlySet<LyricKind>) => void;
+}) {
+  const [forms, setForms] = useState<Forms>(() => (trackId ? (cache.get(trackId) ?? {}) : {}));
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    if (!trackId) return setLines(null);
-    if (cache.has(trackId)) return setLines(cache.get(trackId) ?? null);
-    setLines(null);
+    if (!trackId) return setForms({});
+    const known = cache.get(trackId);
+    if (known) return setForms(known);
+    setForms({});
     let live = true;
-    void source
-      .text(`.saics/lyrics/${trackId}.lrc`)
-      .catch(() => null)
-      .then((text) => {
-        const parsed = text ? parseLrc(text) : [];
-        cache.set(trackId, parsed.length ? parsed : null);
-        if (live) setLines(parsed.length ? parsed : null);
-      });
+    void load(source, trackId).then((f) => {
+      cache.set(trackId, f);
+      if (live) setForms(f);
+    });
     return () => {
       live = false;
     };
   }, [trackId, source]);
+
+  useEffect(() => {
+    onKinds?.(new Set(Object.keys(forms) as LyricKind[]));
+  }, [forms, onKinds]);
+
+  const lines = forms[mode] ?? forms.orig ?? null;
 
   useEffect(() => {
     if (!lines) return;

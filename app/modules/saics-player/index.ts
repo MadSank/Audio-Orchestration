@@ -193,8 +193,9 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   stayPortal(): Promise<void>;
   /** The playing song's downbeats in seconds (null: not analysed) and its length, for the record. */
   getTimeline(): Promise<Timeline | null>;
-  /** The song's synced lyrics (.lrc text from .saics/lyrics/), or null when it has none. */
-  getLyrics(trackId: string): Promise<string | null>;
+  /** The song's synced lyrics (.lrc text from .saics/lyrics/) in one form (default the original:
+   *  "roman" is it in Latin letters, "en" in English), or null when it has none. */
+  getLyrics(trackId: string, kind?: "orig" | "roman" | "en"): Promise<string | null>;
   /** Play on from this many seconds into the song playing, on the nearest downbeat. */
   seek(seconds: number): Promise<void>;
   /** A hand on the record: the sound fades out and nothing new is decided until it lets go. */

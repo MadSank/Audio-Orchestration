@@ -6,6 +6,13 @@ import { canRead, DevSource, FolderSource, pickFolder, rememberedFolder, remembe
 import { displayName, versionLabel } from "./names";
 import { bodyOpacity, copyOpacity, Grip, incomingStyle, landed, lensOpacity, obiShift, outgoingStyle, useCrossing, type Crossing } from "./Portal";
 import { Lyrics } from "./Lyrics";
+import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../core/lrc";
+
+/** The lyrics toggle remembered between visits; the old on/off setting reads as Original. */
+function storedLyricMode(): LyricMode {
+  const v = localStorage.getItem("saics.lyrics");
+  return v === "off" || v === "roman" || v === "en" ? v : "orig";
+}
 import { Record } from "./Record";
 import { Side } from "./Side";
 import { Arm, useTurntable } from "./Turntable";
@@ -31,7 +38,14 @@ export function App() {
   const eject = useRef(tt.eject);
   eject.current = tt.eject;
   const flashTimer = useRef(0);
-  const [lyricsOn, setLyricsOn] = useState(() => localStorage.getItem("saics.lyrics") !== "off");
+  const [lyricMode, setLyricMode] = useState<LyricMode>(() => storedLyricMode());
+  const [lyricKinds, setLyricKinds] = useState<ReadonlySet<LyricKind>>(new Set());
+  const cycleLyrics = () =>
+    setLyricMode((m) => {
+      const next = m === "off" ? "orig" : nextMode(m, lyricKinds);
+      localStorage.setItem("saics.lyrics", next);
+      return next;
+    });
 
   const open = useCallback(async (source: Source) => {
     setBusy(true);
@@ -196,16 +210,17 @@ export function App() {
         <div className="np-text" style={{ opacity: crossing ? bodyOpacity(p) : 1 }}>
           <h1 className="np-title">{name.title}</h1>
           <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
-          {lyricsOn && !crossing ? <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} /> : null}
+          {lyricMode !== "off" && !crossing ? (
+            <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} mode={lyricMode} onKinds={setLyricKinds} />
+          ) : null}
           <div className="mono" ref={(e) => void (tt.refs.time = e)} />
           <div className="mono status" aria-live="polite">{status}</div>
           <div className="np-words">
             <button className={`word${s.forever ? " on" : ""}`} onClick={() => player.toggleForever()} aria-pressed={s.forever}>
               Forever
             </button>
-            <button className={`word${lyricsOn ? " on" : ""}`} aria-pressed={lyricsOn}
-              onClick={() => setLyricsOn((v) => (localStorage.setItem("saics.lyrics", v ? "off" : "on"), !v))}>
-              Lyrics
+            <button className={`word${lyricMode !== "off" ? " on" : ""}`} aria-pressed={lyricMode !== "off"} onClick={cycleLyrics}>
+              {modeLabel(lyricMode)}
             </button>
             <button className="word" disabled title="Vinyl comes to the PC next">
               Vinyl

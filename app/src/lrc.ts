@@ -1,5 +1,5 @@
 /**
- * Time-synced lyrics (.lrc), the same rules as the engine's `saics.lyrics.parse_lrc` and desktop/src/core/lrc.ts:
+ * Time-synced lyrics (.lrc), the same rules as the engine's `saics.lyrics.parse_lrc`:
  * `[offset:+ms]` moves every line earlier, a line with several stamps appears once per stamp,
  * a stamp with no text is a break, nothing lands before 0 s.
  */
@@ -42,4 +42,30 @@ export function lineAt(lines: LrcLine[], seconds: number): number {
     } else hi = mid - 1;
   }
   return found;
+}
+
+/** The three forms a song's lyrics can come in: as sung, in Latin letters, in English. */
+export type LyricKind = "orig" | "roman" | "en";
+export type LyricMode = LyricKind | "off";
+export const LYRIC_KINDS: readonly LyricKind[] = ["orig", "roman", "en"];
+
+/** The file under `.saics/lyrics/` that holds one form of a song's lyrics. */
+export function lyricFile(trackId: string, kind: LyricKind): string {
+  return kind === "orig" ? `${trackId}.lrc` : `${trackId}.${kind}.lrc`;
+}
+
+/** The toggle: Original, Romanised, English, off, round again, skipping forms the song lacks. */
+export function nextMode(mode: LyricMode, have: ReadonlySet<LyricKind>): LyricMode {
+  const order: LyricMode[] = ["orig", "roman", "en", "off"];
+  let i = order.indexOf(mode);
+  for (let n = 0; n < order.length; n++) {
+    i = (i + 1) % order.length;
+    const m = order[i];
+    if (m === "off" || have.has(m)) return m;
+  }
+  return "off";
+}
+
+export function modeLabel(mode: LyricMode): string {
+  return mode === "roman" ? "Romanised" : mode === "en" ? "English" : "Lyrics";
 }
