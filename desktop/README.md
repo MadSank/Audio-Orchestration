@@ -9,6 +9,10 @@ offline. Your songs are only ever read, never changed.
 - **Forever** — loops a song by jumping between matching bars, on the downbeat (30 ms seams).
 - **Stations** — Infinite Ride, Late Night and Liked walk your library through portals, with the
   phone's rules: the 29 ms early portal seam, each jump at most once a visit, Next within two bars.
+- **Jukebox** — pin songs to their turn in the queue (Stations, then Jukebox); the songs between are
+  planned through the portal graph so each flows into the next, and re-planned when a pin moves.
+  Each song plays through twice by default (1-5). Next goes to the next slot's song; Previous in a
+  song's first 5 seconds goes back a slot. Or go in blind. A port of the phone's `Jukebox.kt`.
 - **Crate** — every song, searchable, versions grouped (the owner's `groups_overrides.csv` applies).
 - **Media keys** — keyboard and headset buttons: Next x1 the next portal or song, x2 a new song now;
   Previous x1 from the top, x2 Forever on or off. Space, the arrow keys and F work in the window.
@@ -40,5 +44,5 @@ https://madsank.github.io/Audio-Orchestration/ (the website) and `.../app/` (thi
 For development without the folder picker, put `SAICS_MUSIC=C:\path\to\songs` in `desktop/.env.local`
 (not committed): the dev server then serves that folder read-only and the app opens it by itself.
 
-The walk logic in `src/core/` is a port of the phone's `ForeverWalk.kt` and `MixWalk.kt` (themselves
-ports of `engine/saics/jumps.py` and `mixwalk.py`): keep all of them in step.
+The walk logic in `src/core/` is a port of the phone's `ForeverWalk.kt`, `MixWalk.kt` and `Jukebox.kt`
+(themselves ports of `engine/saics/jumps.py`, `mixwalk.py` and `jukebox.py`): keep all of them in step.

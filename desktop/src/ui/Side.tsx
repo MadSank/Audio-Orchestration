@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { groupTracks, type Track } from "../audio/library";
-import { STATIONS, type Player } from "../audio/player";
+import { JUKEBOX, STATIONS, type Player } from "../audio/player";
+import type { PortalGraph } from "../core/mixWalk";
 import { displayName, versionLabel } from "./names";
+import { Plan } from "./Plan";
 
 type Tab = "crate" | "stations" | "keys";
 
 /** The side panel: the Crate (every song, searchable), the Stations, and the keys. */
-export function Side({ player, tracks, current }: { player: Player; tracks: Track[]; current: Track | null }) {
+export function Side({ player, tracks, graph, current }: { player: Player; tracks: Track[]; graph: PortalGraph | null; current: Track | null }) {
   const [tab, setTab] = useState<Tab>("crate");
   return (
     <aside className="side" aria-label="Library">
@@ -19,7 +21,7 @@ export function Side({ player, tracks, current }: { player: Player; tracks: Trac
       </nav>
       <div className="side-body">
         {tab === "crate" ? <Crate player={player} tracks={tracks} current={current} /> : null}
-        {tab === "stations" ? <Stations player={player} /> : null}
+        {tab === "stations" ? <Stations player={player} tracks={tracks} graph={graph} /> : null}
         {tab === "keys" ? <Keys /> : null}
       </div>
     </aside>
@@ -77,13 +79,16 @@ function Crate({ player, tracks, current }: { player: Player; tracks: Track[]; c
   );
 }
 
-function Stations({ player }: { player: Player }) {
+function Stations({ player, tracks, graph }: { player: Player; tracks: Track[]; graph: PortalGraph | null }) {
   const s = player.state();
+  const [planning, setPlanning] = useState(false);
+  if (planning) return <Plan player={player} tracks={tracks} graph={graph} onClose={() => setPlanning(false)} />;
   return (
     <div className="stations">
-      <p className="mono">EVERY SONG, ONE LONG WALK THROUGH PORTALS</p>
+      <p className="mono">EVERY SONG, ONE LONG WALK THROUGH PORTALS · THE JUKEBOX PLAYS YOUR PINNED SONGS IN THEIR TURN</p>
       {STATIONS.map((name, i) => (
-        <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => player.startStation(i)}>
+        <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => (i === JUKEBOX ? setPlanning(true) : player.startStation(i))}
+          disabled={i === JUKEBOX && !graph}>
           {name}
         </button>
       ))}
@@ -110,6 +115,9 @@ function Keys() {
       ))}
       <p className="mono" style={{ gridColumn: "1 / -1", marginTop: 16 }}>
         THE MEDIA KEYS ON YOUR KEYBOARD AND HEADPHONES WORK TOO, EVEN WITH THE WINDOW IN THE BACKGROUND.
+      </p>
+      <p className="mono" style={{ gridColumn: "1 / -1" }}>
+        IN THE JUKEBOX, NEXT GOES TO THE NEXT SLOT'S SONG, AND PREVIOUS IN A SONG'S FIRST 5 SECONDS GOES BACK A SLOT.
       </p>
       <a className="word" href="../" target="_blank" rel="noopener" style={{ gridColumn: "1 / -1", fontSize: 18, textDecoration: "none" }}>
         How the jumping works

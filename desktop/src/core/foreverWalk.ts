@@ -27,6 +27,8 @@ export class ForeverWalk {
   private nextAt: number;
   private recent: [number, number][] = [];
   private used = new Map<string, number>();
+  /** Jukebox final stretch: no jumps from this bar on (jukebox.py ForeverSteps.stop_at). */
+  stopAt = Number.MAX_SAFE_INTEGER;
 
   constructor(
     private barT: number[],
@@ -72,7 +74,7 @@ export class ForeverWalk {
   }
 
   step(bar: number): Step {
-    const here = this.byFrom.get(bar) ?? [];
+    const here = bar >= this.stopAt ? [] : (this.byFrom.get(bar) ?? []);
     while (this.recent.length && this.t - this.recent[0][0] >= 60) this.recent.shift();
     const fresh = new Set(this.recent.map((r) => r[1]));
     if (this.lastBack != null && bar === this.lastBack) {
@@ -118,6 +120,12 @@ export class ForeverWalk {
     this.nextAt = this.t + this.uniform();
     this.played(j.toBar);
     return { kind: "play", bar: j.toBar, jump: j, why };
+  }
+
+  /** Jukebox restart: every jump is new again (jukebox.py ForeverSteps.reset_bans). */
+  resetBans(): void {
+    this.used.clear();
+    this.recent = [];
   }
 
   /** Back in a song it played before (a portal, a skip): every jump is new again. */

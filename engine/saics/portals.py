@@ -391,6 +391,10 @@ def write_graph(folder: Path, log=print) -> PortalGraph:
     out = Path(folder).resolve() / ".saics" / "portals.json"
     out.write_text(g.model_dump_json(by_alias=True), encoding="utf-8")
     log(f"wrote {out} ({out.stat().st_size // 1024} KB)")
+    from saics.jukebox import write_index
+    from saics.mixwalk import load_walk_graph
+
+    write_index(folder, load_walk_graph(folder))  # the Jukebox's per-song facts, same bundles
     return g
 
 

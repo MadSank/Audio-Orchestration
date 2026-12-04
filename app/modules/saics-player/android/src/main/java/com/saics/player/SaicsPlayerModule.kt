@@ -22,6 +22,7 @@ private val AUDIO_EXT = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac",
 
 /** JS bridge: folder access, library scan, playback controls, settings, Button test events. */
 class SaicsPlayerModule : Module() {
+  private val planExec = java.util.concurrent.Executors.newSingleThreadExecutor()
   private var controllerFuture: ListenableFuture<MediaController>? = null
   private var pickPromise: Promise? = null
 
@@ -77,6 +78,9 @@ class SaicsPlayerModule : Module() {
       block(svc)
     }
 
+  private fun jukeboxPins(pins: List<Map<String, Any?>>): Map<Int, String> =
+    pins.mapNotNull { p -> (p["slot"] as? Number)?.toInt()?.let { slot -> (p["uri"] as? String)?.let { slot to it } } }.toMap()
+
   override fun definition() = ModuleDefinition {
     Name("SaicsPlayer")
     Events("onButton", "onState", "onAction")
@@ -127,6 +131,7 @@ class SaicsPlayerModule : Module() {
       var bundles: Map<String, String> = emptyMap() // "<id>.json" -> document id in .saics/tracks
       var saicsDoc: String? = null
       var portalsUri: Uri? = null
+      var jukeboxUri: Uri? = null
       var saicsRoot = "" // library.json paths are relative to the folder that holds .saics/
       fun walk(docId: String, rel: String) {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
@@ -145,7 +150,9 @@ class SaicsPlayerModule : Module() {
               if (name == "_set_aside") continue
               if (name == ".saics") {
                 saicsDoc = id
-                portalsUri = children(tree, id)["portals.json"]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) }
+                val kids = children(tree, id)
+                portalsUri = kids["portals.json"]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) }
+                jukeboxUri = kids["jukebox.json"]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) }
                 walkSaics(tree, id, { libraryJson = it; saicsRoot = rel }) { bundles = it }
                 continue
               }
@@ -174,6 +181,7 @@ class SaicsPlayerModule : Module() {
       onService(promise) { svc ->
         svc.setLibrary(tracks)
         svc.setPortals(portalsUri)
+        svc.setJukeboxIndex(jukeboxUri)
         tracks.map { it.toMap() }
       }
     }
@@ -268,6 +276,18 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("pickVersion") { uri: String, promise: Promise -> onUiAction(promise) { it.pickVersion(uri); null } }
 
     // ── playback ──────────────────────────────────────────────────────────────
+    // Planned Jukebox: pins are [{uri, slot}]. planJukebox previews; startJukebox starts or re-plans.
+    AsyncFunction("planJukebox") { pins: List<Map<String, Any?>>, completions: Int, promise: Promise ->
+      ensureService { svc -> // seconds of beam search: off the main thread
+        planExec.execute {
+          try { promise.resolve(svc.planJukebox(jukeboxPins(pins), completions)) }
+          catch (e: Exception) { promise.reject("ERR_SAICS", e.message, e) }
+        }
+      }
+    }
+    AsyncFunction("startJukebox") { pins: List<Map<String, Any?>>, completions: Int, promise: Promise ->
+      onUiAction(promise) { it.startJukebox(jukeboxPins(pins), completions, announce = false); null }
+    }
     AsyncFunction("startStation") { index: Int, promise: Promise ->
       onUiAction(promise) { it.startStation(index, announce = true); null }
     }

@@ -136,6 +136,8 @@ class PlaybackService : MediaLibraryService() {
     player.engine.setVinyl(vinyl)
     player.engine.setVinylComp(VINYL_COMP_DB)
     prefs.getString("portals", null)?.let { player.engine.setPortals(Uri.parse(it)) }
+    prefs.getString("jukeboxIndex", null)?.let { player.engine.setJukeboxIndex(Uri.parse(it)) }
+    if (station == JUKEBOX) resumeJukebox()
     player.addListener(object : Player.Listener {
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         saveState()
@@ -248,9 +250,11 @@ class PlaybackService : MediaLibraryService() {
   private fun onEngineAction(kind: String, detail: String) {
     when (kind) {
       "version" -> if (!detail.endsWith("(song end)")) feedback.say(detail.replace('_', ' '))
+      "jukebox-next" -> feedback.say("Next: $detail")
       "error" -> feedback.confirm("error", detail)
     }
     emit("onAction", mapOf("action" to kind, "detail" to detail))
+    ((player.engine.status()["jukebox"] as? Map<*, *>)?.get("slot") as? Int)?.let { prefs.edit().putInt("jukeboxSlot", it).apply() }
     saveState()
     emitState()
   }
@@ -276,8 +280,76 @@ class PlaybackService : MediaLibraryService() {
     startStation(station, announce = true)
   }
 
+  // ── Planned Jukebox (docs/superpowers/specs/2026-12-03-planned-jukebox-design.md) ─────────
+
+  /** Pins as the owner set them (slot -> song uri) and completions per song, kept in prefs. */
+  var jukeboxPins: Map<Int, String> = emptyMap()
+    private set
+  var jukeboxCompletions = 2
+    private set
+
+  private fun trackPins(pins: Map<Int, String>): Map<Int, String> {
+    val byUri = library.associateBy { it.uri }
+    return pins.mapNotNull { (slot, uri) ->
+      val tid = byUri[uri]?.trackId?.takeIf { it.isNotEmpty() } ?: throw IllegalArgumentException("${byUri[uri]?.title ?: uri}: not analysed yet")
+      slot to tid
+    }.toMap()
+  }
+
+  /** The Plan screen's preview: one row per slot (throws for pins that can't be planned). */
+  fun planJukebox(pins: Map<Int, String>, completions: Int): List<Map<String, Any?>> =
+    player.engine.planJukebox(trackPins(pins), completions).slots.map { player.engine.jukeboxRow(it) }
+
+  /** Start the Jukebox with these pins (none: Blind); while it plays, re-plan after the song playing. */
+  fun startJukebox(pins: Map<Int, String>, completions: Int, announce: Boolean) {
+    val tp = trackPins(pins)
+    if (tp.isNotEmpty()) player.engine.validateJukebox(tp) // refuse bad pins before anything changes
+    // Playing or paused, the ride carries on: re-plan after the song in hand (with any new completions).
+    val replan = station == JUKEBOX && player.engine.current != null
+    jukeboxPins = pins
+    jukeboxCompletions = completions.coerceIn(1, 5)
+    prefs.edit().putString("jukeboxPins", JSONObject(pins.mapKeys { it.key.toString() }).toString())
+      .putInt("jukeboxCompletions", jukeboxCompletions).apply()
+    if (replan) {
+      player.engine.replanJukebox(tp, jukeboxCompletions)
+      emitState()
+      return
+    }
+    station = JUKEBOX
+    prefs.edit().putInt("jukeboxSlot", 1).apply()
+    val pool = library.filter { it.trackId.isNotEmpty() && "lofi vhs" !in it.file.lowercase() }
+    if (pool.isEmpty()) {
+      feedback.confirm("error", "No songs. Pick your music folder in the app.")
+      return
+    }
+    player.engine.setMix(true, pool.map { it.trackId }.toSet())
+    // Planning can outlast the on-screen grace window: carry it to the moment playback starts.
+    val fromScreen = SystemClock.elapsedRealtime() < uiPlayUntil
+    player.engine.setJukebox(true, tp, jukeboxCompletions) { planned ->
+      if (fromScreen) allowSpeakerBriefly()
+      // Slot 1 is pinned, or the planner chose it (Blind: any song).
+      val first = pool.firstOrNull { it.trackId == planned } ?: pool.random()
+      player.setMediaItems(listOf(first.toMediaItem()))
+      player.prepare()
+      player.play()
+      saveState()
+      emitState()
+    }
+    if (announce) feedback.confirm("step", "Jukebox")
+    saveSettings()
+  }
+
   /** Builds the station's queue (two-stage shuffle: one version per song group) and plays. */
   fun startStation(index: Int, announce: Boolean) {
+    if (index == JUKEBOX) {
+      try {
+        startJukebox(jukeboxPins, jukeboxCompletions, announce)
+      } catch (e: IllegalArgumentException) { // a pinned song has gone: Blind
+        startJukebox(emptyMap(), jukeboxCompletions, announce)
+      }
+      return
+    }
+    player.engine.setJukebox(false)
     station = index
     if (index == 1) {
       vinyl = true
@@ -323,6 +395,7 @@ class PlaybackService : MediaLibraryService() {
       "liked" to (t != null && t.uri in liked),
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
+      "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
     ) + player.engine.status()
   }
 
@@ -342,6 +415,23 @@ class PlaybackService : MediaLibraryService() {
     liked = if (uri in liked) liked - uri else liked + uri
     prefs.edit().putStringSet("liked", liked).apply()
     emitState()
+  }
+
+  /** After a restart: the saved plan, from the slot that was playing (playback resumption). */
+  private fun resumeJukebox() {
+    val slot = prefs.getInt("jukeboxSlot", 1)
+    val uri = savedQueue().let { (items, i, _) -> items.getOrNull(i)?.mediaId }
+    val tid = library.firstOrNull { it.uri == uri }?.trackId?.takeIf { it.isNotEmpty() }
+    val tp = try { trackPins(jukeboxPins) } catch (e: IllegalArgumentException) { emptyMap() }
+    val pool = library.filter { it.trackId.isNotEmpty() && "lofi vhs" !in it.file.lowercase() }
+    player.engine.setMix(true, pool.map { it.trackId }.toSet())
+    player.engine.setJukebox(true, tp, jukeboxCompletions, from = tid?.let { slot to it })
+  }
+
+  /** `.saics/jukebox.json`, found by the scan. */
+  fun setJukeboxIndex(uri: Uri?) {
+    prefs.edit().putString("jukeboxIndex", uri?.toString()).apply()
+    player.engine.setJukeboxIndex(uri)
   }
 
   /** `.saics/portals.json`, found by the scan. */
@@ -425,6 +515,13 @@ class PlaybackService : MediaLibraryService() {
     buttons.multiWindowMs = prefs.getLong("multiWindowMs", 700)
     buttons.tripleWindowMs = prefs.getLong("tripleWindowMs", 1000)
     liked = prefs.getStringSet("liked", emptySet())?.toSet() ?: emptySet()
+    jukeboxCompletions = prefs.getInt("jukeboxCompletions", 2)
+    jukeboxPins = try {
+      val o = JSONObject(prefs.getString("jukeboxPins", "{}") ?: "{}")
+      o.keys().asSequence().associate { it.toInt() to o.getString(it) }
+    } catch (e: Exception) {
+      emptyMap()
+    }
     library = try {
       val arr = JSONArray(prefs.getString("library", "[]"))
       (0 until arr.length()).map { Track.fromJson(arr.getJSONObject(it)) }
@@ -542,7 +639,8 @@ class PlaybackService : MediaLibraryService() {
       AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
       AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
     )
-    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked")
+    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox")
+    const val JUKEBOX = 4 // STATIONS index of the Planned Jukebox
 
     @Volatile
     var instance: PlaybackService? = null

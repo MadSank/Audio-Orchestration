@@ -9,6 +9,14 @@
 export const ANALYSIS_SCHEMA = "saics.analysis/9" as const;
 export const LIBRARY_SCHEMA = "saics.library/7" as const;
 export const PORTALS_SCHEMA = "saics.portals/2" as const;
+export const JUKEBOX_SCHEMA = "saics.jukebox/1" as const;
+
+/** `.saics/jukebox.json` (engine/saics/schema.py JukeboxIndex): per-song facts for the Jukebox. */
+export interface JukeboxTrack {
+  final_from: number; // first bar of the final stretch (after the last jump-back)
+  cut_at: number; // bar of a planned cut out of the song
+  bar_s: number; // mean bar length, seconds
+}
 
 /** `.saics/portals.json` (engine/saics/schema.py PortalGraph): the Mix Web. */
 export interface PortalEdge {

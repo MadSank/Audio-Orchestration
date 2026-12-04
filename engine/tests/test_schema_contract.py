@@ -42,3 +42,9 @@ def test_portal_schema_matches():
     for name, model in (("PortalEdge", schema.PortalEdge), ("PortalTrack", schema.PortalTrack)):
         ts_fields = set(re.findall(r"^\s+(\w+)\??:", _ts_block(name), re.M))
         assert ts_fields == set(model.model_fields), name
+
+
+def test_jukebox_schema_matches():
+    assert f'JUKEBOX_SCHEMA = "{schema.JUKEBOX_SCHEMA}"' in TS
+    ts_fields = set(re.findall(r"^\s+(\w+)\??:", _ts_block("JukeboxTrack"), re.M))
+    assert ts_fields == set(schema.JukeboxTrack.model_fields)

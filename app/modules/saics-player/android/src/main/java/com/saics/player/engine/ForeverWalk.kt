@@ -46,6 +46,9 @@ class ForeverWalk(
   private val recent = ArrayDeque<Pair<Double, Int>>() // (time, bar) of bars played
   private val used = HashMap<String, Int>() // jump label -> times taken this visit (at most once)
 
+  /** Jukebox final stretch: no jumps from this bar on (jukebox.py ForeverSteps.stop_at). */
+  var stopAt = Int.MAX_VALUE
+
   private fun uniform() = pace.first + (pace.second - pace.first) * rng.nextDouble()
 
   /** Restart the walk at [bar] (song start, a version switch landing, or Previous). */
@@ -59,7 +62,7 @@ class ForeverWalk(
    * Returns Play(bar) for "carry on", Play(to, jump) to jump, or End.
    */
   fun step(bar: Int): Step {
-    val here = byFrom[bar].orEmpty()
+    val here = if (bar >= stopAt) emptyList() else byFrom[bar].orEmpty()
     while (recent.isNotEmpty() && t - recent.first().first >= 60.0) recent.removeFirst()
     val fresh = recent.mapTo(HashSet()) { it.second }
     if (lastBack != null && bar == lastBack) {
@@ -95,6 +98,12 @@ class ForeverWalk(
     nextAt = t + uniform()
     played(j.toBar)
     return Step.Play(j.toBar, j, why)
+  }
+
+  /** Jukebox restart: every jump is new again (jukebox.py ForeverSteps.reset_bans). */
+  fun resetBans() {
+    used.clear()
+    recent.clear()
   }
 
   /** The song was left (a portal, a skip) and is playing again: every jump is new again. */
