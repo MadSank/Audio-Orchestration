@@ -1,4 +1,4 @@
-from saics.lyrics import parse_lrc, pick_match, query_for, to_lrc
+from saics.lyrics import classify, parse_lrc, pick_match, query_for, to_lrc
 
 
 def test_parse_lrc_offset_multi_stamps_and_tags():
@@ -454,3 +454,55 @@ def test_fallback_match_needs_a_closer_length(tmp_path):
     folder = _lib(tmp_path, [("t1", "Kali uchis Moonlight Perfectly.mp3", 191.8)])
     net = FakeNet(search={"Kali uchis Moonlight": [rec]})
     assert L.fetch(folder, _client(net), log=lambda *a: None)["matched"] == 0
+
+
+@pytest.mark.parametrize(
+    "name,want",
+    [
+        (
+            "x2mate.com - YOASOBI「海のまにまに」Official Music Video (128 kbps).mp3",
+            ("海のまにまに", "YOASOBI"),
+        ),
+        ("YOASOBIハルカOfficial Music Video.mp3", ("ハルカ", "YOASOBI")),
+        ("YOASOBI夜に駆けるジャズアレンジcover.mp3", ("夜に駆ける", "YOASOBI")),
+        (
+            "Gaali Vaaluga Full Video Song Agnyaathavaasi  Pawan kalyan,Trivikram Hits  Aditya Music.mp3",
+            ("Gaali Vaaluga", None),
+        ),
+        (
+            "Enna Sona Lyric Video Shraddha Kapoor Aditya Roy Kapur A.R. Rahman Arijit Singh.mp3",
+            ("Enna Sona", None),
+        ),
+        ("Tum Hi Ho (Slowed  Reverb).mp3", ("Tum Hi Ho", None)),
+        ("from-downloads/Bruno Mars - 24K Magic (Lyrics).mp3", ("24K Magic", "Bruno Mars")),
+    ],
+)
+def test_query_for_names_in_other_languages(name, want):
+    assert query_for(name) == want
+
+
+def test_own_script_wins_a_tie_across_scripts():
+    deva = "[00:10.00]अच्छा चलता हूँ\n[00:14.00]दुआओं में याद रखना\n"
+    latin = "[00:10.00]Accha chalta hoon\n[00:14.00]Duaon mein yaad rakhna\n"
+    recs = [
+        {"id": 1, "trackName": "Channa Mereya", "artistName": "Arijit Singh", "duration": 289,
+         "syncedLyrics": latin},
+        {"id": 2, "trackName": "Channa Mereya", "artistName": "Arijit Singh", "duration": 289,
+         "syncedLyrics": deva},
+    ]  # fmt: skip
+    status, rec = classify(recs, "Channa Mereya", "Arijit Singh", 289.0)
+    assert status == "matched" and rec["id"] == 2
+
+
+def test_two_different_own_script_lyrics_stay_doubtful():
+    a = "[00:10.00]अच्छा चलता हूँ\n"
+    b = "[00:10.00]चाँद जैसे छुप गया है\n"
+    recs = [
+        {"id": 1, "trackName": "X", "artistName": "Y", "duration": 200, "syncedLyrics": a},
+        {"id": 2, "trackName": "X", "artistName": "Y", "duration": 200, "syncedLyrics": b},
+    ]
+    assert classify(recs, "X", "Y", 200.0)[0] == "doubtful"
+
+
+def test_a_version_label_glued_to_a_japanese_title_is_no_artist():
+    assert query_for("Nightcore群青 (Gunjo).mp3")[1] is None

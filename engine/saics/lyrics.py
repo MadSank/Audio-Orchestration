@@ -71,10 +71,34 @@ def _strip_versions(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip(" -")
 
 
+# Japanese version words left in names ("jazz arrangement", "cover", "sung it", "full ver", "bass").
+JA_VERSION_WORDS = re.compile(r"ジャズアレンジ|アレンジ|カバー|歌ってみた|フルver\.?|ベース")
+# Everything after these is film, cast and label credits (Indian uploads): cut there.
+TITLE_CUT = re.compile(
+    r"\s(?:full\s+video\s+song|video\s+song|full\s+song|lyric(?:al)?\s+video|lyrical|full\s+video)\b",
+    re.I,
+)
+_JA = "\u3040-\u30ff\u4e00-\u9fff"  # kana, kanji
+BRACKETED = re.compile(r"[「『]([^」』]+)[」』]")
+GLUED_ARTIST = re.compile(rf"^([A-Za-z][A-Za-z0-9.&' ]*?)\s*(?=[{_JA}])")
+
+
 def query_for(file: str) -> tuple[str, str | None]:
     """`(title, artist or None)` from a file name: junk, filler and version labels removed; an
-    artist only when the name has an `Artist - Title` shape."""
+    artist only when the name has an `Artist - Title` shape, a title in 「」 after it, or a Latin
+    name glued to a Japanese title (`YOASOBIハルカ`)."""
     s = clean_stem(PurePath(file.replace("\\", "/")).stem)
+    s = JA_VERSION_WORDS.sub(" ", s)
+    cut = TITLE_CUT.search(s)
+    if cut and len(s[: cut.start()].split()) >= 2:
+        s = s[: cut.start()]
+    br = BRACKETED.search(s)
+    if br and " - " not in s:
+        artist = _strip_versions(s[: br.start()]) or None
+        return _strip_versions(br.group(1)), artist
+    glued = GLUED_ARTIST.match(s) if " - " not in s else None
+    if glued and _strip_versions(s[glued.end() :]):
+        return _strip_versions(s[glued.end() :]), _strip_versions(glued.group(1)) or None
     if " - " in s:
         artist, title = (_strip_versions(x) for x in s.split(" - ", 1))
         if artist and title:
@@ -82,8 +106,12 @@ def query_for(file: str) -> tuple[str, str | None]:
     return _strip_versions(s.replace(" - ", " ")), None
 
 
+# groups.TOKEN plus Devanagari and Telugu (song grouping keeps its own; lyrics need these scripts).
+LTOKEN = re.compile(TOKEN.pattern.replace("]+|", "\u0900-\u097f\u0c00-\u0c7f]+|", 1))
+
+
 def _tokens(s: str | None) -> set[str]:
-    return set(TOKEN.findall(unicodedata.normalize("NFKC", s or "").lower()))
+    return set(LTOKEN.findall(unicodedata.normalize("NFKC", s or "").lower()))
 
 
 def _overlap(a: set, b: set) -> float:
@@ -106,7 +134,7 @@ def fallback_queries(title: str, artist: str | None) -> list[str]:
 def _norm_lines(text: str) -> list[tuple[float, str]]:
     out = []
     for t, line in parse_lrc(text):
-        words = " ".join(TOKEN.findall(unicodedata.normalize("NFKC", line).lower()))
+        words = " ".join(LTOKEN.findall(unicodedata.normalize("NFKC", line).lower()))
         if words:
             out.append((t, words))
     return out
@@ -158,6 +186,12 @@ def classify(records: list[dict], title: str, artist: str | None, duration_s: fl
         return ("instrumental" if inst else "skipped"), None
     best = min(d for d, _ in ok)
     top = [r for d, r in ok if d - best < 1e-6]
+    from saics.lyrics_extras import script_of  # (lyrics_extras imports this module)
+
+    scripts = {script_of(r["syncedLyrics"]) for r in top}
+    native = scripts - {"latin", "none"}
+    if len(scripts) > 1 and len(native) == 1:  # the same song in its own script and in Latin
+        top = [r for r in top if script_of(r["syncedLyrics"]) in native]
     if any(not same_lyrics(top[0]["syncedLyrics"], r["syncedLyrics"]) for r in top[1:]):
         return "doubtful", None  # two different lyrics fit equally well
     return "matched", min(top, key=lambda r: r.get("id") or 0)
