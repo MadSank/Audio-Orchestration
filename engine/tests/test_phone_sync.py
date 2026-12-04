@@ -117,3 +117,15 @@ def test_finds_adb_in_the_android_sdk_when_not_on_path(tmp_path, monkeypatch):
     assert P.adb_path() == str(sdk / "adb.exe")
     monkeypatch.setattr(P.shutil, "which", lambda name: "C:/tools/adb.exe")
     assert P.adb_path() == "C:/tools/adb.exe"
+
+
+def test_adb_output_read_as_utf8(tmp_path):
+    seen = []
+
+    class Rec(FakeAdb):
+        def __call__(self, cmd, **kw):
+            seen.append(kw)
+            return super().__call__(cmd, **kw)
+
+    P.sync(_saics(tmp_path), run=Rec(), dry_run=True, log=lambda *a: None)
+    assert seen and all(k.get("encoding") == "utf-8" and k.get("errors") == "replace" for k in seen)

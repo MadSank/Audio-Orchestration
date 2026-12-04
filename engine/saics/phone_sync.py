@@ -68,7 +68,7 @@ def sync(folder: Path, device_path: str = "/sdcard/Music/songs", run=subprocess.
     exe = adb_path() if run is subprocess.run else "adb"
 
     def adb(*args):
-        return run([exe, *args], capture_output=True, text=True)
+        return run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     try:
         st = adb("get-state")
