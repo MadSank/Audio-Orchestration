@@ -385,3 +385,17 @@ def test_retime_versions_withdraws_retimes_that_no_longer_qualify(tmp_path):
     lib_p.write_text(json.dumps(lib), "utf-8")
     assert L.retime_versions(folder, min_conf=0.7, log=lambda *a: None) == 0
     assert not (d / "b.lrc").exists() and "b" not in L.load_index(folder)
+
+
+def test_tie_with_the_same_words_is_not_doubtful():
+    a = dict(REC, id=4, syncedLyrics="[00:01.00]Hello, world!\n[00:03.00]Again")
+    b = dict(REC, id=2, syncedLyrics="[00:01.10]hello world\n[00:03.05]again\n")
+    assert pick_match([a, b], "KILLA", None, 184.0)["id"] == 2
+    c = dict(REC, id=1, syncedLyrics="[00:01.00]Totally different words\n[00:03.00]here")
+    assert pick_match([a, c], "KILLA", None, 184.0) is None
+
+
+def test_tie_whose_timings_disagree_stays_doubtful():
+    a = dict(REC, id=4, syncedLyrics="[00:01.00]hello\n[00:03.00]again")
+    b = dict(REC, id=2, syncedLyrics="[00:06.00]hello\n[00:08.00]again")
+    assert pick_match([a, b], "KILLA", None, 184.0) is None

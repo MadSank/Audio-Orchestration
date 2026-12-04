@@ -90,6 +90,34 @@ def _overlap(a: set, b: set) -> float:
     return len(a & b) / min(len(a), len(b)) if a and b else 0.0
 
 
+def _norm_lines(text: str) -> list[tuple[float, str]]:
+    out = []
+    for t, line in parse_lrc(text):
+        words = " ".join(TOKEN.findall(unicodedata.normalize("NFKC", line).lower()))
+        if words:
+            out.append((t, words))
+    return out
+
+
+def same_lyrics(a: str, b: str, min_ratio: float = 0.9, max_shift_s: float = 1.0) -> bool:
+    """Two uploads of the same lyrics: nearly the same words line by line (case, punctuation
+    and small edits ignored) and lines starting within about a second of each other."""
+    import difflib
+
+    la, lb = _norm_lines(a), _norm_lines(b)
+    if not la or not lb:
+        return la == lb
+    sm = difflib.SequenceMatcher(None, [x for _, x in la], [x for _, x in lb], autojunk=False)
+    if sm.ratio() < min_ratio:
+        return False
+    dts = [
+        abs(la[m.a + k][0] - lb[m.b + k][0])
+        for m in sm.get_matching_blocks()
+        for k in range(m.size)
+    ]
+    return bool(dts) and float(np.median(dts)) <= max_shift_s
+
+
 def classify(records: list[dict], title: str, artist: str | None, duration_s: float,
              tol_s: float = 2.0) -> tuple[str, dict | None]:  # fmt: skip
     """("matched", record) for the one record that surely is this track; otherwise
@@ -112,7 +140,7 @@ def classify(records: list[dict], title: str, artist: str | None, duration_s: fl
         return ("instrumental" if inst else "skipped"), None
     best = min(d for d, _ in ok)
     top = [r for d, r in ok if d - best < 1e-6]
-    if len({r["syncedLyrics"].strip() for r in top}) > 1:
+    if any(not same_lyrics(top[0]["syncedLyrics"], r["syncedLyrics"]) for r in top[1:]):
         return "doubtful", None  # two different lyrics fit equally well
     return "matched", min(top, key=lambda r: r.get("id") or 0)
 
