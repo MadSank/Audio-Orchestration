@@ -90,6 +90,19 @@ def _overlap(a: set, b: set) -> float:
     return len(a & b) / min(len(a), len(b)) if a and b else 0.0
 
 
+def _cover(want: set, have: set) -> float:
+    return len(want & have) / len(want) if want else 0.0
+
+
+def fallback_queries(title: str, artist: str | None) -> list[str]:
+    """Shorter searches for when the full one finds nothing: the title alone, or the name with
+    its last words dropped (down to two words, at most three tries)."""
+    if artist:
+        return [title] if title else []
+    words = title.split()
+    return [" ".join(words[:n]) for n in range(len(words) - 1, 1, -1)][:3]
+
+
 def _norm_lines(text: str) -> list[tuple[float, str]]:
     out = []
     for t, line in parse_lrc(text):
@@ -133,6 +146,11 @@ def classify(records: list[dict], title: str, artist: str | None, duration_s: fl
             continue
         if artist and _overlap(want_a, _tokens(r.get("artistName"))) < 0.5:
             continue
+        if (
+            not artist
+            and _cover(want_t, _tokens(r.get("trackName")) | _tokens(r.get("artistName"))) < 0.6
+        ):
+            continue  # no artist in the name: the record must account for most of its words
         fits.append((d, r))
     ok = [(d, r) for d, r in fits if r.get("syncedLyrics") and not r.get("instrumental")]
     if not ok:
@@ -300,6 +318,11 @@ def fetch(folder: Path, client: Lrclib, force: bool = False, log=print) -> dict:
             title, artist = query_for(file)
             q = f"{artist} {title}" if artist else title
             recs = client.search(q) if q else []
+            for fq in fallback_queries(title, artist) if q and not recs else []:
+                recs = client.search(fq)
+                if recs:
+                    q = fq
+                    break
             status, rec = classify(recs, title, artist, dur)
             if status != "matched" and artist:
                 status2, rec2 = classify(recs, artist, title, dur)  # "Title - Artist" names

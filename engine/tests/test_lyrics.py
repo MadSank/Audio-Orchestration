@@ -399,3 +399,29 @@ def test_tie_whose_timings_disagree_stays_doubtful():
     a = dict(REC, id=4, syncedLyrics="[00:01.00]hello\n[00:03.00]again")
     b = dict(REC, id=2, syncedLyrics="[00:06.00]hello\n[00:08.00]again")
     assert pick_match([a, b], "KILLA", None, 184.0) is None
+
+
+def test_no_artist_name_needs_the_record_to_explain_the_file_name():
+    rec = dict(REC, trackName="Moonlight", artistName="Kali Uchis", duration=190.0)
+    other = dict(REC, trackName="Moonlight", artistName="Someone Else", duration=190.0)
+    assert pick_match([rec], "Kali uchis Moonlight Perfectly", None, 190.0)["id"] == 1
+    assert pick_match([other], "Kali uchis Moonlight Perfectly", None, 190.0) is None
+    assert pick_match(
+        [dict(REC, trackName="Matsuri", artistName="Fujii Kaze")], "Matsuri", None, 184
+    )
+
+
+def test_fetch_retries_with_shorter_queries_when_nothing_found(tmp_path):
+    folder = _lib(tmp_path, [("t1", "Kali uchis Moonlight Perfectly.mp3", 190.0)])
+    rec = dict(K, trackName="Moonlight", artistName="Kali Uchis", duration=190.0)
+    net = FakeNet(search={"Kali uchis Moonlight": [rec]})
+    c = L.fetch(folder, _client(net), log=lambda *a: None)
+    assert c["matched"] == 1
+    assert L.load_index(folder)["t1"]["query"] == "Kali uchis Moonlight"
+
+
+def test_shorter_queries():
+    assert L.fallback_queries("Kali uchis Moonlight Perfectly", None) == [
+        "Kali uchis Moonlight", "Kali uchis"]  # fmt: skip
+    assert L.fallback_queries("Hotel California", "Eagles") == ["Hotel California"]
+    assert L.fallback_queries("Sad", None) == []
