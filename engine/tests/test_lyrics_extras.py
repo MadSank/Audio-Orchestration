@@ -226,3 +226,43 @@ def test_new_version_of_a_finished_song_reuses_its_lines(tmp_path):
     g = FakeGemini()
     make_extras(tmp_path, ask=g, log=lambda *_: None)
     assert g.prompts == [] and read(d, "dd44.en.lrc") == [(2.0, "E:沈むように")]
+
+
+# ── Task 4: rule-based romanisation ──
+
+from saics.lyrics_extras import rules_backup  # noqa: E402
+
+
+def test_rules_hindi_is_casual():
+    roman, en = rules_backup(["तुम ही हो"], "hi")
+    assert en is None and roman[0].lower() == "tum hi ho"
+
+
+@pytest.mark.parametrize(
+    "deva,want",
+    [
+        ("दिल", "dil"), ("प्यार", "pyaar"), ("ज़िंदगी", "zindagi"), ("मेरी", "meri"),
+        ("तेरा", "tera"), ("रखना", "rakhna"), ("चलता", "chalta"), ("तुझसे", "tujhse"),
+        ("में", "mein"), ("नहीं", "nahin"), ("जाऊँ", "jaaun"), ("मैंने", "maine"),
+        ("ज़ुबान", "zubaan"), ("ग़म", "gham"), ("फ़िक्र", "fikr"),
+        ("पिया,", "piya,"), ("हुआ", "hua"), ("हूँ", "hoon"), ("काजल", "kaajal"), ("मौसम", "mausam"),
+    ],
+)  # fmt: skip
+def test_rules_hindi_words(deva, want):
+    assert rules_backup([deva], "hi")[0][0].lower() == want
+
+
+def test_rules_telugu_has_no_diacritics():
+    roman, _ = rules_backup(["గాలివాలుగా"], "te")
+    assert roman[0].isascii() and roman[0].lower().startswith("gaali")
+    assert roman[0].lower() == "gaalivaaluga"  # a final long a is written short
+
+
+def test_rules_japanese_hepburn():
+    roman, _ = rules_backup(["夜に駆ける"], "ja")
+    assert roman[0].lower().replace(" ", "") == "yorunikakeru"
+
+
+def test_rules_keep_english_lines():
+    assert rules_backup(["I'm with you"], "ja")[0] == ["I'm with you"]
+    assert rules_backup(["", "ok"], "hi")[0] == ["", "ok"]

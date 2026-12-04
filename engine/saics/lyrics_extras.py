@@ -288,3 +288,139 @@ def make_extras(folder: Path, ask=None, backup: Backup | None = None, force: boo
         save_index()
     log(f"lyrics extras: {counts}")
     return counts
+
+
+# ── the backup: rule-based romanisation (no network) ──
+
+# Devanagari and Telugu, letter by letter, in the casual spelling fans use (no accent marks).
+def _table(letters: str, spellings: str) -> dict[str, str]:
+    return dict(zip(letters, spellings.split(), strict=True))
+
+
+_CONS = {
+    **_table("कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसह",
+             "k kh g gh n ch chh j jh n t th d dh n t th d dh n p ph b bh m y r l v sh sh s h"),
+    **_table("కఖగఘఙచఛజఝఞటఠడఢణతథదధనపఫబభమయరఱలళవశషసహ",
+             "k kh g gh n ch chh j jh n t th d dh n t th d dh n p ph b bh m y r r l l v sh sh s h"),
+}  # fmt: skip
+_NUKTA = {"क": "q", "ख": "kh", "ग": "gh", "ज": "z", "ड": "d", "ढ": "rh", "फ": "f", "य": "y"}
+_VOWELS = {
+    **_table("अआइईउऊऋएऐओऔ", "a aa i ee u oo ri e ai o au"),
+    **_table("అఆఇఈఉఊఋఎఏఐఒఓఔ", "a aa i ee u oo ru e e ai o o au"),
+}  # fmt: skip
+_SIGNS = {
+    **_table("ािीुूृेैोौ", "aa i ee u oo ri e ai o au"),
+    **_table("ాిీుూృెేైొోౌ", "aa i ee u oo ru e e ai o o au"),
+}  # fmt: skip
+_NASAL = set("ंँం")  # anusvara, chandrabindu
+_VIRAMA = set("्్")
+_NUKTA_SIGN = "़"
+_VISARGA = set("ःః")
+_DANDA = {"।": ".", "॥": "."}
+
+
+# Letters with the nukta built in (one character each), as most Hindi lyrics type them.
+_CONS.update(_table("".join(map(chr, range(0x958, 0x960))), "q kh gh z d rh f y"))  # U+0958..F
+
+
+def _units(word: str) -> list[dict]:
+    """A word as syllables: consonant `c`, vowel `v` (None: the inherent a), `coda` (n, h)."""
+    units: list[dict] = []
+    chars = list(word)
+    for i, ch in enumerate(chars):
+        if ch in _CONS:
+            nukta = i + 1 < len(chars) and chars[i + 1] == _NUKTA_SIGN
+            units.append({"c": _NUKTA.get(ch, _CONS[ch]) if nukta else _CONS[ch], "v": None,
+                          "coda": ""})  # fmt: skip
+        elif ch == _NUKTA_SIGN:
+            continue
+        elif ch in _SIGNS and units and units[-1]["c"]:
+            units[-1]["v"] = _SIGNS[ch]
+        elif ch in _VIRAMA and units:
+            units[-1]["v"] = ""
+        elif (ch in _NASAL or ch in _VISARGA) and units:
+            units[-1]["coda"] += "n" if ch in _NASAL else "h"
+        elif ch in _VOWELS:
+            units.append({"c": "", "v": _VOWELS[ch], "coda": ""})
+        else:
+            units.append({"c": "", "v": _DANDA.get(ch, ch), "coda": "", "raw": True})
+    return units
+
+
+def _hindi_word(units: list[dict]) -> str:
+    letters = [i for i, u in enumerate(units) if not u.get("raw")]
+    # Which inherent a's are silent, from the end of the word back: the last one (dil), and one
+    # between two sounded syllables (rakhna, tujhse) unless the next was just dropped (kaajal).
+    for n in range(len(letters) - 1, -1, -1):
+        u = units[letters[n]]
+        if not u["c"] or u["v"] is not None:
+            continue
+        if n == len(letters) - 1:
+            u["v"] = "" if n else None  # alone, it keeps its a (na)
+            continue
+        prev, nxt = units[letters[n - 1]] if n else None, units[letters[n + 1]]
+        if prev and prev["v"] != "" and not prev["coda"] and nxt["c"] and nxt["v"] != "":
+            u["v"] = ""
+    end = letters[-1] if letters else -1
+    out = []
+    for n, u in enumerate(units):
+        if u.get("raw"):
+            out.append(u["v"])
+            continue
+        v = "a" if u["v"] is None else u["v"]
+        coda = u["coda"]
+        nxt = units[n + 1] if n + 1 < len(units) else None
+        if coda == "n" and nxt and nxt["c"] in ("n", "m"):
+            coda = ""  # maine, not mainne
+        if n == end:
+            if coda == "n" and v == "e":
+                v = "ei"  # mein
+            elif v == "ee":
+                v = "i"  # meri, nahin
+            elif v == "oo" and not coda:
+                v = "u"  # tu
+            elif v == "aa":
+                v = "a"  # tera, hua
+        if not u["c"] and v == "oo" and n and units[n - 1]["v"]:
+            v = "u"  # jaaun
+        out.append(u["c"] + v + coda)
+    return "".join(out)
+
+
+def _indic_to_latin(line: str, lang: str) -> str:
+    words = []
+    for w in line.split(" "):
+        units = _units(w)
+        if lang == "hi":
+            words.append(_hindi_word(units))
+        else:  # Telugu keeps every a; a long a at the end is written short (vaaluga)
+            r = "".join(u["c"] + ("a" if u["v"] is None else u["v"]) + u["coda"] for u in units)
+            words.append(re.sub(r"aa$", "a", r))
+    return " ".join(words)
+
+
+_katsu = None
+
+
+def _japanese_to_latin(line: str) -> str:
+    global _katsu
+    if _katsu is None:
+        import cutlet
+
+        _katsu = cutlet.Cutlet()
+        _katsu.use_foreign_spelling = False
+    return _katsu.romaji(line)
+
+
+def rules_backup(texts: list[str], lang: str) -> tuple[list[str] | None, None]:
+    """Romanised lines without Gemini: fixed letter tables for Hindi and Telugu, a reading
+    dictionary for Japanese. Lines already in English letters stay as they are. No English."""
+    roman = []
+    for t in texts:
+        if not t.strip() or t.isascii():
+            roman.append(t)
+        elif lang == "ja":
+            roman.append(_japanese_to_latin(t))
+        else:
+            roman.append(_indic_to_latin(t, lang))
+    return roman, None
