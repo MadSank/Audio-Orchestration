@@ -328,3 +328,18 @@ def test_retime_versions_skips_poor_alignment(tmp_path):
                         {"a": np.arange(200) * 0.5, "b": np.arange(200) * 0.4})  # fmt: skip
     assert L.retime_versions(folder, min_conf=0.7, log=lambda *a: None) == 0
     assert "b" not in L.load_index(folder)
+
+
+def test_write_atomic_retries_a_briefly_locked_file(tmp_path, monkeypatch):
+    real, calls = L.os.replace, []
+
+    def flaky(a, b):
+        calls.append(1)
+        if len(calls) < 3:
+            raise PermissionError(5, "Access is denied")
+        real(a, b)
+
+    monkeypatch.setattr(L.os, "replace", flaky)
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    L._write_atomic(tmp_path / "x.json", "{}")
+    assert (tmp_path / "x.json").read_text() == "{}" and len(calls) == 3
