@@ -425,3 +425,32 @@ def test_shorter_queries():
         "Kali uchis Moonlight", "Kali uchis"]  # fmt: skip
     assert L.fallback_queries("Hotel California", "Eagles") == ["Hotel California"]
     assert L.fallback_queries("Sad", None) == []
+
+
+def test_mashups_get_no_lyrics(tmp_path):
+    folder = _lib(tmp_path, [("t1", "I Wait For You x Jealous.mp3", 200.0)])
+    net = FakeNet(
+        search={"I Wait For You x Jealous": [dict(K, trackName="I Wait For You", duration=200)]}
+    )
+    c = L.fetch(folder, _client(net), log=lambda *a: None)
+    assert c["matched"] == 0 and net.urls == []
+
+
+def test_weaker_evidence_needs_a_closer_length(tmp_path):
+    rec = dict(K, trackName="Villain", artistName="Stella Jang", duration=191.0)
+    folder = _lib(tmp_path, [("t1", "Stella Jang - Villain (cover).mp3", 192.7),
+                             ("t2", "Stella Jang - Villain.mp3", 192.7),
+                             ("t3", "Stella Jang - Villain (cover) 2.mp3", 191.4)])  # fmt: skip
+    net = FakeNet(search={"Stella Jang Villain": [rec], "Stella Jang Villain 2": [rec]})
+    L.fetch(folder, _client(net), log=lambda *a: None)
+    idx = L.load_index(folder)
+    assert idx["t1"]["status"] == "skipped"  # a cover 1.7 s off: no
+    assert idx["t2"]["status"] == "matched"  # the original 1.7 s off: yes
+    assert idx["t3"]["status"] == "matched"  # a cover 0.4 s off: yes
+
+
+def test_fallback_match_needs_a_closer_length(tmp_path):
+    rec = dict(K, trackName="Moonlight", artistName="Kali Uchis", duration=190.0)
+    folder = _lib(tmp_path, [("t1", "Kali uchis Moonlight Perfectly.mp3", 191.8)])
+    net = FakeNet(search={"Kali uchis Moonlight": [rec]})
+    assert L.fetch(folder, _client(net), log=lambda *a: None)["matched"] == 0

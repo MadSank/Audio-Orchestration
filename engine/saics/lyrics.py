@@ -20,7 +20,7 @@ from pathlib import Path, PurePath
 
 import numpy as np
 
-from saics.groups import TOKEN, VERSION_MARKERS, clean_stem
+from saics.groups import MASHUP, TOKEN, VERSION_MARKERS, clean_stem, parse_name
 
 STAMP = re.compile(r"\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]")
 # Like groups.FILLER but never eats title words ("song", "from ...", "but ..."): it builds a search
@@ -173,6 +173,8 @@ def pick_match(records: list[dict], title: str, artist: str | None, duration_s: 
 
 USER_AGENT = "SAICS lyrics fetcher (personal music player)"
 INDEX = "index.json"
+# Versions whose words or timing may differ from the record that names them.
+WEAK_VERSIONS = {"cover", "ai cover", "remix", "english", "japanese", "acoustic", "instrumental"}
 OVERRIDES = "lyrics_overrides.csv"
 
 
@@ -315,17 +317,24 @@ def fetch(folder: Path, client: Lrclib, force: bool = False, log=print) -> dict:
                     have["file"] = file
                     _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
                 continue
+            stem = PurePath(file).stem
+            if MASHUP.search(clean_stem(stem)):  # two songs at once: no one lyric fits
+                save(tid, file, "none", None, None, "", "skipped")
+                counts["skipped"] += 1
+                continue
             title, artist = query_for(file)
             q = f"{artist} {title}" if artist else title
             recs = client.search(q) if q else []
+            weak = any(v in WEAK_VERSIONS for v in parse_name(stem).version.split("+"))
             for fq in fallback_queries(title, artist) if q and not recs else []:
                 recs = client.search(fq)
                 if recs:
-                    q = fq
+                    q, weak = fq, True
                     break
-            status, rec = classify(recs, title, artist, dur)
+            tol = 1.0 if weak else 2.0  # less evidence from the name: the length must agree closer
+            status, rec = classify(recs, title, artist, dur, tol)
             if status != "matched" and artist:
-                status2, rec2 = classify(recs, artist, title, dur)  # "Title - Artist" names
+                status2, rec2 = classify(recs, artist, title, dur, tol)  # "Title - Artist" names
                 if status2 == "matched" or status == "skipped":
                     status, rec = status2, rec2
             save(tid, file, "lrclib" if rec else "none", rec and rec.get("id"), rec, q, status)
