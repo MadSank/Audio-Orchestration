@@ -5,6 +5,7 @@ import { Player, type PlayerEvent } from "../audio/player";
 import { canRead, DevSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
 import { displayName, versionLabel } from "./names";
 import { bodyOpacity, copyOpacity, Grip, incomingStyle, landed, lensOpacity, obiShift, outgoingStyle, useCrossing, type Crossing } from "./Portal";
+import { Lyrics } from "./Lyrics";
 import { Record } from "./Record";
 import { Side } from "./Side";
 import { Arm, useTurntable } from "./Turntable";
@@ -30,6 +31,7 @@ export function App() {
   const eject = useRef(tt.eject);
   eject.current = tt.eject;
   const flashTimer = useRef(0);
+  const [lyricsOn, setLyricsOn] = useState(() => localStorage.getItem("saics.lyrics") !== "off");
 
   const open = useCallback(async (source: Source) => {
     setBusy(true);
@@ -193,11 +195,16 @@ export function App() {
         <div className="np-text" style={{ opacity: crossing ? bodyOpacity(p) : 1 }}>
           <h1 className="np-title">{name.title}</h1>
           <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
+          {lyricsOn && !crossing ? <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} /> : null}
           <div className="mono" ref={(e) => void (tt.refs.time = e)} />
           <div className="mono status" aria-live="polite">{status}</div>
           <div className="np-words">
             <button className={`word${s.forever ? " on" : ""}`} onClick={() => player.toggleForever()} aria-pressed={s.forever}>
               Forever
+            </button>
+            <button className={`word${lyricsOn ? " on" : ""}`} aria-pressed={lyricsOn}
+              onClick={() => setLyricsOn((v) => (localStorage.setItem("saics.lyrics", v ? "off" : "on"), !v))}>
+              Lyrics
             </button>
             <button className="word" disabled title="Vinyl comes to the PC next">
               Vinyl

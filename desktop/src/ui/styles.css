@@ -123,3 +123,9 @@ button { font: inherit; color: inherit; }
 .welcome-inner { max-width: 560px; display: flex; flex-direction: column; gap: 18px; }
 .welcome h1 { font-family: var(--serif); font-weight: 800; font-size: 64px; line-height: 1.02; margin: 0; }
 .welcome p { color: var(--paper-dim); font-size: 19px; margin: 0; line-height: 1.45; }
+
+/* Synced lyrics: the line now, large, and the next one, dim (never in Ride mode: the phone only). */
+.lyrics { margin: 6px 0 2px; min-height: 2.9em; max-width: 26em; }
+.lyrics p { margin: 0; overflow-wrap: anywhere; }
+.lyric-now { font-family: var(--serif); font-weight: 800; font-size: clamp(22px, 2.2vw, 32px); line-height: 1.25; color: var(--paper); min-height: 1.25em; }
+.lyric-next { font-size: 19px; line-height: 1.4; color: var(--unread); min-height: 1.4em; }
