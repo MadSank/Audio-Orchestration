@@ -8,7 +8,11 @@ Design: docs/superpowers/specs/2026-12-04-lyrics-three-ways-design.md.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+from collections.abc import Callable
+from pathlib import Path
 
 from saics.lyrics import parse_lrc
 
@@ -69,3 +73,218 @@ def detect_lang(lrc_text: str) -> tuple[str | None, bool]:
         if words and sum(w in HINDI_WORDS for w in words) / len(words) >= LATIN_HINDI_SHARE:
             return "hi", True
     return None, False
+
+
+# ── making the extras ──
+
+LANG_NAME = {"hi": "Hindi", "ja": "Japanese", "te": "Telugu"}
+KINDS = ("roman", "en")  # extra files: <id>.roman.lrc, <id>.en.lrc
+STYLE = {
+    "ja": "Hepburn without macrons, particles as sung (wa, o, e), words separated by spaces",
+    "hi": "the casual way fans type it, no accent marks (tum hi ho, dil se)",
+    "te": "the casual way fans type it, no accent marks (gaali vaaluga)",
+}
+
+
+class ExtrasUnavailable(RuntimeError):
+    """Gemini can't be reached (quota, not signed in, error): stop asking it for this run."""
+
+
+class BadReply(ExtrasUnavailable):
+    """Gemini answered, twice, with something that doesn't fit the lines: this song only."""
+
+
+Backup = Callable[[list[str], str], tuple["list[str] | None", "list[str] | None"]]
+
+
+def _prompt(texts: list[str], lang: str, latin: bool) -> str:
+    name = LANG_NAME[lang]
+    fields = '"i", "roman", "en"' + (', "orig"' if latin else "")
+    rows = "\n".join(f"{i}\t{t}" for i, t in enumerate(texts) if t.strip())
+    orig = (
+        f' The lines are {name} written in English letters; "orig" is the same line in Devanagari.'
+        if latin
+        else ""
+    )
+    return (
+        f"These are the lines of a {name} song's lyrics, numbered. For every line give "
+        f'"roman": the same words in English letters as sung ({STYLE[lang]}), and "en": what the '
+        f"line means in natural English.{orig} Lines already in English stay exactly as they "
+        f"are in every field. Answer with only a JSON array of objects with the keys {fields}, "
+        f"one per numbered line, in the same order, nothing else.\n\nLINES:\n{rows}\n"
+    )
+
+
+def _parse_reply(reply: str, texts: list[str], latin: bool) -> list[dict]:
+    """One dict per line of `texts` (blank lines -> empty strings); ValueError if it doesn't fit."""
+    m = re.search(r"\[.*\]", reply, re.S)
+    rows = json.loads(m.group(0)) if m else None
+    want = [i for i, t in enumerate(texts) if t.strip()]
+    keys = KINDS + (("orig",) if latin else ())
+    if not isinstance(rows, list) or [r.get("i") if isinstance(r, dict) else None
+                                      for r in rows] != want:  # fmt: skip
+        raise ValueError("lines missing, extra or out of order")
+    out = [dict.fromkeys(keys, "") for _ in texts]
+    for r in rows:
+        for k in keys:
+            v = r.get(k)
+            if not isinstance(v, str) or not v.strip():
+                raise ValueError(f"line {r['i']}: empty {k}")
+            out[r["i"]][k] = v.strip()
+    return out
+
+
+def gemini_lines(texts: list[str], lang: str, latin: bool, ask) -> list[dict]:
+    """Romanised and English (and, for Hindi in Latin letters, Devanagari) for every line."""
+    from saics.gemini_judge import GeminiError
+
+    prompt = _prompt(texts, lang, latin)
+    for _ in range(2):
+        try:
+            reply = ask(prompt, [], timeout_s=600)
+        except GeminiError as e:
+            raise ExtrasUnavailable(str(e)) from e
+        try:
+            return _parse_reply(reply, texts, latin)
+        except (ValueError, json.JSONDecodeError):
+            continue
+    raise BadReply("Gemini's reply didn't fit the lines, twice")
+
+
+def _sha1(text: str) -> str:
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+
+def _forms_on_disk(out: Path, tid: str, text: str, kinds: list[str]) -> dict[str, dict]:
+    """A finished song's lines, original text -> its forms, read back from its files."""
+    cols = {"orig": [s for _, s in parse_lrc(text)]}
+    for k in kinds:
+        cols[k] = [s for _, s in parse_lrc((out / f"{tid}.{k}.lrc").read_text("utf-8"))]
+    if any(len(c) != len(cols["orig"]) for c in cols.values()):
+        return {}  # out of step (edited by hand): versions ask for their own
+    rows = {}
+    for i, t in enumerate(cols["orig"]):
+        if t.strip():
+            row = {k: c[i] for k, c in cols.items()}
+            row.setdefault("roman", t)
+            row.setdefault("en", "")
+            rows[t] = rows[row["roman"]] = row
+    return rows
+
+
+def make_extras(folder: Path, ask=None, backup: Backup | None = None, force: bool = False,
+                log=print) -> dict:  # fmt: skip
+    """`<id>.roman.lrc` and `<id>.en.lrc` for every Hindi, Japanese or Telugu song with lyrics,
+    with the original's timestamps; made once per original (`extras_of`)."""
+    from saics.lyrics import INDEX, _write_atomic, load_index, to_lrc
+
+    if ask is None:
+        from saics.gemini_judge import ask
+    folder = Path(folder)
+    out = folder / ".saics" / "lyrics"
+    index = load_index(folder)
+    counts = {"gemini": 0, "rules": 0, "skipped": 0, "none": 0}
+    gemini_on = True
+    by_text: dict[str, dict[str, dict]] = {}  # anchor id -> original line -> its forms
+
+    def clear(tid, e):
+        for k in KINDS:
+            (out / f"{tid}.{k}.lrc").unlink(missing_ok=True)
+        for f in ("lang", "extras", "extras_source", "extras_of"):
+            e.pop(f, None)
+
+    def save_index():
+        _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
+
+    order = sorted(index, key=lambda t: index[t].get("source") == "retimed")  # versions last
+    for tid in order:
+        e = index[tid]
+        lrc = out / f"{tid}.lrc"
+        if not lrc.exists():
+            if "extras" in e:
+                clear(tid, e)
+                save_index()
+            continue
+        text = lrc.read_text("utf-8")
+        lang, latin = detect_lang(text)
+        if not lang:
+            if "lang" in e:
+                clear(tid, e)
+                save_index()
+            continue
+        sources = set((e.get("extras_source") or {}).values())
+        done = (
+            e.get("extras_of") == _sha1(text)
+            and sources
+            and (sources == {"gemini"} or not gemini_on)
+        )
+        if done and not force:
+            counts["skipped"] += 1
+            by_text[tid] = _forms_on_disk(out, tid, text, e.get("extras", []))
+            continue
+        lines = parse_lrc(text)
+        times, texts = [t for t, _ in lines], [s for _, s in lines]
+        keep = [not latin and t.strip() != "" and script_of(t) in ("latin", "none") for t in texts]
+        forms: list[dict] | None = None
+        src: dict[str, str] = {}
+        anchor = e.get("anchor") if e.get("source") == "retimed" else None
+        if anchor and anchor in by_text:
+            amap = by_text[anchor]
+            miss = [t for t in texts if t.strip() and t not in amap]
+            roman, en = backup(miss, lang) if backup and miss else (None, None)
+            fill = {t: {"orig": t, "roman": (roman or miss)[i], "en": (en or [""] * len(miss))[i]}
+                    for i, t in enumerate(miss)}  # fmt: skip
+            forms = [dict(amap.get(t) or fill[t]) if t.strip() else
+                     dict.fromkeys(("orig",) + KINDS, "") for t in texts]  # fmt: skip
+            src = dict(index[anchor].get("extras_source") or {})
+        elif gemini_on:
+            try:
+                forms = gemini_lines(texts, lang, latin, ask)
+                src = {"roman": "gemini", "en": "gemini"}
+            except BadReply as err:
+                log(f"  {tid}: {err}; using the backup")
+            except ExtrasUnavailable as err:
+                gemini_on = False
+                log(f"  Gemini unavailable ({err}); the backup does the rest of this run")
+        if forms is None:
+            roman, en = backup(texts, lang) if backup else (None, None)
+            if latin:
+                roman = None  # the Latin text is already the romanised form; no Devanagari
+            forms = [{"roman": (roman or [""] * len(texts))[i], "en": (en or [""] * len(texts))[i]}
+                     for i in range(len(texts))]  # fmt: skip
+            src = {k: v for k, v in (("roman", "rules" if roman else None),
+                                     ("en", "madlad" if en else None)) if v}  # fmt: skip
+        if (
+            latin
+            and forms
+            and all(f.get("orig") for f, t in zip(forms, texts, strict=True) if t.strip())
+        ):
+            for f, t in zip(forms, texts, strict=True):
+                f["roman"] = t  # lrclib's Latin text is the romanised form
+            text = to_lrc(list(zip(times, [f.get("orig", "") for f in forms], strict=True)))
+            _write_atomic(lrc, text)
+        for f, t, k in zip(forms, texts, keep, strict=True):
+            if k:  # an English line inside the song stays as it is
+                f["roman"] = f["en"] = t
+        clear(tid, e)
+        for kind in src:
+            _write_atomic(
+                out / f"{tid}.{kind}.lrc",
+                to_lrc(list(zip(times, [f[kind] for f in forms], strict=True))),
+            )
+        by_text[tid] = {}
+        for f, t in zip(forms, texts, strict=True):
+            if t.strip():
+                row = {**f, "orig": f.get("orig") or t}
+                by_text[tid][row["orig"]] = by_text[tid][t] = row  # Latin Hindi: by either text
+        if src:
+            have = [k for k in KINDS if k in src]
+            e.update(lang=lang, extras=have, extras_source={k: src[k] for k in have},
+                     extras_of=_sha1(text))  # fmt: skip
+            counts["gemini" if "gemini" in src.values() else "rules"] += 1
+        else:
+            e["lang"] = lang
+            counts["none"] += 1
+        save_index()
+    log(f"lyrics extras: {counts}")
+    return counts

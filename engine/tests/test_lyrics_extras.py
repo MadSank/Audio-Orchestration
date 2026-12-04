@@ -32,3 +32,197 @@ def test_english_song_is_not_latin_hindi():
         lrc("Ho, here we go", "I main-tain the flow", "So say it to me", "Hey ho let's go")
     ) == (None, False)
     assert detect_lang(lrc("Never gonna give you up")) == (None, False)
+
+
+# ── Task 3: extras from Gemini ──
+
+import hashlib  # noqa: E402
+import json  # noqa: E402
+import re  # noqa: E402
+
+import pytest  # noqa: E402
+
+from saics.gemini_judge import GeminiError  # noqa: E402
+from saics.lyrics import parse_lrc  # noqa: E402
+from saics.lyrics_extras import make_extras  # noqa: E402
+
+JA = "[00:01.00]沈むように\n[00:03.00]\n[00:05.00]I'm with you\n"
+HI_LATIN = "[00:01.00]Hum tere bin ab reh nahi sakte\n[00:04.00]Tum hi ho, ab tum hi ho\n"
+
+
+def lyrics_dir(tmp_path, songs):
+    """songs: {tid: (lrc text, index extras)}"""
+    d = tmp_path / ".saics" / "lyrics"
+    d.mkdir(parents=True)
+    index = {}
+    for tid, (text, extra) in songs.items():
+        (d / f"{tid}.lrc").write_text(text, "utf-8")
+        index[tid] = {"file": f"secret name {tid}.mp3", "source": "lrclib", "record_id": 1,
+                      "query": "", "anchor": None, "status": "matched", **extra}  # fmt: skip
+    (d / "index.json").write_text(json.dumps(index), "utf-8")
+    return d
+
+
+class FakeGemini:
+    """Answers from the prompt's numbered lines: R:<text>, E:<text>, D:<text> (Devanagari)."""
+
+    def __init__(self, mangle=None, fail_with=None):
+        self.prompts, self.mangle, self.fail_with = [], mangle, fail_with
+
+    def __call__(self, prompt, dirs, timeout_s=900):
+        self.prompts.append(prompt)
+        if self.fail_with:
+            raise self.fail_with
+        rows = [{"i": int(i), "roman": f"R:{t}", "en": f"E:{t}"}
+                for i, t in re.findall(r"^(\d+)\t(.*)$", prompt, re.M)]  # fmt: skip
+        if '"orig"' in prompt:
+            for r in rows:
+                r["orig"] = "D:" + r["roman"][2:]
+        if self.mangle:
+            rows = self.mangle(rows, len(self.prompts))
+        return rows if isinstance(rows, str) else json.dumps(rows, ensure_ascii=False)
+
+
+def read(d, name):
+    return parse_lrc((d / name).read_text("utf-8"))
+
+
+def entry(d, tid):
+    return json.loads((d / "index.json").read_text("utf-8"))[tid]
+
+
+def test_gemini_extras_share_the_originals_timestamps(tmp_path):
+    d = lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    counts = make_extras(tmp_path, ask=FakeGemini(), log=lambda *_: None)
+    orig = read(d, "aa11.lrc")
+    roman, en = read(d, "aa11.roman.lrc"), read(d, "aa11.en.lrc")
+    assert [t for t, _ in roman] == [t for t, _ in orig] == [t for t, _ in en]
+    assert roman[0][1] == "R:沈むように" and en[0][1] == "E:沈むように"
+    assert roman[1][1] == en[1][1] == ""
+    assert roman[2][1] == en[2][1] == "I'm with you"  # English lines stay as they are
+    e = entry(d, "aa11")
+    assert e["lang"] == "ja" and e["extras"] == ["roman", "en"]
+    assert e["extras_source"] == {"roman": "gemini", "en": "gemini"}
+    assert e["extras_of"] == hashlib.sha1(JA.encode("utf-8")).hexdigest()
+    assert counts["gemini"] == 1
+
+
+def fake_backup(texts, lang):
+    return [f"B:{t}" if t else "" for t in texts], None
+
+
+def test_reply_with_wrong_count_is_rejected(tmp_path):
+    d = lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    g = FakeGemini(mangle=lambda rows, n: rows[:-1])
+    make_extras(tmp_path, ask=g, backup=fake_backup, log=lambda *_: None)
+    assert len(g.prompts) == 2  # one retry
+    assert read(d, "aa11.roman.lrc")[0][1] == "B:沈むように"
+    assert not (d / "aa11.en.lrc").exists()
+    assert entry(d, "aa11")["extras_source"] == {"roman": "rules"}
+
+
+def test_reply_with_shuffled_indices_is_rejected(tmp_path):
+    d = lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    make_extras(tmp_path, ask=FakeGemini(mangle=lambda rows, n: rows[::-1]),
+                backup=fake_backup, log=lambda *_: None)  # fmt: skip
+    assert entry(d, "aa11")["extras_source"] == {"roman": "rules"}
+
+
+def test_broken_json_is_retried_once(tmp_path):
+    d = lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    g = FakeGemini(mangle=lambda rows, n: "sorry, no" if n == 1 else rows)
+    make_extras(tmp_path, ask=g, backup=fake_backup, log=lambda *_: None)
+    assert entry(d, "aa11")["extras_source"] == {"roman": "gemini", "en": "gemini"}
+
+
+def test_rerun_makes_no_gemini_call(tmp_path):
+    lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    make_extras(tmp_path, ask=FakeGemini(), log=lambda *_: None)
+    g = FakeGemini()
+    counts = make_extras(tmp_path, ask=g, log=lambda *_: None)
+    assert g.prompts == [] and counts["skipped"] == 1
+
+
+def test_changed_original_remakes_extras(tmp_path):
+    d = lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    make_extras(tmp_path, ask=FakeGemini(), log=lambda *_: None)
+    (d / "aa11.lrc").write_text("[00:02.00]溶けてゆくように\n", "utf-8")
+    g = FakeGemini()
+    make_extras(tmp_path, ask=g, log=lambda *_: None)
+    assert len(g.prompts) == 1
+    assert read(d, "aa11.en.lrc") == [(2.0, "E:溶けてゆくように")]
+
+
+def test_latin_hindi_gets_devanagari_original(tmp_path):
+    d = lyrics_dir(tmp_path, {"bb22": (HI_LATIN, {})})
+    make_extras(tmp_path, ask=FakeGemini(), log=lambda *_: None)
+    assert read(d, "bb22.roman.lrc")[0][1] == "Hum tere bin ab reh nahi sakte"  # lrclib's own text
+    assert read(d, "bb22.lrc")[0][1] == "D:Hum tere bin ab reh nahi sakte"
+    assert read(d, "bb22.en.lrc")[1][1] == "E:Tum hi ho, ab tum hi ho"
+    new = (d / "bb22.lrc").read_text("utf-8")
+    assert entry(d, "bb22")["extras_of"] == hashlib.sha1(new.encode("utf-8")).hexdigest()
+
+
+def test_latin_hindi_without_gemini_keeps_its_text(tmp_path):
+    d = lyrics_dir(tmp_path, {"bb22": (HI_LATIN, {})})
+    make_extras(tmp_path, ask=FakeGemini(fail_with=GeminiError("quota")), backup=fake_backup,
+                log=lambda *_: None)  # fmt: skip
+    assert (d / "bb22.lrc").read_text("utf-8") == HI_LATIN
+    assert not (d / "bb22.roman.lrc").exists() and not (d / "bb22.en.lrc").exists()
+
+
+def test_gemini_failure_stops_asking_for_the_rest_of_the_run(tmp_path):
+    lyrics_dir(tmp_path, {"aa11": (JA, {}), "aa22": (JA, {}), "aa33": (JA, {})})
+    g = FakeGemini(fail_with=GeminiError("quota"))
+    counts = make_extras(tmp_path, ask=g, backup=fake_backup, log=lambda *_: None)
+    assert len(g.prompts) == 1 and counts["rules"] == 3
+
+
+def test_english_songs_get_no_extras(tmp_path):
+    d = lyrics_dir(tmp_path, {"cc33": ("[00:01.00]Never gonna give you up\n", {})})
+    g = FakeGemini()
+    make_extras(tmp_path, ask=g, log=lambda *_: None)
+    assert g.prompts == [] and not (d / "cc33.en.lrc").exists()
+    assert "lang" not in entry(d, "cc33")
+
+
+def test_retimed_track_gets_extras_at_its_own_times(tmp_path):
+    child = "[00:02.00]沈むように\n[00:04.00]\n[00:06.50]I'm with you\n"
+    d = lyrics_dir(tmp_path, {"aa11": (JA, {}), "dd44": (child, {})})
+    idx = json.loads((d / "index.json").read_text("utf-8"))
+    idx["dd44"].update(source="retimed", anchor="aa11", status="retimed")
+    (d / "index.json").write_text(json.dumps(idx), "utf-8")
+    g = FakeGemini()
+    make_extras(tmp_path, ask=g, log=lambda *_: None)
+    assert len(g.prompts) == 1  # the version reuses its anchor's lines
+    assert read(d, "dd44.en.lrc") == [(2.0, "E:沈むように"), (4.0, ""), (6.5, "I'm with you")]
+    assert entry(d, "dd44")["extras_source"] == {"roman": "gemini", "en": "gemini"}
+
+
+def test_prompt_contains_no_file_name(tmp_path):
+    lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    g = FakeGemini()
+    make_extras(tmp_path, ask=g, log=lambda *_: None)
+    assert "secret" not in g.prompts[0] and "aa11" not in g.prompts[0]
+
+
+@pytest.mark.parametrize("bad", ['[{"i": 0, "roman": "", "en": "x"}]', "[]", "{}"])
+def test_empty_or_wrong_shape_replies_are_rejected(tmp_path, bad):
+    d = lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    make_extras(tmp_path, ask=FakeGemini(mangle=lambda rows, n: bad), backup=fake_backup,
+                log=lambda *_: None)  # fmt: skip
+    assert entry(d, "aa11")["extras_source"] == {"roman": "rules"}
+
+
+def test_new_version_of_a_finished_song_reuses_its_lines(tmp_path):
+    d = lyrics_dir(tmp_path, {"aa11": (JA, {})})
+    make_extras(tmp_path, ask=FakeGemini(), log=lambda *_: None)
+    (d / "dd44.lrc").write_text("[00:02.00]沈むように\n", "utf-8")
+    idx = json.loads((d / "index.json").read_text("utf-8"))
+    idx["dd44"] = {**idx["aa11"], "source": "retimed", "anchor": "aa11", "status": "retimed"}
+    for k in ("lang", "extras", "extras_source", "extras_of"):
+        idx["dd44"].pop(k)
+    (d / "index.json").write_text(json.dumps(idx), "utf-8")
+    g = FakeGemini()
+    make_extras(tmp_path, ask=g, log=lambda *_: None)
+    assert g.prompts == [] and read(d, "dd44.en.lrc") == [(2.0, "E:沈むように")]
