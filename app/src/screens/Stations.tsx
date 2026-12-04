@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, Vibration, View } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, Vibration, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -117,13 +117,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
     } else if (stop.index === stationIndex && state?.title) {
       router.push(stop.index === 4 ? "/plan" : "/now-playing");
     } else if (stop.index === 4) {
-      Alert.alert("Jukebox", "Plan your songs, or go in blind?", [
-        { text: "Plan", onPress: () => router.push("/plan") },
-        { text: "Blind", onPress: () => {
-          SaicsPlayer.startJukebox([], state?.jukeboxCompletions ?? 2).catch(() => {});
-          router.push("/now-playing");
-        } },
-      ]);
+      router.push("/plan"); // the Plan screen has its own "Go in blind"
     } else {
       SaicsPlayer.startStation(stop.index).catch(() => {});
       router.push("/now-playing");
