@@ -47,7 +47,28 @@ def _portals(args) -> int:
 def _analyze(args) -> int:
     from saics.analysis import run_analyze
 
-    return run_analyze(args)
+    rc = run_analyze(args)
+    if rc == 0 and not args.no_lyrics:
+        return _lyrics(argparse.Namespace(folder=args.folder, force=False))
+    return rc
+
+
+def _lyrics(args) -> int:
+    from pathlib import Path
+
+    from saics.lyrics import Lrclib, fetch
+
+    counts = fetch(Path(args.folder), Lrclib(), force=args.force)
+    return 1 if "stopped" in counts else 0
+
+
+def _sync_phone(args) -> int:
+    from pathlib import Path
+
+    from saics.phone_sync import sync
+
+    r = sync(Path(args.folder), args.device_path, dry_run=args.dry_run)
+    return 1 if "stopped" in r or r["failed"] else 0
 
 
 def _undo_moves(args) -> int:
@@ -104,7 +125,19 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--workers", type=int, default=3, help="processes (each loads the models)")
     a.add_argument("--limit", type=int, default=0)
     a.add_argument("--only", default="", help="file listing songs to (re)analyse first")
+    a.add_argument("--no-lyrics", action="store_true", help="skip the LRCLIB lyrics step")
     a.set_defaults(func=_analyze)
+
+    ly = sub.add_parser("lyrics", help="fetch synced lyrics from LRCLIB into .saics/lyrics/")
+    ly.add_argument("folder")
+    ly.add_argument("--force", action="store_true", help="look up songs already in the index")
+    ly.set_defaults(func=_lyrics)
+
+    sp = sub.add_parser("sync-phone", help="copy .saics (library, bundles, lyrics) to the phone")
+    sp.add_argument("folder")
+    sp.add_argument("--device-path", default="/sdcard/Music/songs")
+    sp.add_argument("--dry-run", action="store_true")
+    sp.set_defaults(func=_sync_phone)
 
     r = sub.add_parser("render", help="offline Forever render of one song (+ jump log)")
     r.add_argument("folder", help="music folder (with .saics/)")

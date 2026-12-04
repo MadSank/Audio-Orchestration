@@ -7,9 +7,18 @@ its title (and artist, when the file name has one) match the file name.
 
 from __future__ import annotations
 
+import csv
+import json
+import os
 import re
+import time
 import unicodedata
-from pathlib import PurePath
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path, PurePath
+
+import numpy as np
 
 from saics.groups import TOKEN, VERSION_MARKERS, clean_stem
 
@@ -81,14 +90,13 @@ def _overlap(a: set, b: set) -> float:
     return len(a & b) / min(len(a), len(b)) if a and b else 0.0
 
 
-def pick_match(records: list[dict], title: str, artist: str | None, duration_s: float,
-               tol_s: float = 2.0) -> dict | None:  # fmt: skip
-    """The one record that surely is this track, or None when none or several qualify."""
+def classify(records: list[dict], title: str, artist: str | None, duration_s: float,
+             tol_s: float = 2.0) -> tuple[str, dict | None]:  # fmt: skip
+    """("matched", record) for the one record that surely is this track; otherwise
+    ("instrumental" | "doubtful" | "skipped", None)."""
     want_t, want_a = _tokens(title), _tokens(artist)
-    ok = []
+    fits = []
     for r in records:
-        if not r.get("syncedLyrics") or r.get("instrumental"):
-            continue
         try:
             d = abs(float(r.get("duration") or 0) - float(duration_s))
         except (TypeError, ValueError):
@@ -97,11 +105,301 @@ def pick_match(records: list[dict], title: str, artist: str | None, duration_s: 
             continue
         if artist and _overlap(want_a, _tokens(r.get("artistName"))) < 0.5:
             continue
-        ok.append((d, r))
+        fits.append((d, r))
+    ok = [(d, r) for d, r in fits if r.get("syncedLyrics") and not r.get("instrumental")]
     if not ok:
-        return None
+        inst = fits and all(r.get("instrumental") for _, r in fits)
+        return ("instrumental" if inst else "skipped"), None
     best = min(d for d, _ in ok)
     top = [r for d, r in ok if d - best < 1e-6]
     if len({r["syncedLyrics"].strip() for r in top}) > 1:
-        return None  # two different lyrics fit equally well: doubtful
-    return min(top, key=lambda r: r.get("id") or 0)
+        return "doubtful", None  # two different lyrics fit equally well
+    return "matched", min(top, key=lambda r: r.get("id") or 0)
+
+
+def pick_match(records: list[dict], title: str, artist: str | None, duration_s: float,
+               tol_s: float = 2.0) -> dict | None:  # fmt: skip
+    """The one record that surely is this track, or None when none or several qualify."""
+    return classify(records, title, artist, duration_s, tol_s)[1]
+
+
+# ── LRCLIB client and the fetch step ──
+
+USER_AGENT = "SAICS lyrics fetcher (personal music player)"
+INDEX = "index.json"
+OVERRIDES = "lyrics_overrides.csv"
+
+
+class LyricsUnavailable(RuntimeError):
+    """LRCLIB could not be reached (network error, timeout, server error)."""
+
+
+class Lrclib:
+    """lrclib.net, one request at a time, at least `delay_s` apart."""
+
+    def __init__(self, base: str = "https://lrclib.net", delay_s: float = 0.5,
+                 timeout_s: float = 15, opener=urllib.request.urlopen):  # fmt: skip
+        self.base, self.delay_s, self.timeout_s, self.opener = (
+            base.rstrip("/"),
+            delay_s,
+            timeout_s,
+            opener,
+        )
+        self._last = 0.0
+
+    def _get(self, path: str):
+        wait = self._last + self.delay_s - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        req = urllib.request.Request(self.base + path, headers={"User-Agent": USER_AGENT})
+        try:
+            with self.opener(req, timeout=self.timeout_s) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            raise LyricsUnavailable(f"LRCLIB answered {e.code}") from e
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            raise LyricsUnavailable(f"LRCLIB unreachable: {e}") from e
+        finally:
+            self._last = time.monotonic()
+
+    def search(self, q: str) -> list[dict]:
+        out = self._get("/api/search?" + urllib.parse.urlencode({"q": q}))
+        return out if isinstance(out, list) else []
+
+    def get(self, record_id: int) -> dict | None:
+        out = self._get(f"/api/get/{int(record_id)}")
+        return out if isinstance(out, dict) else None
+
+
+def _write_atomic(path: Path, text: str) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def read_overrides(path: Path) -> dict[str, int | str]:
+    """`file,<LRCLIB id>` or `file,none` per line (# comments) -> {file: id or "none"}."""
+    out: dict = {}
+    if Path(path).exists():
+        with Path(path).open(encoding="utf-8") as f:
+            for r in csv.reader(line for line in f if line.strip() and not line.startswith("#")):
+                if len(r) < 2:
+                    continue
+                v = r[-1].strip().lower()
+                key = ",".join(r[:-1]).strip().replace("\\", "/")
+                if v == "none":
+                    out[key] = "none"
+                elif v.isdigit():
+                    out[key] = int(v)
+    return out
+
+
+def _tracks(folder: Path) -> list[tuple[str, str, float]]:
+    s = Path(folder) / ".saics"
+    lib = json.loads((s / "library.json").read_text("utf-8"))
+    out = []
+    for t in lib.get("tracks", []):
+        if t.get("class", "music") != "music":
+            continue
+        p = s / "tracks" / f"{t['id']}.json"
+        if not p.exists():
+            continue
+        dur = json.loads(p.read_text("utf-8")).get("track", {}).get("duration_s")
+        if dur:
+            out.append((t["id"], t["file"].replace("\\", "/"), float(dur)))
+    return out
+
+
+def load_index(folder: Path) -> dict:
+    p = Path(folder) / ".saics" / "lyrics" / INDEX
+    return json.loads(p.read_text("utf-8")) if p.exists() else {}
+
+
+def fetch(folder: Path, client: Lrclib, force: bool = False, log=print) -> dict:
+    """Look every music track up on LRCLIB (strict match) -> `.saics/lyrics/<id>.lrc` and
+    `index.json`. Known tracks are skipped unless `force`; overrides always win. Stops cleanly,
+    keeping what it has, when LRCLIB can't be reached."""
+    folder = Path(folder)
+    out = folder / ".saics" / "lyrics"
+    out.mkdir(parents=True, exist_ok=True)
+    index = load_index(folder)
+    overrides = read_overrides(folder / ".saics" / OVERRIDES)
+    counts = {"matched": 0, "skipped": 0, "doubtful": 0, "instrumental": 0, "override": 0}
+
+    def save(tid, file, source, rid, rec, query, status):
+        """The index always matches the files: no record -> no .lrc for this track."""
+        lrc = out / f"{tid}.lrc"
+        if rec is not None:
+            _write_atomic(lrc, rec["syncedLyrics"].rstrip() + "\n")
+        else:
+            lrc.unlink(missing_ok=True)
+        index[tid] = {"file": file, "source": source, "record_id": rid, "query": query,
+                      "anchor": None, "status": status}  # fmt: skip
+        _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
+
+    try:
+        for tid, file, dur in _tracks(folder):
+            ov = overrides.get(file)
+            have = index.get(tid)
+            if ov is not None:
+                want = ("none", None) if ov == "none" else ("override", ov)
+                if have and (have.get("source"), have.get("record_id")) == want and not force:
+                    have["file"] = file
+                    continue
+                rec = None if ov == "none" else client.get(ov)
+                if rec is not None and not rec.get("syncedLyrics"):
+                    rec = None
+                if ov == "none":
+                    save(tid, file, "none", None, None, "", "override")
+                else:
+                    save(tid, file, "override", ov, rec, "", "override")
+                counts["override"] += 1
+                continue
+            if have and not force:
+                if have.get("file") != file:
+                    have["file"] = file
+                    _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
+                continue
+            title, artist = query_for(file)
+            q = f"{artist} {title}" if artist else title
+            recs = client.search(q) if q else []
+            status, rec = classify(recs, title, artist, dur)
+            if status != "matched" and artist:
+                status2, rec2 = classify(recs, artist, title, dur)  # "Title - Artist" names
+                if status2 == "matched" or status == "skipped":
+                    status, rec = status2, rec2
+            save(tid, file, "lrclib" if rec else "none", rec and rec.get("id"), rec, q, status)
+            counts[status] += 1
+    except LyricsUnavailable as e:
+        counts["stopped"] = str(e)
+        log(f"stopped: {e}. {counts['matched']} new lyrics saved; re-run to resume.")
+    counts["retimed"] = retime_versions(folder, MIN_CONF, log=log)
+    log(f"lyrics: {counts}")
+    return counts
+
+
+# ── retiming onto same-recording versions (slowed, nightcore, re-uploads) ──
+
+RETIME_VERSIONS = {"original", "slowed", "reverb", "sped up", "nightcore", "8d", "bass boosted",
+                   "lofi", "vinyl", "underwater", "lyrics"}  # fmt: skip
+MIN_CONF = 0.7  # mean centred-chroma similarity along the alignment path; set in Task 7
+
+
+def can_retime(version: str) -> bool:
+    """Same recording at another speed/pitch/effect: every part of the label qualifies."""
+    return all(p.strip() in RETIME_VERSIONS for p in (version or "original").split("+"))
+
+
+def _unit(c: np.ndarray) -> np.ndarray:
+    c = np.asarray(c, float)
+    c = c - c.mean(axis=0, keepdims=True)
+    return c / (np.linalg.norm(c, axis=0, keepdims=True) + 1e-9)
+
+
+def time_map(chroma_a: np.ndarray, beats_a, chroma_b: np.ndarray, beats_b):
+    """(anchor seconds -> version seconds, confidence 0..1) from DTW on beat chroma, best of 12
+    transpositions. The map returns NaN for times that fall outside the version."""
+    import librosa
+
+    a = _unit(chroma_a)
+    ta, tb = np.asarray(beats_a, float), np.asarray(beats_b, float)
+    n_a, n_b = min(a.shape[1], len(ta)), min(np.asarray(chroma_b).shape[1], len(tb))
+    a, ta, tb = a[:, :n_a], ta[:n_a], tb[:n_b]
+    best = (-np.inf, None)
+    for k in range(12):
+        b = _unit(np.roll(np.asarray(chroma_b, float)[:, :n_b], k, axis=0))
+        sim = a.T @ b
+        _, wp = librosa.sequence.dtw(C=1.0 - sim, backtrack=True)
+        score = float(sim[wp[:, 0], wp[:, 1]].mean())
+        if score > best[0]:
+            best = (score, wp[::-1])
+    conf, wp = max(0.0, best[0]), best[1]
+    ia = np.unique(wp[:, 0])
+    jb = np.array([wp[wp[:, 0] == i, 1].mean() for i in ia])
+    xa, yb = ta[ia], np.interp(jb, np.arange(n_b), tb)
+    slope = (tb[-1] - tb[0]) / max(ta[-1] - ta[0], 1e-9)
+    end = tb[-1] + (np.median(np.diff(tb)) if n_b > 1 else 0.0)
+
+    def fmap(t: float) -> float:
+        if t < xa[0]:
+            v = yb[0] + (t - xa[0]) * slope
+        elif t > xa[-1]:
+            v = yb[-1] + (t - xa[-1]) * slope
+        else:
+            v = float(np.interp(t, xa, yb))
+        return v if 0.0 <= v <= end else float("nan")
+
+    return fmap, conf
+
+
+def retime(lines: list[tuple[float, str]], fmap) -> list[tuple[float, str]]:
+    out = []
+    for t, s in lines:
+        v = fmap(t) if t >= 0 else float("nan")
+        if v == v and v >= 0:  # not NaN
+            out.append((round(float(v), 3), s))
+    return sorted(out, key=lambda x: x[0])
+
+
+def retime_versions(folder: Path, min_conf: float = MIN_CONF, log=print) -> int:
+    """Members of a song group with no lyrics of their own get an anchor's lyrics, retimed by
+    audio alignment, when both are the same recording (labels in RETIME_VERSIONS) and the
+    alignment is confident. Never across covers, languages, remixes or instrumentals."""
+    folder = Path(folder)
+    s = folder / ".saics"
+    out = s / "lyrics"
+    index = load_index(folder)
+    lib = json.loads((s / "library.json").read_text("utf-8"))
+    files = {t["id"]: t["file"] for t in lib.get("tracks", [])}
+
+    def loaded(tid):
+        fp, bp = s / "features" / f"{tid}.npz", s / "tracks" / f"{tid}.json"
+        if not (fp.exists() and bp.exists()):
+            return None
+        beats = json.loads(bp.read_text("utf-8")).get("beats") or []
+        return (np.load(fp)["chroma"], beats) if len(beats) > 8 else None
+
+    own = {"lrclib", "override"}
+    written = 0
+    for g in lib.get("groups", {}).values():
+        members = [(m["id"], m.get("version", "original")) for m in g.get("tracks", [])]
+        anchors = [i for i, v in members if can_retime(v) and index.get(i, {}).get("source") in own
+                   and (out / f"{i}.lrc").exists()]  # fmt: skip
+        if not anchors:
+            continue
+        for tid, version in members:
+            have = index.get(tid, {})
+            if tid in anchors or not can_retime(version) or have.get("source") in own:
+                continue
+            if have.get("status") == "override":  # the owner said: no lyrics for this one
+                continue
+            if have.get("source") == "retimed" and have.get("anchor") in anchors:
+                continue
+            vb = loaded(tid)
+            if vb is None:
+                continue
+            best = None
+            for a in anchors:
+                va = loaded(a)
+                if va is None:
+                    continue
+                fmap, conf = time_map(va[0], va[1], vb[0], vb[1])
+                if best is None or conf > best[1]:
+                    best = (a, conf, fmap)
+            if best is None or best[1] < min_conf:
+                log(f"  no retime for {files.get(tid, tid)}: alignment "
+                    f"{0 if best is None else best[1]:.2f} < {min_conf}")  # fmt: skip
+                continue
+            a, conf, fmap = best
+            lines = retime(parse_lrc((out / f"{a}.lrc").read_text("utf-8")), fmap)
+            if not lines:
+                continue
+            _write_atomic(out / f"{tid}.lrc", to_lrc(lines))
+            index[tid] = {"file": files.get(tid, ""), "source": "retimed",
+                          "record_id": index[a].get("record_id"), "query": "", "anchor": a,
+                          "status": "retimed", "conf": round(conf, 3)}  # fmt: skip
+            _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
+            written += 1
+    return written

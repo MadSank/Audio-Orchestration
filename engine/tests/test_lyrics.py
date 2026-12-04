@@ -65,3 +65,266 @@ def test_pick_match_identical_tie_takes_lower_id_and_closest_wins():
 def test_query_keeps_title_words_groups_would_drop():
     assert query_for("From the Start (Official Video).mp3") == ("From the Start", None)
     assert query_for("Laufey - Song For You ft. Someone.mp3") == ("Song For You", "Laufey")
+
+
+# ── fetch (Task 2) ──
+import io  # noqa: E402
+import json  # noqa: E402
+import urllib.error  # noqa: E402
+
+import pytest  # noqa: E402
+
+from saics import lyrics as L  # noqa: E402
+
+
+class FakeNet:
+    """Canned LRCLIB: search by query string, get by id; counts requests; can fail on cue."""
+
+    def __init__(self, search=None, records=None, fail_on=None):
+        self.search, self.records, self.fail_on, self.urls = (
+            search or {},
+            records or {},
+            fail_on,
+            [],
+        )
+
+    def __call__(self, req, timeout=None):
+        url = req.full_url
+        self.urls.append(url)
+        assert "SAICS" in req.get_header("User-agent")
+        if self.fail_on and len(self.urls) == self.fail_on:
+            raise urllib.error.URLError("no network")
+        if "/api/search" in url:
+            from urllib.parse import parse_qs, urlparse
+
+            q = parse_qs(urlparse(url).query)["q"][0]
+            body = self.search.get(q, [])
+        else:
+            rid = int(url.rsplit("/", 1)[1])
+            if rid not in self.records:
+                raise urllib.error.HTTPError(url, 404, "nf", {}, io.BytesIO(b""))
+            body = self.records[rid]
+        return io.BytesIO(json.dumps(body).encode())
+
+
+def _client(net):
+    return L.Lrclib(delay_s=0, opener=net)
+
+
+def _lib(tmp_path, tracks):
+    """tracks: (id, file, duration_s)"""
+    s = tmp_path / ".saics"
+    (s / "tracks").mkdir(parents=True)
+    lib = {"tracks": [{"id": i, "file": f, "class": "music", "group": i, "version": "original"}
+                      for i, f, _ in tracks], "groups": {}}  # fmt: skip
+    (s / "library.json").write_text(json.dumps(lib), "utf-8")
+    for i, f, d in tracks:
+        (s / "tracks" / f"{i}.json").write_text(json.dumps({"track": {"id": i, "file": f,
+                                                "duration_s": d}}), "utf-8")  # fmt: skip
+    return tmp_path
+
+
+K = dict(REC, syncedLyrics="[00:01.00]one\n[00:02.00]two")
+
+
+def test_fetch_writes_lrc_and_index(tmp_path):
+    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5), ("t2", "Nothing Here.mp3", 99)])
+    net = FakeNet(search={"YOASOBI KILLA": [K]})
+    counts = L.fetch(folder, _client(net), log=lambda *a: None)
+    assert counts["matched"] == 1 and counts["skipped"] == 1
+    d = folder / ".saics" / "lyrics"
+    assert L.parse_lrc((d / "t1.lrc").read_text("utf-8")) == [(1.0, "one"), (2.0, "two")]
+    assert not (d / "t2.lrc").exists()
+    idx = json.loads((d / "index.json").read_text("utf-8"))
+    assert idx["t1"] == {"file": "YOASOBI - KILLA.mp3", "source": "lrclib", "record_id": 1,
+                         "query": "YOASOBI KILLA", "anchor": None, "status": "matched"}  # fmt: skip
+    assert idx["t2"]["source"] == "none" and idx["t2"]["record_id"] is None
+
+
+def test_fetch_skips_known_unless_force(tmp_path):
+    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5)])
+    net = FakeNet(search={"YOASOBI KILLA": [K]})
+    L.fetch(folder, _client(net), log=lambda *a: None)
+    n = len(net.urls)
+    L.fetch(folder, _client(net), log=lambda *a: None)
+    assert len(net.urls) == n
+    L.fetch(folder, _client(net), force=True, log=lambda *a: None)
+    assert len(net.urls) == n + 1
+
+
+def test_fetch_tries_title_artist_swapped(tmp_path):
+    folder = _lib(tmp_path, [("t1", "KILLA - YOASOBI.mp3", 184.0)])
+    net = FakeNet(search={"KILLA YOASOBI": [K]})
+    assert L.fetch(folder, _client(net), log=lambda *a: None)["matched"] == 1
+
+
+def test_fetch_counts_doubtful_and_instrumental(tmp_path):
+    folder = _lib(tmp_path, [("t1", "KILLA.mp3", 184.0), ("t2", "Idol.mp3", 200.0)])
+    inst = dict(K, id=5, trackName="Idol", duration=200.0, instrumental=True, syncedLyrics=None)
+    net = FakeNet(search={"KILLA": [K, dict(K, id=2, syncedLyrics="[00:05.00]other")],
+                          "Idol": [inst]})  # fmt: skip
+    c = L.fetch(folder, _client(net), log=lambda *a: None)
+    assert c["doubtful"] == 1 and c["instrumental"] == 1 and c["matched"] == 0
+
+
+def test_override_id_and_none(tmp_path):
+    folder = _lib(tmp_path, [("t1", "Weird Name.mp3", 184.0), ("t2", "YOASOBI - KILLA.mp3", 184)])
+    (folder / ".saics" / "lyrics_overrides.csv").write_text(
+        "# file,record id or none\nWeird Name.mp3,42\nYOASOBI - KILLA.mp3,none\n", "utf-8"
+    )
+    net = FakeNet(search={"YOASOBI KILLA": [K]}, records={42: dict(K, id=42)})
+    c = L.fetch(folder, _client(net), log=lambda *a: None)
+    assert c["override"] == 2
+    d = folder / ".saics" / "lyrics"
+    idx = json.loads((d / "index.json").read_text("utf-8"))
+    assert idx["t1"]["source"] == "override" and idx["t1"]["record_id"] == 42
+    assert (d / "t1.lrc").exists()
+    assert idx["t2"]["source"] == "none" and not (d / "t2.lrc").exists()
+    assert not any("search" in u for u in net.urls)
+
+
+def test_override_none_removes_earlier_lyrics(tmp_path):
+    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5)])
+    net = FakeNet(search={"YOASOBI KILLA": [K]})
+    L.fetch(folder, _client(net), log=lambda *a: None)
+    (folder / ".saics" / "lyrics_overrides.csv").write_text("YOASOBI - KILLA.mp3,none\n", "utf-8")
+    L.fetch(folder, _client(net), log=lambda *a: None)
+    assert not (folder / ".saics" / "lyrics" / "t1.lrc").exists()
+
+
+def test_network_error_keeps_progress(tmp_path):
+    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5), ("t2", "Other.mp3", 100)])
+    net = FakeNet(search={"YOASOBI KILLA": [K]}, fail_on=2)
+    msgs = []
+    c = L.fetch(folder, _client(net), log=msgs.append)
+    assert c["matched"] == 1 and "stopped" in c
+    assert any("re-run" in m for m in msgs)
+    idx = json.loads((folder / ".saics" / "lyrics" / "index.json").read_text("utf-8"))
+    assert set(idx) == {"t1"}
+    net.fail_on = None
+    L.fetch(folder, _client(net), log=lambda *a: None)
+    assert set(json.loads((folder / ".saics" / "lyrics" / "index.json").read_text())) == {
+        "t1",
+        "t2",
+    }
+
+
+def test_server_error_raises_unavailable():
+    def boom(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, 503, "busy", {}, io.BytesIO(b""))
+
+    with pytest.raises(L.LyricsUnavailable):
+        L.Lrclib(delay_s=0, opener=boom).search("x")
+    nf = FakeNet()
+    assert L.Lrclib(delay_s=0, opener=nf).get(9) is None
+
+
+def test_index_keyed_by_track_id_not_path(tmp_path):
+    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5)])
+    net = FakeNet(search={"YOASOBI KILLA": [K]})
+    L.fetch(folder, _client(net), log=lambda *a: None)
+    folder2 = tmp_path / "again"
+    _lib(folder2, [("t1", "renamed/KILLA new name.mp3", 184.5), ("t9", "YOASOBI - KILLA.mp3", 1)])
+    import shutil
+
+    shutil.copytree(folder / ".saics" / "lyrics", folder2 / ".saics" / "lyrics")
+    n = len(net.urls)
+    L.fetch(folder2, _client(net), log=lambda *a: None)
+    idx = json.loads((folder2 / ".saics" / "lyrics" / "index.json").read_text("utf-8"))
+    assert idx["t1"]["file"] == "renamed/KILLA new name.mp3" and idx["t1"]["source"] == "lrclib"
+    assert (folder2 / ".saics" / "lyrics" / "t1.lrc").exists()
+    assert len(net.urls) == n + 1  # only the new id t9 was looked up
+    assert idx["t9"]["source"] == "none"  # its duration doesn't match: not t1's lyrics
+
+
+# ── retime (Task 3) ──
+import numpy as np  # noqa: E402
+
+
+def _seq(n=200, seed=1):
+    return np.random.default_rng(seed).random((12, n))
+
+
+def test_time_map_recovers_stretch_and_transposition():
+    ca = _seq()
+    beats_a = np.arange(200) * 0.5
+    cb = np.roll(ca, 3, axis=0)  # +3 semitones
+    beats_b = np.arange(200) * 0.625  # x1.25 slower
+    fmap, conf = L.time_map(ca, beats_a, cb, beats_b)
+    assert abs(fmap(40.0) - 50.0) < 0.5 and conf > 0.8
+
+
+def test_time_map_follows_a_trimmed_intro():
+    ca = _seq()
+    beats_a = np.arange(200) * 0.5
+    cb = ca[:, 8:]  # the version starts 8 beats later in the song
+    beats_b = np.arange(192) * 0.5
+    fmap, conf = L.time_map(ca, beats_a, cb, beats_b)
+    assert abs(fmap(40.0) - 36.0) < 0.6 and conf > 0.7
+
+
+def test_unrelated_audio_has_low_confidence():
+    _, conf = L.time_map(_seq(seed=1), np.arange(200) * 0.5, _seq(seed=2), np.arange(200) * 0.5)
+    assert conf < 0.5
+
+
+def test_retime_drops_lines_outside_version():
+    lines = [(-1.0, "neg"), (10.0, "a"), (20.0, "b"), (95.0, "end")]
+    fmap = lambda t: t * 2 if t * 2 <= 100 else float("nan")  # noqa: E731
+    assert L.retime(lines, fmap) == [(20.0, "a"), (40.0, "b")]
+
+
+def test_label_rules():
+    for ok in ("original", "slowed+reverb", "sped up+nightcore", "lyrics", "8d", "vinyl"):
+        assert L.can_retime(ok), ok
+    for no in ("english", "cover", "slowed+remix", "instrumental", "cover+ai cover", "extended"):
+        assert not L.can_retime(no), no
+
+
+def _group_lib(tmp_path, members, chroma, beats):
+    """members: (id, version); chroma/beats: dict id -> array. First member is the anchor."""
+    s = tmp_path / ".saics"
+    (s / "tracks").mkdir(parents=True)
+    (s / "features").mkdir()
+    (s / "lyrics").mkdir()
+    lib = {"tracks": [{"id": i, "file": f"{i}.mp3", "class": "music", "group": "g", "version": v}
+                      for i, v in members],
+           "groups": {"g": {"name": "g", "tracks": [{"id": i, "version": v} for i, v in members]}}}  # fmt: skip
+    (s / "library.json").write_text(json.dumps(lib), "utf-8")
+    for i, _ in members:
+        (s / "tracks" / f"{i}.json").write_text(json.dumps({"track": {"id": i, "file": f"{i}.mp3",
+            "duration_s": float(beats[i][-1] + 1)}, "beats": list(beats[i])}), "utf-8")  # fmt: skip
+        np.savez(s / "features" / f"{i}.npz", chroma=chroma[i])
+    a = members[0][0]
+    (s / "lyrics" / f"{a}.lrc").write_text("[00:10.00]ten\n[00:40.00]forty\n", "utf-8")
+    (s / "lyrics" / "index.json").write_text(json.dumps({a: {"file": f"{a}.mp3", "source": "lrclib",
+        "record_id": 1, "query": "q", "anchor": None, "status": "matched"}}), "utf-8")  # fmt: skip
+    return tmp_path
+
+
+def test_retime_versions_writes_slowed_version(tmp_path):
+    ca = _seq()
+    folder = _group_lib(tmp_path, [("a", "original"), ("b", "slowed+reverb")],
+                        {"a": ca, "b": np.roll(ca, 2, axis=0)},
+                        {"a": np.arange(200) * 0.5, "b": np.arange(200) * 0.625})  # fmt: skip
+    assert L.retime_versions(folder, min_conf=0.7, log=lambda *a: None) == 1
+    got = L.parse_lrc((folder / ".saics" / "lyrics" / "b.lrc").read_text("utf-8"))
+    assert [s for _, s in got] == ["ten", "forty"] and abs(got[1][0] - 50.0) < 0.5
+    idx = L.load_index(folder)
+    assert idx["b"]["source"] == "retimed" and idx["b"]["anchor"] == "a"
+
+
+def test_retime_versions_never_crosses_language(tmp_path):
+    ca = _seq()
+    folder = _group_lib(tmp_path, [("a", "original"), ("b", "english")], {"a": ca, "b": ca},
+                        {"a": np.arange(200) * 0.5, "b": np.arange(200) * 0.5})  # fmt: skip
+    assert L.retime_versions(folder, min_conf=0.7, log=lambda *a: None) == 0
+    assert not (folder / ".saics" / "lyrics" / "b.lrc").exists()
+
+
+def test_retime_versions_skips_poor_alignment(tmp_path):
+    folder = _group_lib(tmp_path, [("a", "original"), ("b", "nightcore")],
+                        {"a": _seq(seed=1), "b": _seq(seed=5)},
+                        {"a": np.arange(200) * 0.5, "b": np.arange(200) * 0.4})  # fmt: skip
+    assert L.retime_versions(folder, min_conf=0.7, log=lambda *a: None) == 0
+    assert "b" not in L.load_index(folder)
