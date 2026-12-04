@@ -209,13 +209,13 @@ class SaicsPlayerModule : Module() {
     }
 
     /** The song's synced lyrics (.lrc text) from .saics/lyrics/, or null when it has none. */
-    AsyncFunction("getLyrics") { trackId: String, promise: Promise ->
+    AsyncFunction("getLyrics") { trackId: String, kind: String?, promise: Promise ->
       val folder = prefs.getString("folder", null)
       val doc = prefs.getString("saicsDoc", null)
       if (folder == null || doc == null) return@AsyncFunction promise.resolve(null)
       val tree = Uri.parse(folder)
       val text = try {
-        LyricsFiles.find(doc, trackId) { children(tree, it) }?.let { id ->
+        LyricsFiles.find(doc, trackId, kind ?: "orig") { children(tree, it) }?.let { id ->
           context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))
             ?.bufferedReader()?.use { it.readText() }
         }
