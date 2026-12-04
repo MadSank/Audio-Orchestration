@@ -661,6 +661,33 @@ A spoken host that knows the time, the weather and the route, and talks like a D
 
 ---
 
+## Synced lyrics (2026-12-04)
+
+Time-synced lyrics on Now Playing (phone and PC). **Never in Ride mode.** Lyrics are never committed or published.
+
+- [x] **Fetch** — `saics lyrics "<MusicFolder>"` looks songs up on lrclib.net by title (titles only; no audio, no file names) and writes `.saics/lyrics/<id>.lrc` plus `index.json`. Versions of one song (slowed, nightcore, 8D…) reuse the original's lyrics, retimed by chroma alignment when it scores at least `MIN_CONF = 0.7`.
+- [x] **Wrong match?** Add a row to `.saics/lyrics_overrides.csv` (a file name, plus an lrclib id or `none`), then run again with `--force`.
+- [x] **Coverage (2026-12-04):** 140 songs have lyrics: 24 Japanese, 3 Hindi, 2 Hindi in Latin letters, and no Telugu. Other counts: 23 doubtful, 10 instrumental, 330 skipped (no match, or not a song).
+- [x] **Three forms** for Hindi, Japanese and Telugu songs: `<id>.lrc` (as sung), `<id>.roman.lrc` (Latin letters, e.g. *Yacchatte ii n desu ka?*) and `<id>.en.lrc` (English).
+  - All three files share the same timestamps.
+  - They are made once per song by Gemini (through `agy`; the lyric text only). Each reply is checked line by line.
+  - If Gemini is unavailable, an offline rule-based romaniser is the backup (cutlet for Japanese; own Devanagari and Telugu tables). It writes no English.
+  - For Hindi lyrics written in Latin letters, the fetched text becomes the romanised file and Gemini writes the Devanagari.
+  - English lines inside these songs are kept as they are.
+  - Coverage: Gemini made all **29** songs. The backup made none, and none were left without extra forms.
+  - `index.json` records `lang`, `extras`, `extras_source` and `extras_of` (sha1 of the original), so a song is redone only when its original changes.
+- [x] **Flags:** `--force-extras` (make them again), `--no-gemini` (backup only), `--no-extras` (fetch only).
+- [x] **Toggle:** the Lyrics word cycles **Lyrics → Romanised → English → Off**.
+  - It skips forms a song lacks. A song without the chosen form shows its original lyrics, and the chosen form stays set.
+  - The PC remembers the choice (`saics.lyrics`). The phone keeps it while the app runs.
+- [ ] **Open:**
+  - Many versions fail to retime: the log shows alignment `0.00`, which is worth a look.
+  - "YOASOBI The Brave 勇者 English Ver." gets the Japanese lyrics.
+  - Telugu songs find nothing on lrclib.
+  - MADLAD-400 (offline English, ~6 GB) is not downloaded; it's only needed if Gemini stops being available.
+
+---
+
 ## Riding and safety rules
 - The ride experience must be fully usable with only the three Cardo buttons and voice. Nothing important may require the screen.
 - Every mode change has audio confirmation (earcon, optional TTS).
