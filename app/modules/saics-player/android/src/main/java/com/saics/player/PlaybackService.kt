@@ -93,7 +93,9 @@ class PlaybackService : MediaLibraryService() {
 
   var library: List<Track> = emptyList()
     private set
-  var forever = false
+  // Saved for the stations; the Jukebox keeps its own, off at the start of every ride.
+  private val foreverSetting = ForeverSetting(false)
+  val forever: Boolean get() = foreverSetting.now
   var vinyl = false
   var station = 0
   var announceTitles = false
@@ -260,7 +262,7 @@ class PlaybackService : MediaLibraryService() {
   }
 
   fun toggleForever() {
-    forever = !forever
+    foreverSetting.toggle()
     player.engine.setForever(forever)
     feedback.confirm(if (forever) "on" else "off", if (forever) "Forever on" else "Forever off")
     saveSettings()
@@ -316,6 +318,8 @@ class PlaybackService : MediaLibraryService() {
       return
     }
     station = JUKEBOX
+    foreverSetting.enterJukebox() // a new ride: the saved Forever doesn't hold its songs
+    player.engine.setForever(forever)
     prefs.edit().putInt("jukeboxSlot", 1).apply()
     val pool = library.filter { it.trackId.isNotEmpty() && "lofi vhs" !in it.file.lowercase() }
     if (pool.isEmpty()) {
@@ -350,6 +354,8 @@ class PlaybackService : MediaLibraryService() {
       return
     }
     player.engine.setJukebox(false)
+    foreverSetting.leaveJukebox()
+    player.engine.setForever(forever)
     station = index
     if (index == 1) {
       vinyl = true
@@ -419,6 +425,8 @@ class PlaybackService : MediaLibraryService() {
 
   /** After a restart: the saved plan, from the slot that was playing (playback resumption). */
   private fun resumeJukebox() {
+    foreverSetting.enterJukebox()
+    player.engine.setForever(forever)
     val slot = prefs.getInt("jukeboxSlot", 1)
     val uri = savedQueue().let { (items, i, _) -> items.getOrNull(i)?.mediaId }
     val tid = library.firstOrNull { it.uri == uri }?.trackId?.takeIf { it.isNotEmpty() }
@@ -484,7 +492,7 @@ class PlaybackService : MediaLibraryService() {
 
   private fun saveSettings() {
     prefs.edit()
-      .putBoolean("forever", forever).putBoolean("vinyl", vinyl).putInt("station", station)
+      .putBoolean("forever", foreverSetting.saved).putBoolean("vinyl", vinyl).putInt("station", station)
       .putBoolean("tts", feedback.speech).putBoolean("earcons", feedback.earcons)
       .putBoolean("announceTitles", announceTitles)
       .putLong("multiWindowMs", buttons.multiWindowMs).putLong("tripleWindowMs", buttons.tripleWindowMs)
@@ -506,7 +514,7 @@ class PlaybackService : MediaLibraryService() {
   )
 
   private fun loadSettings() {
-    forever = prefs.getBoolean("forever", false)
+    foreverSetting.saved = prefs.getBoolean("forever", false)
     vinyl = prefs.getBoolean("vinyl", false)
     station = prefs.getInt("station", 0)
     feedback.speech = prefs.getBoolean("tts", true)

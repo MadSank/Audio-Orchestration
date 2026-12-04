@@ -1,4 +1,5 @@
 import { barAt, barTimes, type Bundle } from "../core/bundle";
+import { ForeverSetting } from "../core/forever";
 import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
 import { MixWalk, Seams, type Move } from "../core/mixWalk";
@@ -91,7 +92,11 @@ export class Player {
   private jumps = 0;
   private loading = false;
   private timer = 0;
-  forever = localStorage.getItem("saics.forever") !== "false";
+  // Saved for the stations; the Jukebox keeps its own, off at the start of every ride.
+  private foreverSetting = new ForeverSetting(localStorage.getItem("saics.forever") !== "false");
+  get forever(): boolean {
+    return this.foreverSetting.now;
+  }
   liked = new Set<string>(JSON.parse(localStorage.getItem("saics.liked") ?? "[]"));
   private listeners = new Set<(e: PlayerEvent | null) => void>();
 
@@ -125,6 +130,7 @@ export class Player {
     this.mix = lib.graph ? new MixWalk(lib.graph, new Rng()) : null;
     this.juke = null;
     this.jukeOn = false;
+    this.foreverSetting.leaveJukebox();
     if (lib.graph) {
       this.plans ??= new Plans();
       this.plans.setLibrary(lib.graph, lib.jukebox);
@@ -492,8 +498,7 @@ export class Player {
     this.queue = this.lib.tracks;
     this.index = this.queue.indexOf(t);
     this.mixOn = false;
-    this.jukeOn = false;
-    this.jukeSkip = null;
+    this.leaveJukebox();
     this.stationIndex = -1;
     if (this.mix) this.mix.pool = null;
     void this.startNow(t);
@@ -517,8 +522,7 @@ export class Player {
     this.index = 0;
     this.stationIndex = i;
     this.mixOn = true;
-    this.jukeOn = false;
-    this.jukeSkip = null;
+    this.leaveJukebox();
     if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
     void this.startNow(queue[0]);
   }
@@ -623,12 +627,20 @@ export class Player {
     this.lastBar = -2;
   }
 
+  /** Back to a station or a song: the saved Forever is in force again. */
+  private leaveJukebox(): void {
+    this.jukeOn = false;
+    this.jukeSkip = null;
+    this.foreverSetting.leaveJukebox();
+    if (this.mix) this.mix.forever = this.forever;
+  }
+
   toggleForever(): void {
-    this.forever = !this.forever;
+    this.foreverSetting.toggle();
     if (this.mix) this.mix.forever = this.forever;
     if (this.juke) this.juke.forever = this.forever;
     if (!this.forever && this.pending?.why === "jump") this.cancelPending();
-    localStorage.setItem("saics.forever", String(this.forever));
+    localStorage.setItem("saics.forever", String(this.foreverSetting.saved));
     // Re-enter the walk so the change counts from the next bar.
     const L = this.live?.loaded;
     if (L) this.reenter(L.barT ? Math.max(0, barAt(L.barT, this.position())) : 0);
@@ -751,6 +763,7 @@ export class Player {
     const w = new JukeboxWalk(graph, lib.jukebox, plan, completions, new Rng(), [60, 120], first);
     w.pool = pool;
     w.blocked = (id) => this.isBad(this.byId.get(id)?.file);
+    this.foreverSetting.enterJukebox(); // a new ride: the saved Forever doesn't hold its songs
     w.forever = this.forever;
     this.juke = w;
     this.jukeOn = true;
