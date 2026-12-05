@@ -342,3 +342,11 @@ def test_extras_with_no_index_entry_are_removed(tmp_path):
         (d / f"zz.{k}.lrc").write_text("[00:01.00]old\n", "utf-8")
     make_extras(tmp_path, ask=FakeGemini(), backup=fake_backup, log=lambda *_: None)
     assert not (d / "zz.roman.lrc").exists() and not (d / "zz.en.lrc").exists()
+
+
+def test_an_extras_file_deleted_by_hand_is_made_again(tmp_path):
+    d = lyrics_dir(tmp_path, {"a1": (JA, {})})
+    make_extras(tmp_path, ask=FakeGemini(), backup=fake_backup, log=lambda *_: None)
+    (d / "a1.en.lrc").unlink()
+    make_extras(tmp_path, ask=FakeGemini(), backup=fake_backup, log=lambda *_: None)
+    assert (d / "a1.en.lrc").exists()

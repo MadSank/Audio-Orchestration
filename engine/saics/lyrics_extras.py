@@ -230,7 +230,8 @@ def make_extras(folder: Path, ask=None, backup: Backup | None = None, force: boo
             e.get("extras_of") == _sha1(text)
             and sources
             and (sources == {"gemini"} or not gemini_on)
-        )
+            and all((out / f"{tid}.{k}.lrc").exists() for k in e.get("extras", []))
+        )  # a file deleted by hand is made again
         if done and not force:
             counts["skipped"] += 1
             by_text[tid] = _forms_on_disk(out, tid, text, e.get("extras", []))
