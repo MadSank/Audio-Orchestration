@@ -36,6 +36,10 @@ HINDI_WORDS = frozenset(
     dekha baat baatein raat din rab khuda mujhe mujhko tujhe tujhko apna apni apne""".split()
 )
 LATIN_HINDI_SHARE = 0.25
+# Words that are also English chants or words ("hi ho", "na na", "main", "bin"): they count towards
+# the share but not towards the different Hindi words a song needs (a chant can't pass alone).
+SHARED_WORDS = frozenset("na hi ho re ve vi ye main par bin din".split())
+LATIN_HINDI_MIN_WORDS = 5
 NATIVE_SHARE = 0.2  # a kanji or a Devanagari syllable carries several Latin letters' worth
 
 _WORD = re.compile(r"[a-z]+")
@@ -70,7 +74,9 @@ def detect_lang(lrc_text: str) -> tuple[str | None, bool]:
         return LANG_OF_SCRIPT[script], False
     if script == "latin":
         words = _WORD.findall(text.lower())
-        if words and sum(w in HINDI_WORDS for w in words) / len(words) >= LATIN_HINDI_SHARE:
+        share = sum(w in HINDI_WORDS for w in words) / len(words) if words else 0.0
+        distinct = {w for w in words if w in HINDI_WORDS and w not in SHARED_WORDS}
+        if share >= LATIN_HINDI_SHARE and len(distinct) >= LATIN_HINDI_MIN_WORDS:
             return "hi", True
     return None, False
 
@@ -187,11 +193,20 @@ def make_extras(folder: Path, ask=None, backup: Backup | None = None, force: boo
     gemini_on = True
     by_text: dict[str, dict[str, dict]] = {}  # anchor id -> original line -> its forms
 
-    def clear(tid, e):
+    def clear(tid, e) -> bool:
+        """Drops a song's extras, on disk and in the index, whatever the entry still says (a
+        re-fetch or a withdrawn retime has already rewritten it). True when the index changed."""
         for k in KINDS:
             (out / f"{tid}.{k}.lrc").unlink(missing_ok=True)
-        for f in ("lang", "extras", "extras_source", "extras_of"):
-            e.pop(f, None)
+        return any(
+            [e.pop(f, None) is not None for f in ("lang", "extras", "extras_source", "extras_of")]
+        )
+
+    if out.is_dir():  # extras whose song has left the index entirely
+        for f in out.glob("*.lrc"):
+            parts = f.name.split(".")
+            if len(parts) == 3 and parts[1] in KINDS and parts[0] not in index:
+                f.unlink()
 
     def save_index():
         _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
@@ -201,15 +216,13 @@ def make_extras(folder: Path, ask=None, backup: Backup | None = None, force: boo
         e = index[tid]
         lrc = out / f"{tid}.lrc"
         if not lrc.exists():
-            if "extras" in e:
-                clear(tid, e)
+            if clear(tid, e):
                 save_index()
             continue
         text = lrc.read_text("utf-8")
         lang, latin = detect_lang(text)
         if not lang:
-            if "lang" in e:
-                clear(tid, e)
+            if clear(tid, e):
                 save_index()
             continue
         sources = set((e.get("extras_source") or {}).values())
@@ -291,6 +304,7 @@ def make_extras(folder: Path, ask=None, backup: Backup | None = None, force: boo
 
 
 # ── the backup: rule-based romanisation (no network) ──
+
 
 # Devanagari and Telugu, letter by letter, in the casual spelling fans use (no accent marks).
 def _table(letters: str, spellings: str) -> dict[str, str]:

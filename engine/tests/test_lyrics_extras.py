@@ -304,3 +304,41 @@ def test_cli_lyrics_no_extras(monkeypatch, tmp_path):
     monkeypatch.setattr(lx, "make_extras", lambda *a, **k: calls.append("extras") or {})
     cli.main(["lyrics", str(tmp_path), "--no-extras"])
     assert calls == ["fetch"]
+
+
+# ── final review fixes ──
+
+
+def test_chant_heavy_english_is_not_latin_hindi():
+    # "hi", "ho", "na", "re" are chant words in English too: occurrences alone mustn't decide it
+    assert detect_lang(lrc("Hi ho, hi ho", "Ho ho ho, hi", "Na na na na", "Hey hi ho, ho")) == (
+        None,
+        False,
+    )
+
+
+def test_stale_extras_go_when_the_original_is_gone(tmp_path):
+    # a withdrawn retime or a "none" override: the .lrc and the index fields are gone already
+    d = lyrics_dir(tmp_path, {"a1": (JA, {})})
+    (d / "a1.lrc").unlink()
+    for k in ("roman", "en"):
+        (d / f"a1.{k}.lrc").write_text("[00:01.00]old\n", "utf-8")
+    make_extras(tmp_path, ask=FakeGemini(), backup=fake_backup, log=lambda *_: None)
+    assert not (d / "a1.roman.lrc").exists() and not (d / "a1.en.lrc").exists()
+
+
+def test_stale_extras_go_when_a_refetch_finds_an_english_song(tmp_path):
+    # a forced re-fetch rewrote the entry (no lang, no extras) with an English record
+    d = lyrics_dir(tmp_path, {"a1": ("[00:01.00]Never gonna give you up\n", {})})
+    for k in ("roman", "en"):
+        (d / f"a1.{k}.lrc").write_text("[00:01.00]old\n", "utf-8")
+    make_extras(tmp_path, ask=FakeGemini(), backup=fake_backup, log=lambda *_: None)
+    assert not (d / "a1.roman.lrc").exists() and not (d / "a1.en.lrc").exists()
+
+
+def test_extras_with_no_index_entry_are_removed(tmp_path):
+    d = lyrics_dir(tmp_path, {})
+    for k in ("roman", "en"):
+        (d / f"zz.{k}.lrc").write_text("[00:01.00]old\n", "utf-8")
+    make_extras(tmp_path, ask=FakeGemini(), backup=fake_backup, log=lambda *_: None)
+    assert not (d / "zz.roman.lrc").exists() and not (d / "zz.en.lrc").exists()
