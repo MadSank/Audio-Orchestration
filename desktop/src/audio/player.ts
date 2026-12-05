@@ -4,6 +4,7 @@ import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
 import { MixWalk, Seams, type Move } from "../core/mixWalk";
 import { Rng } from "../core/rng";
+import { pickedFirst } from "../core/picked";
 import type { Library, Track } from "./library";
 import { Plans } from "./plans";
 
@@ -491,21 +492,15 @@ export class Player {
     }
   }
 
-  /** A song picked by hand: the library plays on in order after it. */
+  /** A song picked by hand (in the Jukebox too): it plays, and an Infinite Ride carries on after it. */
   playTrack(t: Track): void {
     if (!this.lib) return;
     this.bad.delete(t.file); // chosen by hand: try it again, whatever happened before
-    this.queue = this.lib.tracks;
-    this.index = this.queue.indexOf(t);
-    this.mixOn = false;
-    this.leaveJukebox();
-    this.stationIndex = -1;
-    if (this.mix) this.mix.pool = null;
-    void this.startNow(t);
+    this.startStation(0, t);
   }
 
-  /** A station: one version per song, shuffled, walked as an Infinite Ride. */
-  startStation(i: number): void {
+  /** A station: one version per song, shuffled, walked as an Infinite Ride (a picked song first). */
+  startStation(i: number, picked?: Track): void {
     if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
     const all = this.lib.tracks;
     let pool = i === 1 ? all.filter((t) => t.version.includes("slowed")) : i === 2 ? all.filter((t) => this.liked.has(t.file)) : all;
@@ -514,9 +509,10 @@ export class Player {
     if (analysed.length) pool = analysed;
     const groups = new Map<string, Track[]>();
     for (const t of pool) groups.set(t.group || t.file, [...(groups.get(t.group || t.file) ?? []), t]);
-    const queue = [...groups.values()]
+    const shuffled = [...groups.values()]
       .map((vs) => (Math.random() < 0.5 && i !== 1 ? vs.find((v) => v.version === "original") : undefined) ?? vs[Math.floor(Math.random() * vs.length)])
       .sort(() => Math.random() - 0.5);
+    const queue = picked ? pickedFirst(shuffled, picked) : shuffled;
     if (!queue.length) return;
     this.queue = queue;
     this.index = 0;

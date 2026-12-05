@@ -292,15 +292,7 @@ class SaicsPlayerModule : Module() {
       onUiAction(promise) { it.startStation(index, announce = true); null }
     }
     AsyncFunction("playTrack") { uri: String, promise: Promise ->
-      onUiAction(promise) { svc ->
-        val all = svc.library
-        val start = all.indexOfFirst { it.uri == uri }.coerceAtLeast(0)
-        svc.player.engine.setMix(false, null) // a picked song: the queue plays in order
-        svc.player.setMediaItems(all.map { it.toMediaItem() }, start, 0)
-        svc.player.prepare()
-        svc.player.play()
-        null
-      }
+      onUiAction(promise) { it.playPicked(uri); null }
     }
     AsyncFunction("togglePlay") { promise: Promise -> onUiAction(promise) { it.togglePlay(); null } }
     AsyncFunction("next") { promise: Promise -> onUiAction(promise) { it.next(hardCut = false); null } }

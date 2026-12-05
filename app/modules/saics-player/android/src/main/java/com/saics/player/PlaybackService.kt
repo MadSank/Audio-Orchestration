@@ -343,8 +343,14 @@ class PlaybackService : MediaLibraryService() {
     saveSettings()
   }
 
+  /** A song picked by hand (in the Jukebox too): it plays, and an Infinite Ride carries on after it. */
+  fun playPicked(uri: String) {
+    val picked = library.firstOrNull { it.uri == uri } ?: return
+    startStation(0, announce = false, picked = picked)
+  }
+
   /** Builds the station's queue (two-stage shuffle: one version per song group) and plays. */
-  fun startStation(index: Int, announce: Boolean) {
+  fun startStation(index: Int, announce: Boolean, picked: Track? = null) {
     if (index == JUKEBOX) {
       try {
         startJukebox(jukeboxPins, jukeboxCompletions, announce)
@@ -368,9 +374,10 @@ class PlaybackService : MediaLibraryService() {
     }.let { songs -> songs.filter { it.trackId.isNotEmpty() }.ifEmpty { songs } } // analysed songs only
       .let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } } // pickable, never walked
     val byGroup = pool.groupBy { it.group.ifEmpty { it.uri } }
-    val queue = byGroup.values.shuffled().map { versions ->
+    val shuffled = byGroup.values.shuffled().map { versions ->
       versions.firstOrNull { it.version == "original" && index != 2 }.takeIf { Math.random() < 0.5 } ?: versions.random()
     }
+    val queue = picked?.let { pickedFirst(shuffled, it) } ?: shuffled
     if (queue.isEmpty()) {
       feedback.confirm("error", "No songs. Pick your music folder in the app.")
       return
