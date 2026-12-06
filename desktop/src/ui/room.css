@@ -187,3 +187,7 @@
 .welcome-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .welcome-inner { position: relative; background: var(--card); border-radius: 18px; padding: 34px 38px; box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.45); }
 .light-panel.short { bottom: auto; max-height: calc(100% - 32px); }
+
+/* the 3D wall turntable's canvas (WallTurntable.tsx) */
+.wall-deck { position: absolute; }
+.wall-deck canvas { display: block; }

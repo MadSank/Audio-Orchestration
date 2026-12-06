@@ -25,7 +25,7 @@ export function StationRack({ player, placed, onPlan, canPlan }: { player: Playe
           <button key={name} className={`rack-sleeve${on ? " on" : ""}`} aria-pressed={on}
             disabled={i === JUKEBOX && !canPlan}
             title={i === JUKEBOX ? "Plan the Jukebox" : `Play ${name}`}
-            style={{ left: i * step, width: side, height: side, background: COLOURS[i], color: inkOn(COLOURS[i]), zIndex: on ? 5 : i }}
+            style={{ left: i * step, width: side, height: side, background: COLOURS[i], color: inkOn(COLOURS[i]), zIndex: i }}
             onClick={() => (i === JUKEBOX ? onPlan() : player.startStation(i))}>
             <span>{name}</span>
           </button>

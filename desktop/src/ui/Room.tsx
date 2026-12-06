@@ -9,6 +9,7 @@ import { useTurntable } from "./Turntable";
 import { Shelf } from "./Shelf";
 import { StationRack } from "./StationRack";
 import { PIVOT, Tonearm, WallRecord } from "./WallRecord";
+import { FOOTPRINT, hasWebGL, WallTurntable } from "./WallTurntable";
 
 export interface Box { x: number; y: number; w: number; h: number }
 export interface RoomMap {
@@ -104,6 +105,7 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CHANGE_MS = 600;
 export const EDGE = 24; // the closest any words or the card come to the window's edge
 const CARD_W = 260;
+const DECK_3D = hasWebGL(); // the 3D wall turntable; the flat record and the card where WebGL is missing
 
 /** What's on the wall: one song's sleeve and record (and, during a change, the one leaving). */
 interface Hung { key: string; track: Track | null; title: string; colour: string }
@@ -206,6 +208,7 @@ export function Room({ player, lib, onMore, onPlan, children }: { player: Player
   const liked = !!t && player.liked.has(t.file);
 
   const P = map ? place(map, size.w, size.h) : null;
+  const deck3d = DECK_3D;
   let layout: ReactNode = null;
   if (P && map) {
     const c = P.at(map.cover.x, map.cover.y);
@@ -237,6 +240,7 @@ export function Room({ player, lib, onMore, onPlan, children }: { player: Player
             <button className={`room-word${s.forever ? " on" : ""}`} onClick={() => player.toggleForever()} aria-pressed={s.forever}>Forever</button>
             <button className="room-word" disabled title="Vinyl comes to the PC next">Vinyl</button>
             <button className={`room-word${lyricMode !== "off" ? " on" : ""}`} aria-pressed={lyricMode !== "off"} onClick={cycleLyrics}>{modeLabel(lyricMode)}</button>
+            <button className={`room-word${liked ? " on" : ""}`} aria-pressed={liked} onClick={() => player.toggleLike(t)} disabled={!t}>{liked ? "Liked" : "Like"}</button>
             <span className="room-time" ref={(e) => void (tt.refs.time = e as unknown as HTMLDivElement | null)} />
           </div>
         </div>
@@ -247,21 +251,30 @@ export function Room({ player, lib, onMore, onPlan, children }: { player: Player
           ) : null}
         </div>
 
-        {leaving ? (
-          <div className="hung leave" style={{ left: 0, top: 0 }}>
-            <WallRecord title={leaving.title} label={leaving.colour} playing={false} style={recStyle} />
-            <Sleeve url={leavingUrl} name={leaving.title} colour={leaving.colour} className="wall-sleeve" style={{ left: c.x, top: c.y, width: cw, height: cw }} />
-          </div>
-        ) : null}
-        <div className={`hung${leaving ? " enter" : ""}`} key={hung.key}>
-          <WallRecord title={hung.title} label={hung.colour} playing={s.playing}
-            turntable={{ refs: tt.refs, box: recordBox, handlers: tt.handlers }} style={recStyle} />
-          <Sleeve url={coverUrl} name={hung.title} colour={hung.colour} className="wall-sleeve" style={{ left: c.x, top: c.y, width: cw, height: cw }} />
-        </div>
-        <Tonearm angle={armAngle(progress, !s.playing || !!leaving)} tick={armTick} flash={flashRing} style={recStyle} />
+        {deck3d ? (
+          <WallTurntable player={player} playing={s.playing} forever={s.forever} jump={armTick}
+            song={{ key: hung.key, title: hung.title, colour: hung.colour, coverUrl }}
+            style={{ left: c.x - FOOTPRINT.left * cw, top: c.y + cw / 2 - (FOOTPRINT.height / 2) * cw, width: FOOTPRINT.width * cw, height: FOOTPRINT.height * cw }} />
+        ) : (
+          <>
+            {leaving ? (
+              <div className="hung leave" style={{ left: 0, top: 0 }}>
+                <WallRecord title={leaving.title} label={leaving.colour} playing={false} style={recStyle} />
+                <Sleeve url={leavingUrl} name={leaving.title} colour={leaving.colour} className="wall-sleeve" style={{ left: c.x, top: c.y, width: cw, height: cw }} />
+              </div>
+            ) : null}
+            <div className={`hung${leaving ? " enter" : ""}`} key={hung.key}>
+              <WallRecord title={hung.title} label={hung.colour} playing={s.playing}
+                turntable={{ refs: tt.refs, box: recordBox, handlers: tt.handlers }} style={recStyle} />
+              <Sleeve url={coverUrl} name={hung.title} colour={hung.colour} className="wall-sleeve" style={{ left: c.x, top: c.y, width: cw, height: cw }} />
+            </div>
+            <Tonearm angle={armAngle(progress, !s.playing || !!leaving)} tick={armTick} flash={flashRing} style={recStyle} />
 
+          </>
+        )}
         <Shelf player={player} lib={lib} placed={P} onMore={onMore} />
         <StationRack player={player} placed={P} onPlan={onPlan} canPlan={!!lib.graph} />
+        {deck3d ? null : (
         <div className="player-card" style={card}>
           <Sleeve url={coverUrl} name={hung.title} colour={hung.colour} className="card-thumb" />
           <div className="card-text">
@@ -290,6 +303,7 @@ export function Room({ player, lib, onMore, onPlan, children }: { player: Player
             </button>
           </div>
         </div>
+        )}
         {children?.(P)}
       </>
     );

@@ -206,3 +206,33 @@ the rack, the cubby wall and a small "?" for keys.
 - How to make the AI prompts produce empty shelves/cubbies (may take several generations; pick the best).
 - Exact match scoring for iTunes results.
 - Whether the record's label shows the existing hand-lettered label or just a colour.
+
+## Revision 2 (2026-12-06, owner): a real wall turntable, in 3D
+
+The owner's verdict on the first build: "a reskin of what we had earlier but more cumbersome to work
+with". What they want is "a record hung up on a room and the thing is playing on that". Chosen after a
+search for ready-made parts (owner picked "Real 3D (three.js)" over adapting the 21st.dev CSS-3D CLEF
+turntable): **a vertical, wall-mounted turntable** (like Ruka Studio's TD-1 or Gramovox's Floating
+Record) **rendered in real 3D** with three.js + React Three Fiber (both MIT), hung on the room's wall and
+lit to match it. It replaces the flat wall record, the drawn tonearm and the floating player card.
+
+- **The object:** a wall plate (pale oak), an upright platter, the playing song's record on it (black
+  vinyl with fine grooves; the label is the song's cover, or its sleeve colour with the name), a silver
+  tonearm pivoting at the upper right, three small metal buttons and a two-way switch on the plate.
+  The song's sleeve hangs on the wall beside it.
+- **It is the controls:**
+  - the record spins while the song plays (33⅓ look) and stops when paused;
+  - tap the record: play/pause (the arm lifts off and settles back);
+  - grab the record and turn it: scrub through the song (today's 8 bars per turn);
+  - drag the tonearm across the record: jump to that place (outer edge = start, label = end);
+  - the buttons: previous, play/pause, next; the switch: Forever on/off (where 33/45 would be);
+  - keyboard and media keys unchanged.
+- **Moves:** the arm follows the song inward; a Forever jump makes the arm skip with a short cyan
+  glint on the record; a song change swaps the record (the old one lifts off and away, the new one
+  drops onto the platter) and the sleeve on the wall changes.
+- **Stays:** the title block and the lyrics area beside the player, the heart (a small word under the
+  title), the most-played shelf with its disguised More, the cubby wall, the station rack, the light
+  panels. The floating player card goes.
+- **Look:** soft daylight from the room's window side, the player casting a soft shadow on the wall
+  (a transparent shadow-catcher over the room picture). Reduced motion: no spin, no swaps animating.
+- **No WebGL:** the flat wall record from the first build stays as the fallback.
