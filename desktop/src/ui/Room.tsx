@@ -49,7 +49,7 @@ export function place(map: RoomMap, vw: number, vh: number): Placed {
 // ── covers ────────────────────────────────────────────────────────────────
 
 const coverIndexes = new WeakMap<Library, Promise<Map<string, string>>>();
-function coverIndex(lib: Library): Promise<Map<string, string>> {
+export function coverIndex(lib: Library): Promise<Map<string, string>> {
   let p = coverIndexes.get(lib);
   if (!p) {
     p = lib.source.text(".saics/covers/index.json").catch(() => null).then(parseCoverIndex);

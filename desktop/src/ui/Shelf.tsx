@@ -4,6 +4,7 @@ import type { Player } from "../audio/player";
 import { shelfPicks, sleeveColour } from "../core/room";
 import { displayName } from "./names";
 import { EDGE, type Placed } from "./Room";
+import { Spine, useSpineColour } from "./Spine";
 
 const SPINE_PX = 22;
 const SPINE_MIN_PX = 16;
@@ -11,20 +12,6 @@ const SPINE_MIN_PX = 16;
 /** A song group's main version: the original, else the first. */
 export function mainVersion(versions: Track[]): Track {
   return versions.find((t) => t.version === "original") ?? versions[0];
-}
-
-/** A steady small difference in height per spine, so the row looks like real records. */
-function heightFor(key: string): number {
-  let h = 7;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
-  return 0.86 + (h % 15) / 100;
-}
-
-/** Ink or paper text, whichever reads on the spine's colour. */
-export function inkOn(hex: string): string {
-  const n = parseInt(hex.slice(1), 16);
-  const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
-  return lum > 150 ? "var(--ink)" : "var(--card)";
 }
 
 /**
@@ -43,7 +30,7 @@ export function Shelf({ player, lib, placed, onMore }: { player: Player; lib: Li
   const height = map.shelf.h * map.h * placed.fit.scale;
   const width = right.x - left.x;
   const spine = Math.max(SPINE_MIN_PX, Math.min(SPINE_PX, width / 12));
-  const n = Math.max(2, Math.floor(width / spine));
+  const n = Math.max(2, Math.floor(width / (spine * 1.15 + 1)));
 
   const likedGroups = new Set(lib.tracks.filter((t) => player.liked.has(t.file)).map((t) => t.group || t.file));
   const picks = shelfPicks([...byKey.keys()], player.plays(), likedGroups, player.queueGroups(), n - 1);
@@ -52,19 +39,21 @@ export function Shelf({ player, lib, placed, onMore }: { player: Player; lib: Li
     <div className="shelf" style={{ left: left.x, top: left.y - height, width, height }} role="list" aria-label="Most played">
       {picks.map((key) => {
         const g = byKey.get(key)!;
-        const title = displayName(g.name).title;
         return (
-          <button key={key} role="listitem" className="spine" title={title}
-            style={{ width: spine, height: `${heightFor(key) * 100}%`, background: sleeveColour(key), color: inkOn(sleeveColour(key)) }}
-            onClick={() => player.playTrack(mainVersion(g.versions))}>
-            <span>{title}</span>
-          </button>
+          <div key={key} role="listitem" className="shelf-slot">
+            <ShelfSpine id={key} name={displayName(g.name).title} track={mainVersion(g.versions)} lib={lib} width={spine}
+              onClick={() => player.playTrack(mainVersion(g.versions))} />
+          </div>
         );
       })}
-      <button role="listitem" className="spine" title="Every song" aria-label="More: every song"
-        style={{ width: spine, height: `${heightFor("more") * 100}%`, background: sleeveColour("more · every song"), color: inkOn(sleeveColour("more · every song")) }} onClick={onMore}>
-        <span>More</span>
-      </button>
+      <div role="listitem" className="shelf-slot">
+        <Spine id="more" name="More: every song" label="More: every song" colour={sleeveColour("more · every song")} width={spine} height="100%" onClick={onMore} />
+      </div>
     </div>
   );
+}
+
+function ShelfSpine({ id, name, track, lib, width, onClick }: { id: string; name: string; track: Track; lib: Library; width: number; onClick: () => void }) {
+  const colour = useSpineColour(track, lib, sleeveColour(id));
+  return <Spine id={id} name={name} colour={colour} width={width} height="100%" onClick={onClick} />;
 }

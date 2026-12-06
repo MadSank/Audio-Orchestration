@@ -3,7 +3,8 @@ import { groupTracks, type Library, type SongGroup } from "../audio/library";
 import type { Player } from "../audio/player";
 import { fillCubbies, fitCover, sleeveColour, toScreen } from "../core/room";
 import { Sleeve, useCoverUrl, type Box } from "./Room";
-import { inkOn, mainVersion } from "./Shelf";
+import { mainVersion } from "./Shelf";
+import { Spine, useSpineColour } from "./Spine";
 import { displayName, matchesSearch, versionLabel } from "./names";
 
 export interface WallMap { w: number; h: number; cells: Box[]; search: { x: number; y: number; w: number } }
@@ -17,12 +18,6 @@ export function loadWallMap(): Promise<WallMap> {
 const SPINE_MAX = 14;
 const SPINE_MIN = 5;
 const FACE = 0.82; // a face-out cover, as a share of its cubby's height
-
-function heightFor(key: string): number {
-  let h = 11;
-  for (let i = 0; i < key.length; i++) h = (h * 33 + key.charCodeAt(i)) >>> 0;
-  return 0.78 + (h % 17) / 100;
-}
 
 /**
  * The cubby wall: every song group as a spine in the white cubbies, A–Z, filling left to right and
@@ -102,7 +97,7 @@ export function CubbyWall({ player, lib, onBack, active }: { player: Player; lib
               const g = byKey.get(key)!;
               return (
                 <CubbyRecord key={key} g={g} lib={lib} face={faces.has(key)} spine={spine} height={c.h} dim={!matchesSearch(g, q)}
-                  playing={key === playingKey} open={open === key}
+                  playing={key === playingKey} open={open === key} flip={c.x + c.w / 2 > size.w / 2}
                   onClick={() => (g.versions.length > 1 ? setOpen(open === key ? null : key) : player.playTrack(g.versions[0]))} />
               );
             })}
@@ -122,8 +117,8 @@ export function CubbyWall({ player, lib, onBack, active }: { player: Player; lib
   );
 }
 
-function CubbyRecord({ g, lib, face, spine, height, dim, playing, open, onClick }: {
-  g: SongGroup; lib: Library; face: boolean; spine: number; height: number; dim: boolean; playing: boolean; open: boolean; onClick: () => void;
+function CubbyRecord({ g, lib, face, spine, height, dim, playing, open, flip, onClick }: {
+  g: SongGroup; lib: Library; face: boolean; spine: number; height: number; dim: boolean; playing: boolean; open: boolean; flip: boolean; onClick: () => void;
 }) {
   const title = displayName(g.name).title;
   const colour = sleeveColour(g.id);
@@ -139,10 +134,15 @@ function CubbyRecord({ g, lib, face, spine, height, dim, playing, open, onClick 
       </button>
     );
   }
+  return <CubbySpine g={g} lib={lib} spine={spine} height={height * 0.86} dim={dim} playing={playing} open={open} label={label} title={title} flip={flip} onClick={onClick} />;
+}
+
+function CubbySpine({ g, lib, spine, height, dim, playing, open, label, title, flip, onClick }: {
+  g: SongGroup; lib: Library; spine: number; height: number; dim: boolean; playing: boolean; open: boolean; label: string; title: string; flip: boolean; onClick: () => void;
+}) {
+  const colour = useSpineColour(mainVersion(g.versions), lib, sleeveColour(g.id));
   return (
-    <button className={`spine cubby-spine${dim ? " dim" : ""}${playing ? " playing" : ""}`} onClick={onClick} title={title} aria-label={label}
-      aria-expanded={n > 1 ? open : undefined} style={{ width: spine, height: height * heightFor(g.id), background: colour, color: inkOn(colour) }}>
-      {spine >= 11 ? <span>{title}</span> : null}
-    </button>
+    <Spine id={g.id} name={title} label={label} colour={colour} width={spine} height={height} className={flip ? "cubby-spine flip" : "cubby-spine"}
+      dim={dim} playing={playing} expanded={g.versions.length > 1 ? open : undefined} onClick={onClick} />
   );
 }
