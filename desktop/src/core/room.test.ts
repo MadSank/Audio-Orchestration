@@ -94,3 +94,9 @@ describe("PlayCounter", () => {
     expect(nextPlays({}, "b")).toEqual({ b: 1 });
   });
 });
+
+test("a face-out record takes the room of several spines in its cubby", () => {
+  const cost = (k: string) => (k === "b" ? 3 : 1);
+  expect(fillCubbies(["a", "b", "c", "d", "e"], [3, 4], cost)).toEqual([["a"], ["b", "c"]]);
+  expect(fillCubbies(["a", "b", "c"], [4, 4], cost)).toEqual([["a", "b"], ["c"]]);
+});

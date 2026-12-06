@@ -31,3 +31,10 @@ export function artistLine(name: string, artist: string): string {
   const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   return artist && !norm(name).startsWith(norm(artist).slice(0, 10)) ? artist : "";
 }
+
+/** The song search (cubby wall, crate): the group's name, or any version's title or file name. */
+export function matchesSearch(group: { name: string; versions: { title: string; file: string }[] }, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return group.name.toLowerCase().includes(needle) || group.versions.some((v) => v.title.toLowerCase().includes(needle) || v.file.toLowerCase().includes(needle));
+}

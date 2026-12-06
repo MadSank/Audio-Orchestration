@@ -64,13 +64,21 @@ export function coverFileFor(t: { id: string; group: string }, tracks: { id: str
   return null;
 }
 
-/** Fill cubbies in order, each up to its cap. */
-export function fillCubbies(keys: string[], caps: number[]): string[][] {
-  const out: string[][] = [];
-  let i = 0;
-  for (const cap of caps) {
-    out.push(keys.slice(i, i + cap));
-    i += cap;
+/** Fill cubbies in order, each up to its cap; `cost` is how much room a key takes (a face-out
+ *  record takes several spines' worth). Keys that don't fit anywhere are left out. */
+export function fillCubbies(keys: string[], caps: number[], cost: (k: string) => number = () => 1): string[][] {
+  const out: string[][] = caps.map(() => []);
+  let cell = 0;
+  let used = 0;
+  for (const k of keys) {
+    const c = cost(k);
+    while (cell < caps.length && used + c > caps[cell]) {
+      cell++;
+      used = 0;
+    }
+    if (cell >= caps.length) break;
+    out[cell].push(k);
+    used += c;
   }
   return out;
 }

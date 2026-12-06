@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { groupTracks, type Track } from "../audio/library";
 import { JUKEBOX, STATIONS, type Player } from "../audio/player";
 import type { PortalGraph } from "../core/mixWalk";
-import { displayName, versionLabel } from "./names";
+import { displayName, matchesSearch, versionLabel } from "./names";
 import { Plan } from "./Plan";
 
 type Tab = "crate" | "stations" | "keys";
@@ -33,9 +33,7 @@ function Crate({ player, tracks, current }: { player: Player; tracks: Track[]; c
   const [open, setOpen] = useState<string | null>(null);
   const groups = useMemo(() => groupTracks(tracks), [tracks]);
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return groups;
-    return groups.filter((g) => g.name.toLowerCase().includes(needle) || g.versions.some((v) => v.title.toLowerCase().includes(needle)));
+    return groups.filter((g) => matchesSearch(g, q));
   }, [groups, q]);
   return (
     <>

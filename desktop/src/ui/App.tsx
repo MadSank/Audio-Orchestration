@@ -3,6 +3,7 @@ import { bindKeys } from "../audio/keys";
 import { loadLibrary, type Library } from "../audio/library";
 import { Player } from "../audio/player";
 import { canRead, DevSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
+import { CubbyWall } from "./CubbyWall";
 import { Room } from "./Room";
 import { Side } from "./Side";
 import "./room.css";
@@ -45,6 +46,12 @@ export function App() {
 
   useEffect(() => bindKeys(player), []);
   const [, setTick] = useState(0);
+  const [wall, setWall] = useState(false); // the cubby wall of every song, to the right of the room
+  useEffect(() => {
+    const back = (e: KeyboardEvent) => e.key === "Escape" && setWall(false);
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, []);
   useEffect(() => player.on(() => setTick((n) => n + 1)), []); // the side panel follows the song
 
   if (!lib) {
@@ -81,7 +88,16 @@ export function App() {
 
   return (
     <div className="shell">
-      <Room player={player} lib={lib} onMore={() => undefined /* the cubby wall: Task 6 */} />
+      <div className="stage">
+        <div className={`strip${wall ? " at-wall" : ""}`}>
+          <div className="panel" inert={wall}>
+            <Room player={player} lib={lib} onMore={() => setWall(true)} />
+          </div>
+          <div className="panel" inert={!wall}>
+            <CubbyWall player={player} lib={lib} active={wall} onBack={() => setWall(false)} />
+          </div>
+        </div>
+      </div>
       <Side player={player} tracks={lib.tracks} graph={lib.graph} current={player.state().track} />
     </div>
   );

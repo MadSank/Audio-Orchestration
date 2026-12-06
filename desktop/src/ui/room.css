@@ -110,3 +110,34 @@
 .spine:hover { transform: translateY(-6px); }
 .spine:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; transform: translateY(-6px); }
 @media (prefers-reduced-motion: reduce) { .spine { transition: none; } }
+
+/* the room and the cubby wall side by side; More slides the strip left */
+.stage { position: relative; overflow: clip; min-width: 0; height: 100%; }
+.strip { display: flex; width: 200%; height: 100%; transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1); }
+.strip.at-wall { transform: translateX(-50%); }
+.panel { width: 50%; height: 100%; position: relative; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .strip { transition: none; } }
+
+/* the cubby wall (CubbyWall.tsx) */
+.wall { position: relative; overflow: hidden; height: 100%; background: var(--wall); color: var(--ink); }
+.wall.no-picture .cubby { background: var(--card); box-shadow: inset 0 6px 10px -6px rgb(0 0 0 / 0.25), 0 1px 0 rgb(0 0 0 / 0.08); }
+.cubby { position: absolute; display: flex; align-items: flex-end; gap: 1px; padding: 0 4px; }
+.cubby-spine { padding: 4px 0; }
+.cubby-spine span { font-size: 9px; }
+.spine.dim, .cubby-face.dim { opacity: 0.15; }
+.spine.playing { outline: 2px solid var(--vermilion); outline-offset: 1px; }
+.cubby-face { appearance: none; border: 0; padding: 0; margin: 0 3px; cursor: pointer; flex: none; transition: transform 0.15s ease-out, opacity 0.2s; align-self: flex-end; }
+.cubby-face:hover, .cubby-face:focus-visible { transform: translateY(-4px); }
+.cubby-face:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cubby-face.playing { outline: 2px solid var(--vermilion); outline-offset: 2px; }
+.cubby-sleeve { width: 100%; height: 100%; object-fit: cover; display: flex; font-size: 10px; box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.5); }
+.versions-row { position: absolute; left: 0; top: calc(100% + 4px); z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: var(--card); border-radius: 10px; box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.4); min-width: 100%; }
+.version-chip { appearance: none; border: 0; background: var(--wall); color: var(--ink); border-radius: 999px; padding: 6px 12px; cursor: pointer; font: 600 14px var(--narrow); transition: background-color 0.12s; }
+.version-chip:hover { background: var(--wall-shade); }
+.version-chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wall-back { position: absolute; left: 24px; top: 50%; transform: translateY(-50%); appearance: none; border: 0; background: var(--card); color: var(--ink); border-radius: 999px; padding: 10px 18px; cursor: pointer; font: 600 15px var(--narrow); box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.4); z-index: 3; transition: background-color 0.12s; }
+.wall-back:hover { background: var(--wall); }
+.wall-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.wall-search { position: absolute; display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 999px; padding: 8px 16px; box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.4); color: var(--ink-dim); z-index: 3; }
+.wall-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); font: 16px var(--narrow); }
+.wall-search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
