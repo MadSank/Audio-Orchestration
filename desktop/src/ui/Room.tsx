@@ -7,6 +7,7 @@ import { Lyrics } from "./Lyrics";
 import { displayName, versionLabel } from "./names";
 import { useTurntable } from "./Turntable";
 import { Shelf } from "./Shelf";
+import { StationRack } from "./StationRack";
 import { PIVOT, Tonearm, WallRecord } from "./WallRecord";
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -112,7 +113,7 @@ function hungFor(t: Track | null): Hung {
   return { key: t?.file ?? "", track: t, title: name, colour: sleeveColour(t?.group || t?.file || "saics") };
 }
 
-export function Room({ player, lib, onMore, children }: { player: Player; lib: Library; onMore: () => void; children?: (p: Placed) => ReactNode }) {
+export function Room({ player, lib, onMore, onPlan, children }: { player: Player; lib: Library; onMore: () => void; onPlan: () => void; children?: (p: Placed) => ReactNode }) {
   const view = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<RoomMap | null>(null);
   const [size, setSize] = useState({ w: 1280, h: 800 });
@@ -260,6 +261,7 @@ export function Room({ player, lib, onMore, children }: { player: Player; lib: L
         <Tonearm angle={armAngle(progress, !s.playing || !!leaving)} tick={armTick} flash={flashRing} style={recStyle} />
 
         <Shelf player={player} lib={lib} placed={P} onMore={onMore} />
+        <StationRack player={player} placed={P} onPlan={onPlan} canPlan={!!lib.graph} />
         <div className="player-card" style={card}>
           <Sleeve url={coverUrl} name={hung.title} colour={hung.colour} className="card-thumb" />
           <div className="card-text">

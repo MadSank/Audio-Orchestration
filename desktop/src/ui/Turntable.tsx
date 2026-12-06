@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { barAt } from "../core/bundle";
 import type { Player } from "../audio/player";
 
@@ -308,21 +308,4 @@ export function useTurntable(player: Player, recordBox: RefObject<HTMLDivElement
   }, [player]);
 
   return { refs, eject, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
-}
-
-/** The tonearm, the way out before a portal, and the fling itself: fixed, while the record turns. */
-export function Arm({ refs, style, lifted }: { refs: TurntableRefs; style: CSSProperties; lifted: number }) {
-  return (
-    <svg className="arm" viewBox="0 0 600 600" style={style} aria-hidden="true">
-      <path ref={(e) => void (refs.preview = e)} fill="none" stroke="var(--vermilion)" strokeWidth="2.5" strokeDasharray="7 9" />
-      <g className="arm-body" opacity={1 - lifted}>
-        <line ref={(e) => void (refs.arm = e)} x1={C} y1={C} x2={C + 280} y2={C} stroke="var(--paper)" strokeWidth="4" strokeLinecap="round" />
-        <line ref={(e) => void (refs.head = e)} stroke="var(--paper)" strokeWidth="13" strokeLinecap="round" />
-        <circle cx={C} cy={C} r="19" fill="var(--night)" stroke="var(--paper)" strokeWidth="4" />
-        <circle ref={(e) => void (refs.dot = e)} r="7" fill="var(--vermilion)" />
-      </g>
-      <path ref={(e) => void (refs.ejectTrail = e)} fill="none" stroke="var(--vermilion)" strokeWidth="9" strokeLinecap="round" opacity="0.6" />
-      <circle ref={(e) => void (refs.ejectDot = e)} r="0" fill="var(--vermilion)" />
-    </svg>
-  );
 }

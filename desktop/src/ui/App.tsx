@@ -5,7 +5,8 @@ import { Player } from "../audio/player";
 import { canRead, DevSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
 import { CubbyWall } from "./CubbyWall";
 import { Room } from "./Room";
-import { Side } from "./Side";
+import { Keys } from "./Keys";
+import { Plan } from "./Plan";
 import "./room.css";
 
 const player = new Player();
@@ -47,16 +48,22 @@ export function App() {
   useEffect(() => bindKeys(player), []);
   const [, setTick] = useState(0);
   const [wall, setWall] = useState(false); // the cubby wall of every song, to the right of the room
+  const [panel, setPanel] = useState<"plan" | "keys" | null>(null); // a light panel over the room
   useEffect(() => {
-    const back = (e: KeyboardEvent) => e.key === "Escape" && setWall(false);
+    const back = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setPanel(null);
+      setWall(false);
+    };
     window.addEventListener("keydown", back);
     return () => window.removeEventListener("keydown", back);
   }, []);
-  useEffect(() => player.on(() => setTick((n) => n + 1)), []); // the side panel follows the song
+  useEffect(() => player.on(() => setTick((n) => n + 1)), []); // the wall and panels follow the song
 
   if (!lib) {
     return (
       <main className="welcome">
+        <img className="welcome-picture" src="room/room.jpg" alt="" onError={(e) => void (e.currentTarget.style.display = "none")} />
         <div className="welcome-inner">
           <h1>Pick the music folder</h1>
           <p>The folder your laptop analysed: the one with the hidden .saics folder inside. SAICS only reads it; your songs are never changed.</p>
@@ -91,14 +98,26 @@ export function App() {
       <div className="stage">
         <div className={`strip${wall ? " at-wall" : ""}`}>
           <div className="panel" inert={wall}>
-            <Room player={player} lib={lib} onMore={() => setWall(true)} />
+            <Room player={player} lib={lib} onMore={() => setWall(true)} onPlan={() => setPanel("plan")} />
           </div>
           <div className="panel" inert={!wall}>
             <CubbyWall player={player} lib={lib} active={wall} onBack={() => setWall(false)} />
           </div>
         </div>
       </div>
-      <Side player={player} tracks={lib.tracks} graph={lib.graph} current={player.state().track} />
+      <button className="keys-button" onClick={() => setPanel(panel === "keys" ? null : "keys")} aria-expanded={panel === "keys"} aria-label="Keys">?</button>
+      {panel ? (
+        <aside className={`light-panel${panel === "keys" ? " short" : ""}`} aria-label={panel === "plan" ? "Plan the Jukebox" : "Keys"}>
+          {panel === "plan" ? (
+            <Plan player={player} tracks={lib.tracks} graph={lib.graph} onClose={() => setPanel(null)} />
+          ) : (
+            <>
+              <button className="panel-close" onClick={() => setPanel(null)} aria-label="Close">×</button>
+              <Keys />
+            </>
+          )}
+        </aside>
+      ) : null}
     </div>
   );
 }
