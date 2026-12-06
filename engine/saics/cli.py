@@ -85,8 +85,24 @@ def _analyze(args) -> int:
 
     rc = run_analyze(args)
     if rc == 0 and not args.no_lyrics:
-        return _lyrics(argparse.Namespace(folder=args.folder, force=False))
+        rc = _lyrics(argparse.Namespace(folder=args.folder, force=False))
+    if rc == 0 and not args.no_covers:
+        rc = _covers(argparse.Namespace(folder=args.folder, force=False))
     return rc
+
+
+def _covers(args) -> int:
+    from pathlib import Path
+
+    from saics.covers import CoverClient, CoverUnavailable, fetch_covers
+
+    try:
+        counts = fetch_covers(Path(args.folder), CoverClient(), force=args.force)
+    except CoverUnavailable as e:
+        print(f"covers stopped (run again to carry on): {e}", file=sys.stderr)
+        return 1
+    print(", ".join(f"{k} {v}" for k, v in counts.items()))
+    return 0
 
 
 def _lyrics(args) -> int:
@@ -183,6 +199,7 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--limit", type=int, default=0)
     a.add_argument("--only", default="", help="file listing songs to (re)analyse first")
     a.add_argument("--no-lyrics", action="store_true", help="skip the LRCLIB lyrics step")
+    a.add_argument("--no-covers", action="store_true", help="skip the cover download step")
     a.set_defaults(func=_analyze)
 
     ly = sub.add_parser("lyrics", help="fetch synced lyrics from LRCLIB into .saics/lyrics/")
@@ -195,6 +212,11 @@ def build_parser() -> argparse.ArgumentParser:
     ly.add_argument("--no-extras", action="store_true",
                     help="only fetch; no romanised or English lyrics")  # fmt: skip
     ly.set_defaults(func=_lyrics)
+
+    cv = sub.add_parser("covers", help="download album covers into .saics/covers/ (iTunes, Deezer)")
+    cv.add_argument("folder")
+    cv.add_argument("--force", action="store_true", help="look up songs already in the index")
+    cv.set_defaults(func=_covers)
 
     sp = sub.add_parser("sync-phone", help="copy .saics (library, bundles, lyrics) to the phone")
     sp.add_argument("folder")

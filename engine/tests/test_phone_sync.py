@@ -8,7 +8,7 @@ from saics import phone_sync as P
 def _saics(tmp_path):
     s = tmp_path / ".saics"
     for rel, text in {"library.json": "{}", "portals.json": "[]", "tracks/a.json": "{}",
-                      "lyrics/a.lrc": "[00:01.00]x", "lyrics/index.json": "{}",
+                      "lyrics/a.lrc": "[00:01.00]x", "lyrics/index.json": "{}", "covers/g1.jpg": "jpg",
                       "features/a.npz": "x", "groups_overrides.csv": "phone edits this",
                       "jump_feedback.csv": "pc only", "lyrics/a.lrc.tmp": "half"}.items():  # fmt: skip
         p = s / rel
@@ -38,8 +38,8 @@ class FakeAdb:
 def test_plan_pushes_new_and_changed_deletes_gone(tmp_path):
     s = _saics(tmp_path) / ".saics"
     push, delete = P.plan_sync(s, {})
-    assert sorted(push) == ["library.json", "lyrics/a.lrc", "lyrics/index.json", "portals.json",
-                            "tracks/a.json"]  # fmt: skip
+    assert sorted(push) == ["covers/g1.jpg", "library.json", "lyrics/a.lrc", "lyrics/index.json",
+                            "portals.json", "tracks/a.json"]  # fmt: skip
     assert delete == []
     st = os.stat(s / "library.json")
     state = {"library.json": [st.st_size, st.st_mtime_ns], "lyrics/old.lrc": [1, 1]}
@@ -54,7 +54,7 @@ def test_never_touches_paths_outside_saics(tmp_path):
     (folder / ".saics" / "phone_sync.json").write_text(json.dumps({"tracks/gone.json": [1, 1]}))
     adb = FakeAdb()
     r = P.sync(folder, "/sdcard/Music/songs", run=adb, log=lambda *a: None)
-    assert r["pushed"] == 5 and r["deleted"] == 1
+    assert r["pushed"] == 6 and r["deleted"] == 1
     for c in adb.calls:
         if c[1] == "push":
             assert c[3].startswith("/sdcard/Music/songs/.saics/")
@@ -66,7 +66,7 @@ def test_never_touches_paths_outside_saics(tmp_path):
 def test_dry_run_runs_no_push_or_rm(tmp_path):
     adb = FakeAdb()
     r = P.sync(_saics(tmp_path), run=adb, dry_run=True, log=lambda *a: None)
-    assert r["pushed"] == 5
+    assert r["pushed"] == 6
     assert not any(c[1] == "push" or (c[1] == "shell" and c[2] == "rm") for c in adb.calls)
     assert not (tmp_path / ".saics" / "phone_sync.json").exists()
 
@@ -91,12 +91,12 @@ def test_adb_missing_stops_cleanly(tmp_path):
 def test_state_updated_only_for_successful_pushes(tmp_path):
     folder = _saics(tmp_path)
     r = P.sync(folder, run=FakeAdb(fail_push={"lyrics/a.lrc"}), log=lambda *a: None)
-    assert r["pushed"] == 4 and r["failed"] == 1
+    assert r["pushed"] == 5 and r["failed"] == 1
     state = json.loads((folder / ".saics" / "phone_sync.json").read_text("utf-8"))
     assert "lyrics/a.lrc" not in state and "library.json" in state
     adb = FakeAdb()
     r = P.sync(folder, run=adb, log=lambda *a: None)
-    assert r["pushed"] == 1 and r["unchanged"] == 4
+    assert r["pushed"] == 1 and r["unchanged"] == 5
 
 
 def test_cli_sync_phone_parses():

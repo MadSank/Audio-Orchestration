@@ -17,7 +17,7 @@ from pathlib import Path
 
 STATE = "phone_sync.json"
 FILES = {"library.json", "portals.json"}
-DIRS = ("tracks/", "lyrics/")
+DIRS = ("tracks/", "lyrics/", "covers/")
 
 
 def adb_path() -> str:
