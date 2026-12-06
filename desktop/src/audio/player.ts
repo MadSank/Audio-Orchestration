@@ -1,4 +1,5 @@
 import { barAt, barTimes, type Bundle } from "../core/bundle";
+import { nextPlays, PlayCounter } from "../core/room";
 import { ForeverSetting } from "../core/forever";
 import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
@@ -41,6 +42,15 @@ interface Seg {
   label?: string;
   came?: [string, number, number];
   cameOffset?: number;
+}
+
+function readPlays(): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem("saics.plays") ?? "{}") as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
 }
 
 export type PlayerEvent =
@@ -99,6 +109,9 @@ export class Player {
     return this.foreverSetting.now;
   }
   liked = new Set<string>(JSON.parse(localStorage.getItem("saics.liked") ?? "[]"));
+  private playCounts: Record<string, number> = readPlays();
+  private counter = new PlayCounter();
+  private heardAt = 0; // the audio clock at the last tick, for counting plays
   private listeners = new Set<(e: PlayerEvent | null) => void>();
 
   private held = false; // a hand on the record: silent, and the walk waits
@@ -298,8 +311,12 @@ export class Player {
   // ── the clock ──────────────────────────────────────────────────────────────
 
   private tick(): void {
-    if (!this.live || this.ctx.state !== "running" || this.held) return;
+    if (!this.live || this.ctx.state !== "running" || this.held) {
+      this.heardAt = 0;
+      return;
+    }
     const now = this.ctx.currentTime;
+    this.countPlay(now);
     if (this.pending && now >= this.pending.at) {
       const prev = this.live;
       this.live = this.pending;
@@ -785,6 +802,28 @@ export class Player {
     const plan = await this.plans.plan(job.keep, job.completions, job.exclude, [job.slot, job.track, job.land]);
     j.applyPlan(job, plan); // dropped if the song changed meanwhile
     this.emit();
+  }
+
+  /** How often each song (by group) has been played on this PC: 30 s, or half a short song. */
+  plays(): Record<string, number> {
+    return this.playCounts;
+  }
+
+  /** The song groups coming up in the station's queue, in order. */
+  queueGroups(): string[] {
+    const n = this.queue.length;
+    return Array.from({ length: n }, (_, k) => this.queue[(this.index + k) % n]).map((t) => t.group || t.file);
+  }
+
+  private countPlay(now: number): void {
+    const dt = this.heardAt ? Math.min(1, now - this.heardAt) : 0;
+    this.heardAt = now;
+    const L = this.live?.loaded;
+    if (!L || !this.playing || dt <= 0) return;
+    const key = this.counter.add(L.track.group || L.track.file, dt, L.buffer.duration);
+    if (!key) return;
+    this.playCounts = nextPlays(this.playCounts, key);
+    localStorage.setItem("saics.plays", JSON.stringify(this.playCounts));
   }
 
   toggleLike(t: Track | null): void {

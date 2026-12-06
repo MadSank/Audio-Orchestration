@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { armAngle, countsAsPlayed, sleeveColour, SLEEVES, coverFileFor, fillCubbies, fitCover, parseCoverIndex, shelfPicks, toScreen } from "./room";
+import { armAngle, countsAsPlayed, nextPlays, PlayCounter, sleeveColour, SLEEVES, coverFileFor, fillCubbies, fitCover, parseCoverIndex, shelfPicks, toScreen } from "./room";
 
 describe("fitCover", () => {
   test("a 16:9 window fills by height on the room picture", () => {
@@ -70,4 +70,27 @@ test("a song without a cover gets the same sleeve colour every time, from the pa
   expect(sleeveColour("g1")).toBe(sleeveColour("g1"));
   expect(SLEEVES).toContain(sleeveColour("anything at all"));
   expect(new Set(["a", "b", "c", "d", "e", "f", "g", "h"].map(sleeveColour)).size).toBeGreaterThan(2);
+});
+
+describe("PlayCounter", () => {
+  test("counts a song once it has played long enough, once per start", () => {
+    const c = new PlayCounter();
+    const counted: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const k = c.add("a", 1, 200);
+      if (k) counted.push(k);
+    }
+    expect(counted).toEqual(["a"]);
+  });
+  test("a new song starts its own count; coming back to one counts it again", () => {
+    const c = new PlayCounter();
+    expect(c.add("a", 29, 200)).toBeNull();
+    expect(c.add("b", 29, 200)).toBeNull(); // a's 29 s don't carry over
+    expect(c.add("b", 1, 200)).toBe("b");
+    expect(c.add("a", 30, 200)).toBe("a");
+  });
+  test("plays are kept as counts per song", () => {
+    expect(nextPlays({ a: 2 }, "a")).toEqual({ a: 3 });
+    expect(nextPlays({}, "b")).toEqual({ b: 1 });
+  });
 });

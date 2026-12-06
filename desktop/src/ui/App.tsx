@@ -81,7 +81,7 @@ export function App() {
 
   return (
     <div className="shell">
-      <Room player={player} lib={lib} />
+      <Room player={player} lib={lib} onMore={() => undefined /* the cubby wall: Task 6 */} />
       <Side player={player} tracks={lib.tracks} graph={lib.graph} current={player.state().track} />
     </div>
   );

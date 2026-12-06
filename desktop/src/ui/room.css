@@ -94,3 +94,19 @@
   .hung.enter, .hung.leave, .tonearm-tick, .jump-ring { animation: none; }
   .tonearm-swing { transition: none; }
 }
+
+/* the floating shelf of record spines (Shelf.tsx); the last one, "More", passes for a record */
+.shelf { position: absolute; display: flex; align-items: flex-end; gap: 1px; }
+.spine {
+  appearance: none; border: 0; padding: 6px 0; cursor: pointer; flex: none; border-radius: 1px;
+  display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
+  box-shadow: inset -2px 0 0 rgb(0 0 0 / 0.16), inset 1px 0 0 rgb(255 255 255 / 0.18), 2px 0 3px rgb(0 0 0 / 0.12);
+  transition: transform 0.15s ease-out;
+}
+.spine span {
+  writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--narrow); font-weight: 600; font-size: 11px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 100%; text-transform: uppercase; letter-spacing: 0.02em;
+}
+.spine:hover { transform: translateY(-6px); }
+.spine:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; transform: translateY(-6px); }
+@media (prefers-reduced-motion: reduce) { .spine { transition: none; } }

@@ -89,3 +89,27 @@ export function sleeveColour(key: string): string {
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
   return SLEEVES[(h >>> 0) % SLEEVES.length];
 }
+
+/** Counts plays as songs play: `add` the seconds just heard of `key`; it returns the key once,
+ *  the moment the song counts as played (countsAsPlayed). A different key starts a new count. */
+export class PlayCounter {
+  private key: string | null = null;
+  private heard = 0;
+  private done = false;
+
+  add(key: string, seconds: number, durationS: number): string | null {
+    if (key !== this.key) {
+      this.key = key;
+      this.heard = 0;
+      this.done = false;
+    }
+    this.heard += seconds;
+    if (this.done || !countsAsPlayed(this.heard, durationS)) return null;
+    this.done = true;
+    return key;
+  }
+}
+
+export function nextPlays(plays: Record<string, number>, key: string): Record<string, number> {
+  return { ...plays, [key]: (plays[key] ?? 0) + 1 };
+}

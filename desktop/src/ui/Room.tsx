@@ -6,6 +6,7 @@ import { armAngle, coverFileFor, fitCover, parseCoverIndex, sleeveColour, toScre
 import { Lyrics } from "./Lyrics";
 import { displayName, versionLabel } from "./names";
 import { useTurntable } from "./Turntable";
+import { Shelf } from "./Shelf";
 import { PIVOT, Tonearm, WallRecord } from "./WallRecord";
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -33,11 +34,14 @@ export interface Placed {
   at(fx: number, fy: number): { x: number; y: number };
   /** A width given as a fraction of the picture's width, in pixels. */
   px(fw: number): number;
+  /** The view's size in pixels. */
+  vw: number;
+  vh: number;
 }
 
 export function place(map: RoomMap, vw: number, vh: number): Placed {
   const fit = fitCover(vw, vh, map.w, map.h, map.anchorX);
-  return { fit, map, at: (fx, fy) => toScreen(fit, map.w, map.h, fx, fy), px: (fw) => fw * map.w * fit.scale };
+  return { fit, map, vw, vh, at: (fx, fy) => toScreen(fit, map.w, map.h, fx, fy), px: (fw) => fw * map.w * fit.scale };
 }
 
 // ── covers ────────────────────────────────────────────────────────────────
@@ -97,7 +101,7 @@ function storedLyricMode(): LyricMode {
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CHANGE_MS = 600;
-const EDGE = 24; // the closest any words or the card come to the window's edge
+export const EDGE = 24; // the closest any words or the card come to the window's edge
 const CARD_W = 260;
 
 /** What's on the wall: one song's sleeve and record (and, during a change, the one leaving). */
@@ -108,7 +112,7 @@ function hungFor(t: Track | null): Hung {
   return { key: t?.file ?? "", track: t, title: name, colour: sleeveColour(t?.group || t?.file || "saics") };
 }
 
-export function Room({ player, lib, children }: { player: Player; lib: Library; onMore?: () => void; children?: (p: Placed) => ReactNode }) {
+export function Room({ player, lib, onMore, children }: { player: Player; lib: Library; onMore: () => void; children?: (p: Placed) => ReactNode }) {
   const view = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<RoomMap | null>(null);
   const [size, setSize] = useState({ w: 1280, h: 800 });
@@ -255,6 +259,7 @@ export function Room({ player, lib, children }: { player: Player; lib: Library; 
         </div>
         <Tonearm angle={armAngle(progress, !s.playing || !!leaving)} tick={armTick} flash={flashRing} style={recStyle} />
 
+        <Shelf player={player} lib={lib} placed={P} onMore={onMore} />
         <div className="player-card" style={card}>
           <Sleeve url={coverUrl} name={hung.title} colour={hung.colour} className="card-thumb" />
           <div className="card-text">
