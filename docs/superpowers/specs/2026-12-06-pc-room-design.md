@@ -125,7 +125,12 @@ covers.
 - Large title in Archivo (bold, expanded), like the screenshot's `AFTERIMAGE`.
 - Under it the words **Forever · Vinyl · Lyrics** as today (Vinyl stays disabled on PC until vinyl comes
   to the PC), and the time.
-- **Lyrics** show under the words, on the wall, in the existing three forms (Lyrics / Romanised / English).
+- **Lyrics** get their own reserved area on the wall beside the playing song (owner, 2026-12-06): a box
+  in `room.json` (`lyrics`) under the title block, reaching from the window side to the cover, at least
+  30% of the picture's width and tall enough for 4 lines (the previous line, the current line large,
+  the next two). Long lines wrap inside the box; the text never runs onto the cover, the record or the
+  shelf. The room picture is generated with this stretch of wall left empty. Three forms as today
+  (Lyrics / Romanised / English).
 
 ### Player card
 
