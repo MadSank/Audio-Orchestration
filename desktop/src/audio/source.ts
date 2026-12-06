@@ -10,6 +10,9 @@ export interface Source {
   bytes(path: string): Promise<ArrayBuffer>;
   /** Every audio file in the folder (skipping .saics and _set_aside), relative paths. */
   listAudio(): Promise<string[]>;
+  /** A file as a URL an <img> can show, or null when it isn't there. The caller revokes it
+   *  (URL.revokeObjectURL; harmless for the dev server's plain URLs). */
+  url(path: string): Promise<string | null>;
 }
 
 const AUDIO = /\.(mp3|m4a|flac|wav|ogg|opus|aac|mpeg)$/i;
@@ -43,6 +46,11 @@ export class FolderSource implements Source {
     return f.arrayBuffer();
   }
 
+  async url(path: string): Promise<string | null> {
+    const f = await this.file(path);
+    return f ? URL.createObjectURL(f) : null;
+  }
+
   async listAudio(): Promise<string[]> {
     const out: string[] = [];
     const walk = async (dir: FileSystemDirectoryHandle, prefix: string) => {
@@ -60,17 +68,22 @@ export class FolderSource implements Source {
 export class DevSource implements Source {
   name = "dev server";
 
-  private url(path: string): string {
+  private href(path: string): string {
     return "/__music/" + path.split("/").map(encodeURIComponent).join("/");
   }
 
+  async url(path: string): Promise<string | null> {
+    const r = await fetch(this.href(path)).catch(() => null); // the dev server answers GET only
+    return r?.ok ? this.href(path) : null;
+  }
+
   async text(path: string): Promise<string | null> {
-    const r = await fetch(this.url(path));
+    const r = await fetch(this.href(path));
     return r.ok ? r.text() : null;
   }
 
   async bytes(path: string): Promise<ArrayBuffer> {
-    const r = await fetch(this.url(path));
+    const r = await fetch(this.href(path));
     if (!r.ok) throw new Error(`not found: ${path}`);
     return r.arrayBuffer();
   }

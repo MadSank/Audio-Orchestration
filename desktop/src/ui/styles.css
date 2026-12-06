@@ -42,8 +42,8 @@ button { font: inherit; color: inherit; }
 .word:hover { opacity: 0.8; }
 .word:disabled { opacity: 0.35; cursor: default; }
 
-.shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 34vw) var(--obi); grid-template-rows: minmax(0, 1fr); height: 100%; }
-@media (max-width: 1000px) { .shell { grid-template-columns: minmax(0, 1fr) var(--obi); } .side { display: none; } }
+.shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 26vw); grid-template-rows: minmax(0, 1fr); height: 100%; }
+@media (max-width: 1000px) { .shell { grid-template-columns: minmax(0, 1fr); } .side { display: none; } }
 
 /* ── Now Playing ───────────────────────────────────────────────────────── */
 .np { position: relative; overflow: hidden; min-width: 0; }

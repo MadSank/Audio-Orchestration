@@ -79,3 +79,13 @@ export function fillCubbies(keys: string[], caps: number[]): string[][] {
 export function armAngle(progress: number, lifted: boolean): number {
   return 22 * Math.max(0, Math.min(1, progress)) + (lifted ? -6 : 0);
 }
+
+/** Sleeve and label colours for songs without a cover: the app's vermilion and cyan with a few
+ *  quieter inks that sit well on the daylight wall. */
+export const SLEEVES = ["#E8452A", "#6FD3FF", "#1B1A18", "#C9A227", "#2F5D50", "#8C4A6B", "#3E5C8A", "#D98E5F"];
+
+export function sleeveColour(key: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return SLEEVES[(h >>> 0) % SLEEVES.length];
+}

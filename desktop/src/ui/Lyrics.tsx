@@ -18,7 +18,7 @@ async function load(source: Source, trackId: string): Promise<Forms> {
 }
 
 /**
- * The current lyric line, large, and the next one, dim, in the chosen form (as sung, romanised or
+ * The line before, the current line large, and the next two, dim, in the chosen form (as sung, romanised or
  * English). Reads `.saics/lyrics/<id>[.roman|.en].lrc` from the music folder; a song without the
  * chosen form shows its original lyrics, and a song with none shows nothing. `onKinds` hears which
  * forms the song has, so the toggle can skip the rest. The line comes from the song position on
@@ -63,12 +63,13 @@ export function Lyrics({ trackId, position, source, mode, onKinds }: {
 
   if (!lines) return null;
   const i = lineAt(lines, position());
-  const now = i >= 0 ? lines[i].line : "";
-  const next = lines[i + 1]?.line ?? "";
+  const at = (k: number) => (k >= 0 ? (lines[k]?.line ?? "") : "");
   return (
     <div className="lyrics" aria-label="Lyrics">
-      <p className="lyric-now">{now}</p>
-      <p className="lyric-next">{next}</p>
+      <p className="lyric-prev">{at(i - 1)}</p>
+      <p className="lyric-now">{at(i)}</p>
+      <p className="lyric-next">{at(i + 1)}</p>
+      <p className="lyric-next">{at(i + 2)}</p>
     </div>
   );
 }

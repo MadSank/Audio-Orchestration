@@ -1,21 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { bindKeys } from "../audio/keys";
 import { loadLibrary, type Library } from "../audio/library";
-import { Player, type PlayerEvent } from "../audio/player";
+import { Player } from "../audio/player";
 import { canRead, DevSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
-import { displayName, versionLabel } from "./names";
-import { bodyOpacity, copyOpacity, Grip, incomingStyle, landed, lensOpacity, obiShift, outgoingStyle, useCrossing, type Crossing } from "./Portal";
-import { Lyrics } from "./Lyrics";
-import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../core/lrc";
-
-/** The lyrics toggle remembered between visits; the old on/off setting reads as Original. */
-function storedLyricMode(): LyricMode {
-  const v = localStorage.getItem("saics.lyrics");
-  return v === "off" || v === "roman" || v === "en" ? v : "orig";
-}
-import { Record } from "./Record";
+import { Room } from "./Room";
 import { Side } from "./Side";
-import { Arm, useTurntable } from "./Turntable";
+import "./room.css";
 
 const player = new Player();
 if (import.meta.env.DEV) (window as unknown as { saics: Player }).saics = player; // for checking from the console
@@ -25,28 +15,6 @@ export function App() {
   const [remembered, setRemembered] = useState<FileSystemDirectoryHandle | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [, setTick] = useState(0);
-  const [finger, setFinger] = useState<{ key: number; inMs: number; dir: -1 | 1 } | null>(null);
-  const [crossing, setCrossing] = useState<Crossing | null>(null);
-  const endCrossing = useCallback(() => setCrossing(null), []);
-  const { p, frame } = useCrossing(crossing, endCrossing);
-  const shownTitle = useRef("SAICS"); // what the record says now: the song a crossing starts from
-  const recordBox = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ w: 800, left: 0, top: 0 });
-  const [flash, setFlash] = useState<string | null>(null);
-  const tt = useTurntable(player, recordBox, !!crossing);
-  const eject = useRef(tt.eject);
-  eject.current = tt.eject;
-  const flashTimer = useRef(0);
-  const [lyricMode, setLyricMode] = useState<LyricMode>(() => storedLyricMode());
-  const [lyricKinds, setLyricKinds] = useState<ReadonlySet<LyricKind>>(new Set());
-  const cycleLyrics = () =>
-    setLyricMode((m) => {
-      const next = m === "off" ? "orig" : nextMode(m, lyricKinds);
-      localStorage.setItem("saics.lyrics", next);
-      return next;
-    });
-
   const open = useCallback(async (source: Source) => {
     setBusy(true);
     setError(null);
@@ -76,41 +44,8 @@ export function App() {
   }, [open]);
 
   useEffect(() => bindKeys(player), []);
-
-  // The record's size and place: the crossing's keyframes are in the phone's units (record = 520).
-  useEffect(() => {
-    const el = recordBox.current;
-    if (!el) return;
-    const measure = () => setBox({ w: el.offsetWidth, left: el.offsetLeft, top: el.offsetTop });
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    if (el.parentElement) ro.observe(el.parentElement); // its place moves when the panel resizes
-    measure();
-    return () => ro.disconnect();
-  }, [lib]);
-
-  useEffect(
-    () =>
-      player.on((e: PlayerEvent | null) => {
-        setTick((t) => t + 1);
-        if (!e) return;
-        if (e.type === "jump-soon") setFinger((f) => ({ key: (f?.key ?? 0) + 1, inMs: e.inMs, dir: e.dir }));
-        if (e.type === "portal" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          if (e.kind === "portal") eject.current();
-          setCrossing({ from: shownTitle.current, to: displayName(e.title).title, pair: e.pair, start: performance.now() });
-        }
-        if (e.type === "error") {
-          setFlash(e.message);
-          clearTimeout(flashTimer.current);
-          flashTimer.current = window.setTimeout(() => setFlash(null), 4000);
-        }
-      }),
-    [],
-  );
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 500); // the position readout
-    return () => clearInterval(id);
-  }, []);
+  const [, setTick] = useState(0);
+  useEffect(() => player.on(() => setTick((n) => n + 1)), []); // the side panel follows the song
 
   if (!lib) {
     return (
@@ -144,124 +79,10 @@ export function App() {
     );
   }
 
-  const s = player.state();
-  const t = s.track;
-  const name = t ? displayName(t.groupName && t.version !== "original" ? t.groupName : t.title) : { title: "SAICS", artist: "" };
-  if (!crossing) shownTitle.current = name.title;
-  const u = box.w / 520;
-  const k = box.w / 600; // the record's own units
-  // The finger comes down from the top, clear of the tonearm, meets the record up and to the right
-  // and pushes it round: back (anticlockwise) for a jump back, on for a jump ahead. Its push lands
-  // on the downbeat the sound jumps on.
-  const touch = (-30 * Math.PI) / 180;
-  const reach = (-72 * Math.PI) / 180; // the way the arm goes, off the top of the screen
-  const fingerStyle = finger
-    ? ({
-        width: box.w * 0.39,
-        left: box.left + (300 + 230 * Math.cos(touch)) * k - box.w * 0.39 * 0.12,
-        top: box.top + (300 + 230 * Math.sin(touch)) * k - box.w * 0.39 * (1125 / 537) * 0.03,
-        "--px": `${finger.dir * -Math.sin(touch) * 44 * k}px`,
-        "--py": `${finger.dir * Math.cos(touch) * 44 * k}px`,
-        "--ox": `${Math.cos(reach) * 1100 * k}px`,
-        "--oy": `${Math.sin(reach) * 1100 * k}px`,
-        animationDelay: `${Math.round(finger.inMs - 720)}ms`,
-      } as CSSProperties)
-    : undefined;
-  const armOpacity = crossing ? (p < 0.08 ? 1 - p / 0.08 : p > 0.84 ? (p - 0.84) / 0.16 : 0) : 1;
-  const status =
-    flash ??
-    (s.loading ? "Loading…"
-      : s.next ? `${s.next.kind === "portal" ? "Portal" : s.next.kind === "back" ? "Back" : "Cut"} in ${s.next.inBars} ${s.next.inBars === 1 ? "bar" : "bars"}: ${displayName(s.next.title).title}`
-      : t && s.jumpPoints == null ? "Not analysed · plays straight through"
-      : s.forever && s.jumpPoints === 0 ? "Forever · no loop points in this song"
-      : s.jukebox ? `Jukebox · slot ${s.jukebox.slot} · ${s.forever ? "Forever" : `play ${Math.min(s.jukebox.done + 1, s.jukebox.completions)} of ${s.jukebox.completions}`}`
-      : s.forever ? `Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}`
-      : s.station ?? "");
-
   return (
     <div className="shell">
-      <main className="np">
-        <div className="np-record" ref={recordBox} style={crossing ? outgoingStyle(p, u) : undefined}
-          role="slider" tabIndex={0} aria-label="Place in the song: turn the record" aria-valuemin={0} {...tt.handlers}>
-          <Record title={crossing ? crossing.from : name.title} playing={s.playing} turntable={tt.refs} />
-          {crossing ? <Grip which="out" p={p} u={u} frame={frame} /> : null}
-        </div>
-        {crossing ? (
-          <>
-            <div className="np-record incoming" style={incomingStyle(p, u)}>
-              <Record title={crossing.to} playing={s.playing} />
-              <Grip which="in" p={p} u={u} frame={frame} />
-            </div>
-            <svg className="lens" viewBox="0 0 390 600" aria-hidden="true"
-              style={{ left: box.left + 190 * u, top: box.top - 44 * u, width: 390 * u, height: 600 * u, opacity: lensOpacity(p) }}>
-              <defs><clipPath id="lens"><circle cx="110" cy="170" r="190" /></clipPath></defs>
-              <circle cx="280" cy="390" r="190" fill="var(--vermilion)" clipPath="url(#lens)" />
-            </svg>
-          </>
-        ) : null}
-        <Arm refs={tt.refs} style={{ left: box.left, top: box.top, width: box.w, height: box.w }} lifted={1 - armOpacity} />
-        {finger ? <img key={finger.key} className="finger go" src="hand/hand1.webp" alt="" style={fingerStyle} /> : null}
-        <button className="heart" onClick={() => player.toggleLike(t)} aria-pressed={!!t && player.liked.has(t.file)} aria-label="Like this song">
-          <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 20s-7-4.4-9.2-8.6C1.3 8.3 3.1 5 6.4 5c2 0 3.3 1.1 4.1 2.3h3c.8-1.2 2.1-2.3 4.1-2.3 3.3 0 5.1 3.3 3.6 6.4C19 15.6 12 20 12 20z" transform="translate(0 -.5)"
-              fill={t && player.liked.has(t.file) ? "var(--vermilion)" : "none"} stroke={t && player.liked.has(t.file) ? "var(--vermilion)" : "var(--paper)"} strokeWidth="1.8" />
-          </svg>
-        </button>
-        <div className="np-text" style={{ opacity: crossing ? bodyOpacity(p) : 1 }}>
-          <h1 className="np-title">{name.title}</h1>
-          <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
-          {lyricMode !== "off" && !crossing ? (
-            <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} mode={lyricMode} onKinds={setLyricKinds} />
-          ) : null}
-          <div className="mono" ref={(e) => void (tt.refs.time = e)} />
-          <div className="mono status" aria-live="polite">{status}</div>
-          <div className="np-words">
-            <button className={`word${s.forever ? " on" : ""}`} onClick={() => player.toggleForever()} aria-pressed={s.forever}>
-              Forever
-            </button>
-            <button className={`word${lyricMode !== "off" ? " on" : ""}`} aria-pressed={lyricMode !== "off"} onClick={cycleLyrics}>
-              {modeLabel(lyricMode)}
-            </button>
-            <button className="word" disabled title="Vinyl comes to the PC next">
-              Vinyl
-            </button>
-          </div>
-          <div className="transport">
-            <button className="skip" onClick={() => player.previous()} aria-label="Previous">
-              <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4L7 12l12 8zM4 4h3v16H4z" fill="currentColor" /></svg>
-            </button>
-            <button className="round" onClick={() => void player.togglePlay()} aria-label={s.playing ? "Pause" : "Play"}>
-              {s.playing ? (
-                <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor" /></svg>
-              ) : (
-                <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor" /></svg>
-              )}
-            </button>
-            <button className="skip" onClick={() => player.next(false)} aria-label="Next">
-              <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l12 8-12 8zM17 4h3v16h-3z" fill="currentColor" /></svg>
-            </button>
-          </div>
-        </div>
-        {crossing ? (
-          <div className="crossing" style={{ opacity: copyOpacity(p) }} aria-live="polite">
-            <div className="cross-from serif">{crossing.from}</div>
-            <div className="cross-to serif">{crossing.to}</div>
-            <div className="cross-copy">
-              <div className="serif" style={{ fontSize: 44 }}>{crossing.pair ? "Same beat. New song." : "New song."}</div>
-              {crossing.pair ? <div className="np-sub">{crossing.pair.replace("→", "into")}, on the downbeat</div> : null}
-            </div>
-          </div>
-        ) : null}
-      </main>
-      <Side player={player} tracks={lib.tracks} graph={lib.graph} current={t} />
-      <aside className="obi" aria-hidden="true" style={crossing ? { transform: `translateX(${obiShift(p, u)}px)` } : undefined}>
-        <div className="obi-title">{crossing ? (landed(p) ? crossing.to : crossing.from) : name.title}</div>
-        <div className="mono">
-          {s.bpm ? Math.round(s.bpm) : ""}
-          <br />
-          {s.camelot}
-        </div>
-      </aside>
+      <Room player={player} lib={lib} />
+      <Side player={player} tracks={lib.tracks} graph={lib.graph} current={player.state().track} />
     </div>
   );
 }

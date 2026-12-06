@@ -146,7 +146,7 @@ covers.
   with the station's current queue. Spine colour comes from the cover's main colour (or the label
   colour); the title runs up the spine.
 - Hovering a spine pulls it up slightly and shows its title; clicking plays it (hand-picked rule).
-- The last spine is the **More** record (black, "More" on it).
+- The last spine is the **More** record, disguised as one more song in the pile: same width and kind of colour as the others, titled "More" (owner, 2026-12-06: not a black box).
 
 ### Station rack (on the sideboard)
 

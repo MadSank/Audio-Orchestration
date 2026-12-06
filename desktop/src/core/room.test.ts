@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { armAngle, countsAsPlayed, coverFileFor, fillCubbies, fitCover, parseCoverIndex, shelfPicks, toScreen } from "./room";
+import { armAngle, countsAsPlayed, sleeveColour, SLEEVES, coverFileFor, fillCubbies, fitCover, parseCoverIndex, shelfPicks, toScreen } from "./room";
 
 describe("fitCover", () => {
   test("a 16:9 window fills by height on the room picture", () => {
@@ -64,4 +64,10 @@ test("the tonearm moves in with the song and lifts when paused", () => {
   expect(armAngle(1, false)).toBe(22);
   expect(armAngle(2, false)).toBe(22);
   expect(armAngle(0.5, true)).toBe(5);
+});
+
+test("a song without a cover gets the same sleeve colour every time, from the palette", () => {
+  expect(sleeveColour("g1")).toBe(sleeveColour("g1"));
+  expect(SLEEVES).toContain(sleeveColour("anything at all"));
+  expect(new Set(["a", "b", "c", "d", "e", "f", "g", "h"].map(sleeveColour)).size).toBeGreaterThan(2);
 });
