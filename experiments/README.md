@@ -12,3 +12,4 @@ Rules for every experiment:
 |---|------|--------|-------|
 | 01 | [Save a station mix as one file](01-station-mix/) | Works on the PC; seams a little rougher than bar lines; one walk clips (peak 1.11) | Keep, as a PC command with a limiter |
 | 02 | [A seam score for Fit to length](02-fit-seams/) | Seams look like ordinary bar lines (level 0.72 dB vs 0.80 dB median; timbre the same); jumps scoring 0.9+ are rough half as often | Drop the score; maybe prefer 0.9+ jumps (needs an eval) |
+| 03 | [Does the website clip?](03-web-clipping/) | Yes: 15 of 150 songs go over full scale after their gain (worst 1.47); the phone's limiter fixes all of them | Keep: port the phone's limiter to the website (R14) |
