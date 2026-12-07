@@ -41,9 +41,9 @@ The overnight plan is in `docs/superpowers/specs/2026-12-07-public-release-desig
    ```powershell
    git -C C:\saics worktree prune
    ```
-   An empty folder `C:	mpcd` was made by a slip of mine and the safety check wouldn't let me remove it:
+   An empty folder `C:\tmpcd` was made by a slip of mine and the safety check wouldn't let me remove it:
    ```powershell
-   Remove-Item C:	mpcd
+   Remove-Item C:\tmpcd
    ```
 8. **Song names from your library** are in tests and eval reports. My recommendation is to keep them (`docs/public-release/PRIVACY.md`, point 3).
 
