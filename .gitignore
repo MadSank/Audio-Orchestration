@@ -52,3 +52,4 @@ web/.hallmark/
 CLAUDE.md
 .claude/
 app/.claude/
+experiments/*/out/
