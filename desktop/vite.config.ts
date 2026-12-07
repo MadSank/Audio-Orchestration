@@ -36,6 +36,7 @@ function devMusic(folder?: string): Plugin {
           return void res.end(out.join("\n"));
         }
         if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return void res.writeHead(404).end();
+        if ((req.url ?? "").endsWith("?size")) return void res.end(String(fs.statSync(full).size));
         fs.createReadStream(full).pipe(res);
       });
     },

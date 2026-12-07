@@ -156,6 +156,16 @@ export class Player {
     this.emit();
   }
 
+  /** The Jukebox is on (its plan holds the library as it was when it started). */
+  get inJukebox(): boolean {
+    return this.jukeOn;
+  }
+
+  /** The song playing now, if any. */
+  get currentFile(): string | null {
+    return this.live?.loaded.track.file ?? null;
+  }
+
   get playing(): boolean {
     return this.wantPlaying && !!this.live;
   }

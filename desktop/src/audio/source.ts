@@ -46,6 +46,10 @@ export class FolderSource implements Source {
     return f.arrayBuffer();
   }
 
+  async size(path: string): Promise<number> {
+    return (await this.file(path))?.size ?? 0;
+  }
+
   async url(path: string): Promise<string | null> {
     const f = await this.file(path);
     return f ? URL.createObjectURL(f) : null;
@@ -65,8 +69,64 @@ export class FolderSource implements Source {
   }
 }
 
+/**
+ * The files of a folder picked with <input webkitdirectory>, for browsers without the folder
+ * picker (Firefox, Safari). The browser can't remember it, so it is picked again on each visit;
+ * what was analysed stays in the browser's storage.
+ */
+export class FilesSource implements Source {
+  private byPath = new Map<string, File>();
+  private meta = new Map<string, File>();
+  readonly name: string;
+
+  constructor(files: Iterable<File>) {
+    let root = "";
+    for (const f of files) {
+      const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+      const parts = rel.split("/");
+      if (parts.length > 1) root ||= parts[0];
+      const path = parts.length > 1 ? parts.slice(1).join("/") : rel;
+      if (path.startsWith(".saics/")) this.meta.set(path, f); // a folder the PC analysed
+      else if (!path.split("/").some((p) => p.startsWith(".") || p === "_set_aside")) this.byPath.set(path, f);
+    }
+    this.name = root || "music";
+  }
+
+  async text(path: string): Promise<string | null> {
+    return (await this.meta.get(path)?.text()) ?? null;
+  }
+
+  async bytes(path: string): Promise<ArrayBuffer> {
+    const f = this.byPath.get(path);
+    if (!f) throw new Error(`not found: ${path}`);
+    return f.arrayBuffer();
+  }
+
+  async size(path: string): Promise<number> {
+    return this.byPath.get(path)?.size ?? 0;
+  }
+
+  async url(path: string): Promise<string | null> {
+    const f = this.byPath.get(path) ?? this.meta.get(path);
+    return f ? URL.createObjectURL(f) : null;
+  }
+
+  async listAudio(): Promise<string[]> {
+    return [...this.byPath.keys()].filter((p) => AUDIO.test(p));
+  }
+}
+
 export class DevSource implements Source {
   name = "dev server";
+  /** `plain`: act like a folder with no .saics from the PC (to try the browser's own analysis). */
+  constructor(private plain = false) {
+    if (plain) this.name = "dev server (plain)";
+  }
+
+  async size(path: string): Promise<number> {
+    const r = await fetch(this.href(path) + "?size");
+    return r.ok ? Number(await r.text()) : 0;
+  }
 
   private href(path: string): string {
     return "/__music/" + path.split("/").map(encodeURIComponent).join("/");
@@ -78,6 +138,7 @@ export class DevSource implements Source {
   }
 
   async text(path: string): Promise<string | null> {
+    if (this.plain && path.startsWith(".saics/")) return null;
     const r = await fetch(this.href(path));
     return r.ok ? r.text() : null;
   }

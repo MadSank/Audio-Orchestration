@@ -211,3 +211,15 @@
 /* the 3D wall turntable's canvas (WallTurntable.tsx) */
 .wall-deck { position: absolute; }
 .wall-deck canvas { display: block; }
+
+/* a plain folder being learned in the browser (web/queue.ts) */
+.welcome .online-choice { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; color: var(--ink-dim); cursor: pointer; }
+.welcome .online-choice input { margin-top: 3px; accent-color: var(--ink); }
+.welcome .online-choice input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.welcome-links { display: flex; gap: 26px; }
+.welcome-links .word { font-size: 18px; }
+.welcome label.word:focus-within { outline: 2px solid var(--ink); outline-offset: 4px; }
+.learning {
+  position: absolute; left: 16px; bottom: 16px; z-index: 9; margin: 0; padding: 8px 14px; border-radius: 999px;
+  background: var(--card); color: var(--ink-dim); font-size: 12px; box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.4);
+}

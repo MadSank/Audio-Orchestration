@@ -97,7 +97,12 @@ export async function loadLibrary(source: Source): Promise<Library> {
     source,
     bundle(t: Track) {
       if (!t.id) return Promise.resolve(null);
-      if (!cache.has(t.id)) cache.set(t.id, source.text(`.saics/tracks/${t.id}.json`).then((s) => (s ? parseBundle(s) : null)));
+      if (!cache.has(t.id)) {
+        const p = source.text(`.saics/tracks/${t.id}.json`).then((s) => (s ? parseBundle(s) : null));
+        // Not there yet (a song the browser is still analysing): ask again next time.
+        void p.then((b) => b ?? (cache.get(t.id) === p && cache.delete(t.id)), () => cache.delete(t.id));
+        cache.set(t.id, p);
+      }
       return cache.get(t.id)!;
     },
   };
