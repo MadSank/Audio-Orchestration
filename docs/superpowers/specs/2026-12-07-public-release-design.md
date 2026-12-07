@@ -15,6 +15,10 @@ The goal is that **any person** can open the website, or install the Android app
 3. **Gemini features are locked** for public users. A user unlocks lyric translation, romanisation by Gemini, the jump judge and any other Gemini feature only by linking **their own** Google account or pasting **their own** Gemini API key. The key is stored only on their device. The owner's key or `agy` is never used for anyone else. Without a key, the free rule-based fallbacks that already exist stay on (synced lyrics from lrclib, rule-based romanisation).
 4. **New features.** Run the startup scout method from `D:\startup` on music listeners and motorbike riders. Its parts are `PIPELINE.md`, `_scout/SCOUT_BRIEF.md`, a problem bank, last-30-days signals and the gate. Write a card for every idea in `docs/features/`, and build only the top one or two, behind a toggle, with tests.
 
+5. **GPU.** The PC's RTX 4070 Laptop GPU (8 GB) may be used for anything heavy: reference analysis, evaluation and model export. Shipped features must still run on the user's own device.
+6. **No personal details leak.** Nothing that ships or is committed for the public may carry the owner's name, email, home paths, music library listings, song names from their library, device details or keys. The website and the app must send no personal data anywhere except the existing title-and-artist lookups.
+7. **Licence: all rights reserved.** Add a proprietary notice and remove the stray Expo MIT template from `app/LICENSE`. People may view the code but not copy, modify or reuse it. Credit third-party libraries under their own licences. This protects the code, not the idea; only a patent protects an idea.
+
 ## Standing constraints
 
 - Nothing paid; licences must be MIT, BSD, Apache or LGPL (no AGPL or GPL, so no essentia.js).
@@ -42,6 +46,11 @@ Tick an item when it lands. One loop iteration takes the next unticked item.
 - [ ] **R0 Survey.**
   - Read the compliance repo and note every rule that applies.
   - List every feature, its prerequisite today and its public-user path, in `docs/public-release/FEATURES.md`.
+- [ ] **R0b Licence and privacy scrub.**
+  - Write the proprietary `LICENSE` at the root and in `app/`, with a third-party notices file.
+  - Scan the working tree for personal details: name, email, home paths, music paths, library CSVs and reports, song names in tests or fixtures.
+  - Move personal content out of tracked files, or into git-ignored files.
+  - Report what is already in old git history. Rewriting history is the owner's call; don't do it.
 - [ ] **R1 On-device analysis, core.**
   - Write a TS package `analysis/` with beats, downbeats, tempo, key, loudness and sections, tested on synthetic click tracks and sweeps.
 - [ ] **R2 On-device analysis, jumps and mix cues.**
