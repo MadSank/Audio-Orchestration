@@ -1,6 +1,7 @@
 """saics analyze: helpers on known answers + one end-to-end run on a synthetic song."""
 
 import hashlib
+import os
 import json
 import shutil
 import subprocess
@@ -150,7 +151,7 @@ def test_racing_into_the_night_gap_before_final_section():
 
     from saics.io import decode
 
-    lib = Path(r"C:\Users\ASUS\Music\songs")
+    lib = Path(os.environ.get("SAICS_MUSIC", "/nonexistent"))
     files = list(lib.glob(RACING_ORIGINAL)) if lib.exists() else []
     if not files:
         pytest.skip("owner's library not available")

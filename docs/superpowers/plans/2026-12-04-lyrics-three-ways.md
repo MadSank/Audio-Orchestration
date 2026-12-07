@@ -93,7 +93,7 @@ Expected: FAIL, ModuleNotFoundError `saics.lyrics_extras`.
 
 - Ranges: Devanagari U+0900–097F; Telugu U+0C00–0C7F; Japanese = hiragana/katakana U+3040–30FF plus CJK U+4E00–9FFF; Latin = `[A-Za-z]`.
 - `detect_lang` reads the lines through `lyrics.parse_lrc`.
-- Tune `HINDI_WORDS` and the 25% threshold by running `detect_lang` over every matched `.lrc` in the library (`C:\Users\ASUS\Music\songs\.saics\lyrics`). No English song should be flagged, and the known Latin-letter Hindi ones (Tum Hi Ho, Channa Mereya when Latin) should be. Record the counts in the commit message.
+- Tune `HINDI_WORDS` and the 25% threshold by running `detect_lang` over every matched `.lrc` in the library (`<MusicFolder>\.saics\lyrics`). No English song should be flagged, and the known Latin-letter Hindi ones (Tum Hi Ho, Channa Mereya when Latin) should be. Record the counts in the commit message.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -415,8 +415,8 @@ git commit -m "Phone: read romanised and English lyric files by kind"
 **Files:**
 - Modify: `PLAN.md` (the "Synced lyrics" section: three-way lyrics, coverage numbers, the `--force-extras` / `--no-gemini` flags, never in Ride mode)
 
-- [ ] **Step 1: Re-fetch with the new search.** Run `saics lyrics "C:\Users\ASUS\Music\songs" --force --no-extras` (lrclib, titles only, approved). Record before/after matched counts for hi/ja/te songs.
-- [ ] **Step 2: Make the extras.** Run `saics lyrics "C:\Users\ASUS\Music\songs"` in the background, logging to the scratchpad. Report the counts: gemini, rules, none.
+- [ ] **Step 1: Re-fetch with the new search.** Run `saics lyrics "<MusicFolder>" --force --no-extras` (lrclib, titles only, approved). Record before/after matched counts for hi/ja/te songs.
+- [ ] **Step 2: Make the extras.** Run `saics lyrics "<MusicFolder>"` in the background, logging to the scratchpad. Report the counts: gemini, rules, none.
 - [ ] **Step 3: Spot-check without pasting lyrics in chat.** For 3 Japanese, 3 Hindi and 2 Telugu songs, check:
   - line counts are equal across the three files;
   - the romanised lines are ASCII;
@@ -424,7 +424,7 @@ git commit -m "Phone: read romanised and English lyric files by kind"
 
   Tell the owner which songs to look at on the phone.
 - [ ] **Step 4: Ship to the phone.**
-  - `saics sync-phone "C:\Users\ASUS\Music\songs"`.
+  - `saics sync-phone "<MusicFolder>"`.
   - Build the release APK and install it in the owner's terminal tab (the script-file pattern).
   - Screenshot Now Playing on a Japanese song in each of the 4 modes, and check the labels against the design (Archivo Narrow / Serif, `color.unread` for the next line).
   - Pause playback afterwards.

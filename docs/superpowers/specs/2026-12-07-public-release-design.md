@@ -46,7 +46,7 @@ Tick an item when it lands. One loop iteration takes the next unticked item.
 - [x] **R0 Survey.** (2026-12-07: see `docs/public-release/FEATURES.md`. The phone already analyses on the device with `Lite.kt`; the web ports `lite.py`.)
   - Read the compliance repo and note every rule that applies.
   - List every feature, its prerequisite today and its public-user path, in `docs/public-release/FEATURES.md`.
-- [ ] **R0b Licence and privacy scrub.**
+- [x] **R0b Licence and privacy scrub.** (2026-12-07: see `docs/public-release/PRIVACY.md`; the history and song-name questions are left for the owner.)
   - Write the proprietary `LICENSE` at the root and in `app/`, with a third-party notices file.
   - Scan the working tree for personal details: name, email, home paths, music paths, library CSVs and reports, song names in tests or fixtures.
   - Move personal content out of tracked files, or into git-ignored files.

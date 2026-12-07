@@ -5,6 +5,7 @@ Runs against the real library's bundles (skipped elsewhere). Refresh the bundles
 """
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,7 @@ import pytest
 
 from saics.schema import TrackBundle
 
-LIB = Path(r"C:\Users\ASUS\Music\songs")
+LIB = Path(os.environ.get("SAICS_MUSIC", "/nonexistent"))
 CASES = json.loads(
     (Path(__file__).parent / "data" / "jump_regressions_rated5.json").read_text("utf-8")
 )

@@ -97,7 +97,7 @@
   - `test_deterministic`: two calls give equal plans.
 - [ ] **Step 2:** run -> FAIL.
 - [ ] **Step 3:** implement per Interfaces.
-- [ ] **Step 4:** run -> PASS; then time `plan_queue` on the real library (`load_walk_graph(r"C:\Users\ASUS\Music\songs")`, 3 pins up to slot 8): note the time in the commit message; if over 10 s, cut candidates per free slot to the 64 best one-step hand-offs from each state before the beam (keeps portals first).
+- [ ] **Step 4:** run -> PASS; then time `plan_queue` on the real library (`load_walk_graph(r"<MusicFolder>")`, 3 pins up to slot 8): note the time in the commit message; if over 10 s, cut candidates per free slot to the 64 best one-step hand-offs from each state before the beam (keeps portals first).
 - [ ] **Step 5:** commit `Jukebox planner: pinned slots, portal-first bridges`.
 
 ### Task 3: The Jukebox walk
@@ -170,6 +170,6 @@
 
 ### Task 7: Hand-over
 
-- [ ] Run `saics jukebox-index "C:\Users\ASUS\Music\songs"` (writes only `.saics/jukebox.json`) and copy it to the phone's music folder with the usual sync.
+- [ ] Run `saics jukebox-index "<MusicFolder>"` (writes only `.saics/jukebox.json`) and copy it to the phone's music folder with the usual sync.
 - [ ] PLAN.md: a short Planned Jukebox entry with ticked boxes; note the PC app port as not done.
 - [ ] Show the owner on the phone; ask before pushing `jukebox`.

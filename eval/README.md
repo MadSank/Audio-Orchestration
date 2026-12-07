@@ -7,7 +7,7 @@ transitions must beat the **baseline** here (CLAUDE.md hard rule 6).
 
 ```powershell
 cd C:\saics
-engine\.venv\Scripts\saics.exe eval build "C:\Users\ASUS\Music\songs" --set eval\set.txt
+engine\.venv\Scripts\saics.exe eval build "<MusicFolder>" --set eval\set.txt
 engine\.venv\Scripts\python.exe -m uvicorn server.main:app --port 8000   # then open http://localhost:8000/eval/
 engine\.venv\Scripts\saics.exe eval report                                # writes eval\report.md
 ```

@@ -23,7 +23,7 @@
 - **Eval round 2 built:** 75 seam clips with 15 s context + reveal, and a 5-song full-song Forever test (P3 acceptance) at http://localhost:8000/eval/full/.
 
 ## Evening (2026-10-30): long files set aside, full analysis done
-- **Long class:** new triage class for files over 15 minutes. The owner approved the list; the 11 files were moved to `Music\songs\_set_aside\long\` (undo: `saics triage "C:\Users\ASUS\Music\songs" --undo`). Files of 8–15 minutes stay in the library.
+- **Long class:** new triage class for files over 15 minutes. The owner approved the list; the 11 files were moved to `Music\songs\_set_aside\long\` (undo: `saics triage "<MusicFolder>" --undo`). Files of 8–15 minutes stay in the library.
 - **Library now:** 370 music + 6 short, 290 song groups, 6 duplicates, 4 unreadable (still in place; nothing else was moved).
 - **Analysis complete:** 376 bundles, schema `/7`, 0 errors. 323 cached bundles were upgraded in place with breaks, 53 songs analysed fresh, 10 stale bundles from the long files removed.
 - **Spot-check:**
@@ -49,11 +49,11 @@
   - the Mix Web replaces P4 (exit/entry points, scored edges with a transition style, spacing rules, Infinite Ride, `saics mix`, rated transition clips);
   - breaks get a bonus in P3 and P4;
   - CUE-DETR licence: code MIT, weights MIT, base model unnamed; optional only.
-- **Context7:** `npx ctx7 setup --claude -y` configured the MCP server in `C:\Users\ASUS\.claude.json`, plus a rule (`~\.claude\rules\context7.md`) and a skill. It authenticated via Context7's device flow and needed nothing from the owner. It's available in new sessions.
+- **Context7:** `npx ctx7 setup --claude -y` configured the MCP server in `%USERPROFILE%\.claude.json`, plus a rule (`~\.claude\rules\context7.md`) and a skill. It authenticated via Context7's device flow and needed nothing from the owner. It's available in new sessions.
 
 ## Afternoon (2026-10-30): consolidation, analyze, P2 started
 - **Downloads consolidated:** all 27 approved files moved to `Music\songs\from-downloads\`, each verified by size + SHA-256.
-  - Undo: `engine\.venv\Scripts\saics.exe undo-moves "C:\Users\ASUS\Music\songs\.saics\moves_from_downloads.json"`.
+  - Undo: `engine\.venv\Scripts\saics.exe undo-moves "<MusicFolder>\.saics\moves_from_downloads.json"`.
   - The 14 skipped files (9 transition previews, 5 videos) are still in Downloads.
 - **Re-triage** (report-only): 397 files, 380 music, 304 song groups (43 with several versions), 6 duplicates, 6 short, 4 unreadable, 1 sfx. *Racing into the Night* now has 19 versions.
 - **`saics analyze`** is implemented and running on the GPU (single worker; ~2 h for 386 songs; cached afterwards).
@@ -88,7 +88,7 @@ The overnight summary below is kept for history. Its "variant" class and the CPU
   - uses Chromaprint for duplicates, with a keep recommendation;
   - flags unreadable, short, sound-effect, speech and variant files;
   - refuses to write inside the music folder; `--apply`/`--undo` are refused.
-- **Ran it on `C:\Users\ASUS\Music\songs`:** 370 files in ~2.5 min → **`C:\saics\triage_report.csv`** (git-ignored, outside the music folder).
+- **Ran it on `<MusicFolder>`:** 370 files in ~2.5 min → **`C:\saics\triage_report.csv`** (git-ignored, outside the music folder).
   - Result: **347 music, 11 duplicate, 1 variant, 6 short, 4 unreadable, 1 sfx, 0 speech.**
   - **The music folder is verified unchanged:** all 371 entries have identical sizes and modification times before and after both runs. Nothing was moved, renamed, deleted or modified.
 
@@ -138,7 +138,7 @@ The local repo at `C:\saics` is GitHub `main` plus one unpushed commit (`987ae60
 6. **Loudness:** only peak normalisation (−1 dBFS) everywhere; there is no LUFS levelling (D18).
 7. **Cue points:** the mix-in can land 60+ s into track B (D19). Phrase starts are often 1–2 bars apart (D16).
 
-### Music library (`C:\Users\ASUS\Music\songs`)
+### Music library (`<MusicFolder>`)
 - **370 files**, not "200+": 363 `.mp3`, 5 `.ogg`, 2 `.mpeg`.
 - **50 of the ".mp3" files are really AAC** (mislabelled container/extension).
 - Codecs: 221 MP3 @ 44.1 kHz, **91 MP3 @ 48 kHz**, 5 Vorbis @ 44.1 kHz. Sample rates are mixed.
@@ -204,7 +204,7 @@ All work is on branch **`v6`**. Nothing was pushed, and `main` was not touched.
 7. **Real run #2:** 145 s with 8 workers. Codecs confirmed: 221 MP3 @ 44.1 kHz, 91 MP3 @ 48 kHz, **50 AAC inside `.mp3` (MP4 container)**, 5 Vorbis, 3 unreadable 2-byte files plus a 0.16 s file. 6 short clips: the ringtone, meme snippets, `Monster 3(mp3cut.net)` and the 45.0 s `Jabardasth bgm`.
 
 ## Morning of 2026-10-30 (owner's corrections)
-- **Folder scanned last night:** exactly `C:\Users\ASUS\Music\songs` (all 370 files there, no subfolders). Nothing in `C:\Users\ASUS\Downloads` was scanned.
+- **Folder scanned last night:** exactly `<MusicFolder>` (all 370 files there, no subfolders). Nothing in `%USERPROFILE%\Downloads` was scanned.
 - **Downloads inventory:** `reports/downloads_inventory.csv` lists 41 media files.
   - 27 audio files recommended to move. Most are old-app renders ("(Lofi VHS)", "(Vinyl Crackle)", "(Sped Up)") of library songs, plus ~9 songs not yet in the library: Arctic Monkeys *505*, B.o.B *Nothin' On You*, Bruno Mars *24K Magic*, Lady Gaga *Bad Romance* / *Poker Face*, *Lovedrug x Headlock*, *Écoute chérie*, the kompa x frozy slowed edit.
   - 14 to skip: 9 `transition_*.wav` mix previews made by the old app (with the D8/D15 bugs) and 5 videos (assignments, a phone clip).

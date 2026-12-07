@@ -2,6 +2,7 @@
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -9,7 +10,7 @@ import time
 from PIL import Image
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-A = r"C:\Users\ASUS\AppData\Local\Android\Sdk\platform-tools\adb.exe"
+A = shutil.which("adb") or os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe")
 H = os.path.dirname(os.path.abspath(__file__))
 
 

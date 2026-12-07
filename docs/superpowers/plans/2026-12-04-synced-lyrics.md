@@ -158,7 +158,7 @@ def test_state_updated_only_for_successful_pushes(tmp_path): ...
 ```
 
 - [ ] **Step 2: Run** — Expected: FAIL. **Step 3: Implement.** **Step 4: Run** tests + suite — pass.
-- [ ] **Step 5: Verify on the real phone** (owner's phone connected): `saics sync-phone "C:\Users\ASUS\Music\songs" --dry-run`, confirm the device path with the owner if `/sdcard/Music/songs` is not where their copy lives, then a real run; open the app and check the library still loads.
+- [ ] **Step 5: Verify on the real phone** (owner's phone connected): `saics sync-phone "<MusicFolder>" --dry-run`, confirm the device path with the owner if `/sdcard/Music/songs` is not where their copy lives, then a real run; open the app and check the library still loads.
 - [ ] **Step 6: Commit** `git commit -m "saics sync-phone: push .saics to the phone over adb, changed files only"`
 
 ### Task 5: Lyrics view in the PC app
@@ -209,8 +209,8 @@ test("lineAt goes backwards after a jump", () => {
 **Files:**
 - Modify: `PLAN.md` (new "Synced lyrics" section with checkboxes ticked and the numbers)
 
-- [ ] **Step 1:** `saics lyrics "C:\Users\ASUS\Music\songs"` — note counts (matched / doubtful / skipped / instrumental) and how many versions were retimed.
+- [ ] **Step 1:** `saics lyrics "<MusicFolder>"` — note counts (matched / doubtful / skipped / instrumental) and how many versions were retimed.
 - [ ] **Step 2:** Spot-check 10 matched and 5 retimed songs in the PC app (correct song, lines on time); tune `MIN_CONF` if a retimed one drifts; add overrides for any wrong match found.
-- [ ] **Step 3:** `saics sync-phone "C:\Users\ASUS\Music\songs"`; check on the phone.
+- [ ] **Step 3:** `saics sync-phone "<MusicFolder>"`; check on the phone.
 - [ ] **Step 4:** PLAN.md section: what was built, coverage numbers, `MIN_CONF`, how to fix a wrong match (`lyrics_overrides.csv`), and that lyrics never appear in Ride mode.
 - [ ] **Step 5: Commit** `git commit -m "Synced lyrics: library run, coverage, PLAN.md"`

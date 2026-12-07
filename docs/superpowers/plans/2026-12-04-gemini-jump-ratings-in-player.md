@@ -62,7 +62,7 @@ def test_build_check_picks_bad_and_good_without_showing_verdicts(tmp_path): ...
 - [ ] **Step 3: Implement** `agreement` (rows matched when file is equal after `\`→`/` and both times within `tol_s`) and `build_check` (random but seeded choice, worst-rated first among bad), plus `python -m saics.gemini_jumps check "<MusicFolder>"` and `... agreement "<MusicFolder>"` (prints the dict and a one-line verdict).
 - [ ] **Step 4: Run** the tests — Expected: PASS. Then `pytest -q` (whole engine suite) — Expected: all pass.
 - [ ] **Step 5: Commit** `git commit -m "Gemini jump flags: agreement count and an 18-clip owner check round"`
-- [ ] **Step 6: Build the round** `python -m saics.gemini_jumps check "C:\Users\ASUS\Music\songs"`, start the rating page (`uvicorn server.main:app --reload`), and **stop: ask the owner to rate the round.**
+- [ ] **Step 6: Build the round** `python -m saics.gemini_jumps check "<MusicFolder>"`, start the rating page (`uvicorn server.main:app --reload`), and **stop: ask the owner to rate the round.**
 - [ ] **Step 7: After the owner rates:** `saics eval feedback "<MusicFolder>"`, then `python -m saics.gemini_jumps agreement "<MusicFolder>"`. **Gate:** proceed only if, among overlapping jumps, Gemini-bad lines up with owner ban at least twice as often as with owner keep (`bad_and_ban >= 2 * bad_and_keep`) and `n_overlap >= 10`. Otherwise stop and report the numbers to the owner; Tasks 2–3 don't run.
 
 ### Task 2: `demote` action in jump finding
@@ -104,7 +104,7 @@ def test_unknown_file_in_flags_is_ignored(tmp_path): ...     # recompute_jumps r
 - Modify: `PLAN.md` (a note under P3/P2 with the agreement numbers and eval result)
 
 - [ ] **Step 1: Baseline** `saics eval report` → save the output as `eval/gemini_demote_before.md` (not committed if under `eval/results/`).
-- [ ] **Step 2: Apply** `saics jumps "C:\Users\ASUS\Music\songs"` — Expected: "recomputed jumps for N tracks"; count how many songs lost a Gemini-bad jump and how many kept it as their only jump (print or log it).
+- [ ] **Step 2: Apply** `saics jumps "<MusicFolder>"` — Expected: "recomputed jumps for N tracks"; count how many songs lost a Gemini-bad jump and how many kept it as their only jump (print or log it).
 - [ ] **Step 3: After** `saics eval report` → `eval/gemini_demote_after.md`. Expected: no regression in ratings or seam metrics; if there is one, stop and report.
 - [ ] **Step 4: PLAN.md** note: agreement numbers, songs affected, eval before/after, and that the phone needs the updated bundles (copy as today, or via `saics sync-phone` once the lyrics plan lands).
 - [ ] **Step 5: Commit** `git commit -m "Gemini demotion applied: agreement, eval before/after"`

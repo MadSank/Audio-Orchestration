@@ -14,7 +14,7 @@
 
 **Platform decisions (fixed; the audit found no reason to change any):**
 - **Phone:** Android only. No iOS or CarPlay work.
-- **Music source:** a local folder of audio files on the phone. The real folder is `C:\Users\ASUS\Music\songs`, with **370 files** (see §A0.2). No streaming services.
+- **Music source:** a local folder of audio files on the phone. The real folder is `<MusicFolder>`, with **370 files** (see §A0.2). No streaming services.
 - **Where analysis runs:** heavy analysis runs on the PC as a one-time batch per song. The phone receives a small analysis bundle and does all playback, mixing and effects on-device, fully offline.
 - **Primary interface:** Bluetooth media buttons via the Cardo (AVRCP), routed to the app's Media3 `MediaSession`. Android Auto is optional.
 
@@ -292,7 +292,7 @@ Each phase lists deliverables and the acceptance check that closes it. P5 does n
 - [x] `engine/.venv` set up: Python 3.12, torch CPU, beat-this, demucs, librosa, pyloudnorm (smoke-tested).
 - [x] `saics triage` **report-only**: real-codec probing, fixed-rate decode, Chromaprint duplicates with keep recommendation, unreadable/short/sfx/speech/variant, review notes. Run on the real folder → `triage_report.csv` (see `AUDIT.md`).
 - [x] Song groups + version labels in triage (`group`, `version`, `group_evidence` columns), `song_groups_review.csv`, overrides file, tests.
-- [x] Consolidate the library: 27 owner-approved files moved from `Downloads` into `<MusicFolder>/from-downloads/` (sha-verified; undo: `saics undo-moves <MusicFolder>/.saics/moves_from_downloads.json`). `C:\Users\ASUS\Music\songs` is now the only library folder: 397 files, 380 music, 304 song groups (43 with several versions).
+- [x] Consolidate the library: 27 owner-approved files moved from `Downloads` into `<MusicFolder>/from-downloads/` (sha-verified; undo: `saics undo-moves <MusicFolder>/.saics/moves_from_downloads.json`). `<MusicFolder>` is now the only library folder: 397 files, 380 music, 304 song groups (43 with several versions).
 - [x] Owner reviews the triage report; then `--apply`/`--undo` with manifest (moves only `unreadable` / `short` / `sfx` / `speech` / `duplicate` / `long`, **never versions**). Done 2026-11-06 with the owner's OK: 20 more files moved on the laptop (31 in the manifest), library 518 songs. The phone keeps its copies; it wasn't cleaned.
 - [x] `saics analyze` + bundle schema (`saics.schema`, validated on write): Beat This! (CUDA), meter from downbeats, Krumhansl key → Camelot, bar-SSM sections + repeat groups, bar energy, Demucs vocal activity (5-min chunks), loudness gain, decoder start offset; cached by size/mtime; writes only in `.saics/`.
   - Throughput on the RTX 4070: ~13 s/song warm; Demucs (incl. its inverse STFT) is ~75% of that. One worker only: three workers overflowed the 8 GB VRAM.
@@ -581,7 +581,7 @@ Each edge stores its score breakdown and its **chosen transition style**:
   - Kotlin unit tests: crossfade power, sample-exact jump positions, no allocations in the render loop;
   - an instrumented click-track test on the device, including one AAC and one 48 kHz file.
 
-**Status (2026-11-03): engine on the phone, first device checks pass.** (P5 rollback APK: `C:\Users\ASUS\.saics-tools\saics-p5-rollback.apk`.)
+**Status (2026-11-03): engine on the phone, first device checks pass.** (P5 rollback APK: `%USERPROFILE%\.saics-tools\saics-p5-rollback.apk`.)
 - [x] JVM tests, 23 passing: scipy filter parity, sample-exact jumps, centred crossfade, rho = 1 → no bump, rho = 0 → constant power, gap, stale instructions dropped, **no allocations in the render loop**, Forever rules, vinyl parity (the port's miss rate is within the Python chain's own 12-seed spread).
 - [x] On device (vivo V2515, speaker): plain playback; Forever on *floki & lost soul remix* takes C2:5 → C1:5 (124.0 s → 47.8 s) twice, then plays to the end and restarts, exactly as `forever_path`; Next in Forever switches version on the next bar (0.9 s) at the mapped bar; Vinyl (Play/Pause ×2) switches on the next bar; pause; the speaker guard blocks helmet resume without Bluetooth; lock-screen media controls show the playing version. CPU 3.7% playing with the screen on.
 - Fixed on device: one decoder queue made a requested version wait behind a preload (now one low-priority thread per song); bar positions come from the bundle while a song is still decoding.

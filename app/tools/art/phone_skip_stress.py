@@ -1,5 +1,7 @@
 """Press Next many times at uneven gaps and look for duplicated engine decisions in the trace."""
 import collections
+import os
+import shutil
 import random
 import re
 import subprocess
@@ -7,7 +9,7 @@ import sys
 import time
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-ADB = r"C:\Users\ASUS\AppData\Local\Android\Sdk\platform-tools\adb.exe"
+ADB = shutil.which("adb") or os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe")
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 40
 
 
