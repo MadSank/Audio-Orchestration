@@ -9,8 +9,9 @@ import { color } from "../theme/tokens";
 
 export default function RootLayout() {
   // Notifications: the media card, the status bar chip and the island. Media: new songs in Download.
+  // On first run the Welcome screen explains these and asks; afterwards this only re-checks.
   useEffect(() => {
-    if (Platform.OS === "android" && Platform.Version >= 33) {
+    if (Platform.OS === "android" && Platform.Version >= 33 && SaicsPlayer.getFolder()) {
       PermissionsAndroid.requestMultiple([
         PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
         PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO,

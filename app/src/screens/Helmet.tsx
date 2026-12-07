@@ -135,6 +135,7 @@ export default function Helmet() {
           <Word label={folder ? "Change folder" : "Choose folder"} on={!folder} onPress={pick} />
           {folder ? <Word label="Rescan" onPress={scan} /> : null}
           <Word label="Set aside" onPress={() => router.push("/aside")} />
+          <Word label="Privacy" onPress={() => router.push("/privacy")} />
         </View>
         {batteryOk ? <Mono>BACKGROUND PLAYBACK ALLOWED</Mono> : <Word label="Allow background playback" on onPress={() => SaicsPlayer.requestIgnoreBatteryOptimizations()} />}
 

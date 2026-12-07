@@ -1,0 +1,86 @@
+# SAICS on the Play Store (R5, 2026-12-08)
+
+Everything here is ready except the steps only the owner can take: the Play Console account, the upload key, the screenshots and video, and the forms. Nothing has been uploaded.
+
+## What changed in the app for anyone
+
+- **First run** (`src/screens/Welcome.tsx`): before asking for anything, the app says what it does and what each permission is for. Permissions are asked only when the owner taps "Choose music folder", and the app works if they're refused. The folder picker needs no permission; the music permission only adds songs from Download.
+- **Privacy** (`src/app/privacy.tsx`): the policy inside the app, reachable from the first screen and the helmet screen. Its wording matches the website's `privacy.html`.
+- **Permissions**: the overlay permission (`SYSTEM_ALERT_WINDOW`, added by React Native for development) and `WRITE_EXTERNAL_STORAGE` are blocked in `app.json`. Backup is off (`allowBackup: false`), so nothing from the app goes to Google's backup.
+- **Signing** (`plugins/withReleaseSigning.js`): a release build is signed with the upload key named in Gradle properties outside the repo, otherwise with the debug key.
+- **Check**: `node tools/play-check.mjs` from `app/`. It is our own list, written from the Play policies that the compliance repo's guard also covers. It reports 0 FAIL and 2 WARN (below).
+
+The phone already analysed songs itself (Lite, from earlier work), so a stranger with no PC gets Forever loops and mixes.
+
+## The owner's steps, in order
+
+1. **Play Console account**: a one-off USD 25 registration, in your name. Choose a personal or organisation account. A new personal account must run a **closed test with at least 12 testers for 14 days** before it can publish.
+2. **Register the package name** `com.saics.app` for developer verification. Change it first if you'd like another, because it can't change after the first upload.
+3. **Make the upload key** (once, and keep it safe and backed up outside the repo):
+   ```powershell
+   keytool -genkeypair -v -keystore $env:USERPROFILE\keys\saics-upload.jks -alias saics-upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   Then add these lines to `%USERPROFILE%\.gradle\gradle.properties`, never to the repo:
+   ```
+   SAICS_UPLOAD_STORE_FILE=C:/Users/<you>/keys/saics-upload.jks
+   SAICS_UPLOAD_STORE_PASSWORD=...
+   SAICS_UPLOAD_KEY_ALIAS=saics-upload
+   SAICS_UPLOAD_KEY_PASSWORD=...
+   ```
+   Use Play App Signing (the default): Google keeps the app signing key, and yours is only the upload key.
+4. **Build the bundle**:
+   ```powershell
+   cd C:\saics\app; npx expo prebuild --platform android --no-install; cd android; .\gradlew.bat :app:bundleRelease
+   ```
+   The bundle is `app/android/app/build/outputs/bundle/release/app-release.aab`. Raise `versionCode` in `app.json` for every upload.
+5. **Run the checks**: `node tools/play-check.mjs`. If you want the compliance repo's own guard too, run it yourself in Git Bash on `app/`. I read its checks but didn't run it, because it is someone else's script.
+6. **Fill in the Play Console forms** with the answers below, upload the bundle to the closed test, and invite the 12 testers.
+
+## Store listing (draft)
+
+- **Name**: SAICS
+- **Short description** (up to 80 characters): Your own songs, looped forever and mixed seamlessly, analysed on your phone.
+- **Full description**:
+  > SAICS plays the music already on your phone in a new way. It listens to each song once, on the phone, finds its beats and bars, and then:
+  >
+  > • Forever: a song keeps playing, jumping between bars that sound the same, so it never has to end.
+  > • Stations: songs flow into each other at matching moments, in key and in time, like a DJ set.
+  > • Versions: vinyl, slowed with reverb, nightcore and more, switched live.
+  > • Helmet and headset buttons: play, next and previous do everything with the screen off, single, double or triple press, with spoken confirmations.
+  >
+  > Your songs are never uploaded or changed. No account, no ads, no tracking.
+- **Category**: Music & Audio. **Contact email**: the owner's, entered in Play Console (not in the repo).
+- **Privacy policy URL**: the website's `privacy.html` once it is published, for example `https://<your GitHub Pages site>/app/privacy.html`.
+- **Screenshots**: phone 9:16, at least 2: Stations, Now Playing with the record, the helmet map and Ride. Take them on a phone with your own library.
+
+## Data safety answers
+
+- **Does the app collect or share user data?** No. Nothing leaves the phone. The app has the INTERNET permission, but the phone build makes no network calls of its own. (The website, not the app, looks up covers and lyrics.)
+- **Is data encrypted in transit?** Not applicable: nothing is sent.
+- **Can users ask for data deletion?** Not applicable: no account and nothing on a server. Uninstalling removes everything.
+- If the phone later fetches covers or lyrics, change this to: "App activity: other actions — song title and artist, sent to LRCLIB and iTunes to find lyrics and covers, not linked to the user, not used for tracking."
+
+## Foreground service declaration
+
+- **Type**: Media playback (`mediaPlayback`), for `com.saics.player.PlaybackService`.
+- **Why**: "Plays the user's music with the screen off and keeps the headset or helmet media buttons working; the user starts and stops it."
+- **Video**: record the phone starting a station, locking the screen, and the buttons on a Bluetooth headset skipping and pausing. Upload it to YouTube as unlisted and give the link.
+
+## Content rating (IARC)
+
+Answer the questionnaire as a music player. There is no user content, no chat, no purchases and no location. The lyrics shown are the user's own songs' lyrics.
+
+## The two WARNs to decide
+
+1. **`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`** (the "Allow background playback" button on the helmet screen). Play allows this permission only for some kinds of app, and a music player usually doesn't qualify, because its media service already keeps running while it plays. You added it for long rides. Your options:
+   - Keep it, and justify it in the Permissions declaration. The app might be rejected.
+   - Drop it from the store build: block the permission and have the button open Android's battery settings list instead.
+
+   I recommend dropping it for the store build. Tell me and I'll make that change.
+2. **Portrait lock**. On tablets and foldables, Android 16 and later ignore it. Look at the app on a large-screen emulator before the April 2027 deadline for foldable screenshots.
+
+## Not done yet
+
+- **Covers and lyrics on the phone**: the phone shows them only when the music folder brings them (from the PC). The website fetches them itself, and the phone doesn't yet.
+- **Rule-based romanisation on the phone**: the website has it; the phone has only the forms the PC made.
+- **Test on API 37** (Android 17 hardens background audio): use the emulator with the helmet `adb` presses from CLAUDE.md.
