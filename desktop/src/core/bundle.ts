@@ -34,13 +34,22 @@ export function parseBundle(text: string): Bundle | null {
     const o = JSON.parse(text);
     if (o.schema !== BUNDLE_SCHEMA) return null;
     const outro = o.outro_bar == null ? null : Number(o.outro_bar) > 0 ? Number(o.outro_bar) : null;
+    const beats: number[] = o.beats.map(Number);
+    const downbeats: number[] = o.downbeats.map(Number);
+    // Outside data (a PC folder, an old version): bar times must be real and moving forward.
+    if (!beats.every((t, i) => Number.isFinite(t) && (i === 0 || t >= beats[i - 1]))) return null;
+    if (!downbeats.every((d, i) => Number.isInteger(d) && d >= 0 && d < beats.length && (i === 0 || d > downbeats[i - 1]))) return null;
+    const n = downbeats.length - 1;
+    const bar = (x: unknown, hi: number) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= hi;
     return {
-      beats: o.beats.map(Number),
-      downbeats: o.downbeats.map(Number),
-      sections: o.sections.map((s: Record<string, number>) => ({ startBar: s.start_bar, endBar: s.end_bar, group: s.group })),
-      jumps: (o.jumps ?? []).map((j: Record<string, never>) => ({
-        fromBar: j.from_bar, toBar: j.to_bar, score: j.score, kind: j.kind, label: j.label,
-      })),
+      beats,
+      downbeats,
+      sections: (o.sections as Record<string, number>[])
+        .filter((s) => s && Number.isFinite(s.start_bar) && Number.isFinite(s.end_bar))
+        .map((s) => ({ startBar: s.start_bar, endBar: s.end_bar, group: s.group })),
+      jumps: ((o.jumps ?? []) as Record<string, never>[])
+        .filter((j) => j && bar(j.from_bar, n) && bar(j.to_bar, n - 1) && Number.isFinite(j.score))
+        .map((j) => ({ fromBar: j.from_bar, toBar: j.to_bar, score: j.score, kind: j.kind, label: j.label })),
       outroBar: outro,
       loopable: o.loopable ?? true,
       gainDb: o.loudness?.gain_db ?? 0,

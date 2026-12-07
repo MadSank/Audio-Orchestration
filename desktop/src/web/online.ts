@@ -9,8 +9,8 @@ export type Fetch = (url: string) => Promise<{ ok: boolean; status: number; json
 const CJK = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}";
 const TOKEN = new RegExp(`[${CJK}]|[^\\s\\p{P}\\p{S}${CJK}]+`, "gu");
 
-export function tokens(s: string | null | undefined): Set<string> {
-  return new Set((s ?? "").normalize("NFKC").toLowerCase().match(TOKEN) ?? []);
+export function tokens(s: unknown): Set<string> {
+  return new Set((typeof s === "string" ? s : "").normalize("NFKC").toLowerCase().match(TOKEN) ?? []);
 }
 const overlap = (a: Set<string>, b: Set<string>) => (a.size && b.size ? [...a].filter((x) => b.has(x)).length / Math.min(a.size, b.size) : 0);
 const cover = (want: Set<string>, have: Set<string>) => (want.size ? [...want].filter((x) => have.has(x)).length / want.size : 0);
@@ -53,12 +53,13 @@ export function pickLyrics(records: LrcRecord[], title: string, artist: string |
   const wantT = tokens(title);
   const wantA = tokens(artist);
   const fits = records.filter((r) => {
+    if (!r || typeof r !== "object") return false; // a reply is outside data: anything may be in it
     const d = Math.abs(Number(r.duration ?? 0) - durationS);
     if (!(d <= tolS) || overlap(wantT, tokens(r.trackName)) < 0.8) return false;
     if (artist) return overlap(wantA, tokens(r.artistName)) >= 0.5;
     return cover(wantT, new Set([...tokens(r.trackName), ...tokens(r.artistName)])) >= 0.6;
   });
-  const ok = fits.filter((r) => r.syncedLyrics && !r.instrumental);
+  const ok = fits.filter((r) => typeof r.syncedLyrics === "string" && r.syncedLyrics && !r.instrumental);
   if (!ok.length) return null;
   const dist = (r: LrcRecord) => Math.abs(Number(r.duration ?? 0) - durationS);
   const best = Math.min(...ok.map(dist));
@@ -75,7 +76,8 @@ export function pickItunes(results: ItunesResult[], title: string, artist: strin
   const want = tokens(title);
   let best: [number, ItunesResult] | null = null;
   for (const r of results) {
-    const have = tokens(strip(r.trackName ?? ""));
+    if (!r || typeof r !== "object") continue;
+    const have = tokens(strip(typeof r.trackName === "string" ? r.trackName : ""));
     const secs = (r.trackTimeMillis ?? 0) / 1000;
     if (artist) {
       if (overlap(tokens(artist), tokens(r.artistName)) < 0.5 || cover(want, have) < 0.6) continue;
@@ -87,6 +89,17 @@ export function pickItunes(results: ItunesResult[], title: string, artist: strin
     if (!best || d < best[0]) best = [d, r];
   }
   return best ? best[1] : null;
+}
+
+/** Covers come only from Apple's image servers, over https (the privacy page names iTunes, nothing else). */
+export function isAppleArt(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && (u.hostname === "mzstatic.com" || u.hostname.endsWith(".mzstatic.com"));
+  } catch {
+    return false;
+  }
 }
 
 export const art600 = (url: string) => url.replace(/\/\d+x\d+(bb)?\.(jpg|png)$/, "/600x600$1.$2");
@@ -115,7 +128,7 @@ export async function lookOnline(file: string, durationS: number, get: Fetch): P
   if (it === undefined) return { lyrics, cover: undefined };
   const hit = it?.results ? pickItunes(it.results, title, artist, durationS) : null;
   let img: Blob | null | undefined = null;
-  if (hit?.artworkUrl100) {
+  if (isAppleArt(hit?.artworkUrl100)) {
     try {
       const r = await get(art600(hit.artworkUrl100));
       img = r.ok ? await r.blob() : undefined;

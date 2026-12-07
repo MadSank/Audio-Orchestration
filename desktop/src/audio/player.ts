@@ -10,6 +10,7 @@ import { planLength, type LengthPlan } from "../core/fit";
 import { pickedFirst } from "../core/picked";
 import type { Library, Track } from "./library";
 import { Plans } from "./plans";
+import { readLiked } from "./saved";
 
 /**
  * The desktop player: the phone engine (Engine.kt) on Web Audio. Each song is decoded whole, and
@@ -111,7 +112,7 @@ export class Player {
   get forever(): boolean {
     return this.foreverSetting.now;
   }
-  liked = new Set<string>(JSON.parse(localStorage.getItem("saics.liked") ?? "[]"));
+  liked = readLiked();
   private playCounts: Record<string, number> = readPlays();
   private counter = new PlayCounter();
   private heardAt = 0; // the audio clock at the last tick, for counting plays

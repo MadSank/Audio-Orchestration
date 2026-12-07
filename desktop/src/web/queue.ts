@@ -71,7 +71,8 @@ export async function runQueue(d: QueueDeps): Promise<void> {
       }
     }
     if (d.online && e && needsOnline(e) && e.bundle) {
-      const found = await d.online(file, lengthOf(e.bundle));
+      // A lookup that throws (an odd reply) counts as failed: the song is still stored, and tried again next visit.
+      const found = await d.online(file, lengthOf(e.bundle)).catch(() => ({ lyrics: undefined, cover: undefined }));
       // A failed lookup (undefined) keeps what was known and is tried again on a later visit.
       e = { ...e, lyrics: found.lyrics === undefined ? e.lyrics : found.lyrics, cover: found.cover === undefined ? e.cover : found.cover };
     }

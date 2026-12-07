@@ -49,14 +49,34 @@ function parseCsvLine(line: string): string[] {
   return out.map((s) => s.trim());
 }
 
+interface LibraryJson {
+  tracks: { file?: unknown; id?: unknown; group?: unknown; version?: unknown; class?: unknown }[];
+  groups: Record<string, { name?: string }>;
+}
+
+/** library.json as written by the PC; broken or odd, the folder plays plainly (no analysis). */
+function readLibraryJson(text: string | null): LibraryJson {
+  try {
+    const o = JSON.parse(text ?? "{}") as Partial<LibraryJson> | null;
+    return {
+      tracks: Array.isArray(o?.tracks) ? o.tracks : [],
+      groups: o?.groups && typeof o.groups === "object" ? o.groups : {},
+    };
+  } catch {
+    return { tracks: [], groups: {} };
+  }
+}
+
 /** Reads the folder: library.json, the portal graph, the owner's overrides, and every audio file. */
 export async function loadLibrary(source: Source): Promise<Library> {
-  const lib = JSON.parse((await source.text(".saics/library.json")) ?? '{"tracks":[],"groups":{}}');
+  const lib = readLibraryJson(await source.text(".saics/library.json"));
   const graph = parseGraph((await source.text(".saics/portals.json")) ?? "");
   const jukebox = parseJukeboxIndex((await source.text(".saics/jukebox.json")) ?? "");
   const names: Record<string, { name?: string }> = lib.groups ?? {};
   const meta = new Map<string, { id: string; group: string; version: string; cls: string }>();
-  for (const t of lib.tracks ?? []) meta.set(t.file, { id: t.id, group: t.group, version: t.version, cls: t.class });
+  for (const t of lib.tracks) {
+    if (t && typeof t === "object" && typeof t.file === "string") meta.set(t.file, { id: String(t.id ?? ""), group: String(t.group ?? ""), version: String(t.version ?? "original"), cls: String(t.class ?? "music") });
+  }
 
   const notLoopable = new Set(
     ((await source.text(".saics/forever_overrides.csv")) ?? "")
