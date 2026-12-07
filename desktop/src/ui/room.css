@@ -232,6 +232,7 @@
 }
 .gemini-button:hover { background: var(--wall); }
 .gemini-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.length-button { right: 160px; } /* Length.tsx, behind the toggle in "?" */
 .gemini { display: flex; flex-direction: column; gap: 14px; padding-right: 30px; }
 .gemini h2 { margin: 0; font-size: 30px; }
 .gemini p { margin: 0; line-height: 1.5; color: var(--ink-dim); }

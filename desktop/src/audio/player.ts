@@ -5,6 +5,8 @@ import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
 import { MixWalk, Seams, type Move } from "../core/mixWalk";
 import { Rng } from "../core/rng";
+import { EndOnTime } from "../core/endOnTime";
+import { planLength, type LengthPlan } from "../core/fit";
 import { pickedFirst } from "../core/picked";
 import type { Library, Track } from "./library";
 import { Plans } from "./plans";
@@ -71,6 +73,7 @@ export interface PlayerState {
   camelot: string;
   next: { kind: string; title: string; inBars: number; atBar: number } | null;
   jukebox: { slot: number; done: number; completions: number; plan: JukeboxPlan | null } | null;
+  endsAt: number | null; // End on time: when the song will reach its real ending (epoch ms)
 }
 
 const dbToGain = (db: number) => 10 ** (Math.max(-30, Math.min(MAX_BOOST_DB, db)) / 20);
@@ -114,6 +117,8 @@ export class Player {
   private heardAt = 0; // the audio clock at the last tick, for counting plays
   private listeners = new Set<(e: PlayerEvent | null) => void>();
 
+  private ending: EndOnTime | null = null;
+  private endsAt: number | null = null;
   private held = false; // a hand on the record: silent, and the walk waits
   private wantPlaying = false; // what the owner asked for; the browser may suspend audio on its own
 
@@ -194,6 +199,7 @@ export class Player {
       bpm: L?.bundle?.bpm ?? 0,
       camelot: L?.bundle?.camelot ?? "",
       next: p && (this.mixOn || this.jukeOn) ? { kind: p.kind, title: this.byId.get(p.to)?.title ?? "", inBars: Math.max(0, p.at - bar), atBar: p.at } : null,
+      endsAt: this.endsAt,
       jukebox: this.jukeOn && this.juke ? { slot: this.juke.slot, done: this.juke.done, completions: this.juke.completions, plan: this.juke.plan } : null,
     };
   }
@@ -355,6 +361,17 @@ export class Player {
   private decide(boundary: number): void {
     const L = this.live!.loaded;
     const n = L.barT!.length - 1;
+    if (this.ending) {
+      const s = this.ending.step(boundary);
+      if (s.kind === "lost") {
+        this.letGoOfEnding();
+      } else {
+        if (s.kind === "jump") this.scheduleJump(boundary, s.toBar, s.label);
+        else if (s.kind === "play") L.walk?.plain(boundary);
+        else this.stopAtEnd(L);
+        return;
+      }
+    }
     const w = this.walker;
     if (this.mixActive && this.entered && w) {
       const d = w.step(boundary);
@@ -375,6 +392,57 @@ export class Player {
     }
     if (boundary >= n) this.songEnd();
     else this.preloadNext();
+  }
+
+  /**
+   * End on time (docs/features/02): from the next downbeat, a plan through the jump graph that
+   * reaches this song's real ending `seconds` from now, then playback stops. Null when the song
+   * isn't analysed, a song change is already on its way, or no plan comes within 3 % (and half a
+   * bar). `null` seconds turns it off.
+   */
+  endOnTime(seconds: number | null): LengthPlan | null {
+    this.letGoOfEnding();
+    const L = this.live?.loaded;
+    if (seconds == null || !L?.barT || !L.bundle || (this.pending && this.pending.why !== "jump")) return null;
+    const pos = this.position();
+    const boundary = barAt(L.barT, pos) + 1;
+    const n = L.barT.length - 1;
+    if (boundary < 1 || boundary >= n) return null;
+    const lead = L.barT[boundary] - pos;
+    const remaining = seconds - lead;
+    const plan = planLength(L.barT, L.bundle.jumps, remaining, boundary, Math.max(0.03 * remaining, (L.barT[boundary + 1] - L.barT[boundary]) / 2));
+    if (!plan) return null;
+    if (this.pending) this.cancelPending(); // a Forever jump already scheduled for that downbeat
+    this.lastBar = boundary - 1;
+    this.ending = new EndOnTime(plan, n, boundary);
+    this.endsAt = Date.now() + (lead + plan.seconds) * 1000;
+    this.decide(boundary);
+    this.emit();
+    return plan;
+  }
+
+  private letGoOfEnding(): void {
+    if (!this.ending && this.endsAt == null) return;
+    this.ending = null;
+    this.endsAt = null;
+    this.emit();
+  }
+
+  /** The planned ending has come: let the song finish, then pause. */
+  private stopAtEnd(L: Loaded): void {
+    this.ending = null;
+    const ms = Math.max(0, (this.when(L.buffer.duration) - this.ctx.currentTime) * 1000);
+    window.setTimeout(() => {
+      this.endsAt = null;
+      if (this.live?.loaded === L && this.wantPlaying) void this.togglePlay();
+      else this.emit();
+    }, ms + 150);
+  }
+
+  /** The song playing, for Fit to length: its audio, bars, jumps, sections and loudness gain. */
+  fitSource(): { buffer: AudioBuffer; barT: number[]; bundle: Bundle; gain: number; title: string } | null {
+    const L = this.live?.loaded;
+    return L?.barT && L.bundle ? { buffer: L.buffer, barT: L.barT, bundle: L.bundle, gain: L.gain, title: L.track.title } : null;
   }
 
   private scheduleJump(fromBar: number, toBar: number, label: string): void {
@@ -472,6 +540,7 @@ export class Player {
     }
     if (songChanged) {
       this.jumps = 0;
+      this.letGoOfEnding(); // another song: End on time was for the one before
       if (prev && this.entered) this.walker?.left();
       this.songStartMs = performance.now();
       this.entered = false;

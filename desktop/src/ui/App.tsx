@@ -6,6 +6,7 @@ import { runQueue } from "../web/queue";
 import { IdbStore } from "../web/store";
 import { geminiKey, GeminiError, hasConsent, lyricLang, translateLyrics } from "../web/gemini";
 import { GeminiPanel } from "./Gemini";
+import { LENGTH_TOOLS, LengthPanel, lengthToolsOn } from "./Length";
 import { forgetLyrics } from "./Lyrics";
 import { bindKeys } from "../audio/keys";
 import { loadLibrary, type Library } from "../audio/library";
@@ -101,7 +102,8 @@ export function App() {
   useEffect(() => bindKeys(player), []);
   const [, setTick] = useState(0);
   const [wall, setWall] = useState(false); // the cubby wall of every song, to the right of the room
-  const [panel, setPanel] = useState<"plan" | "keys" | "gemini" | null>(null); // a light panel over the room
+  const [panel, setPanel] = useState<"plan" | "keys" | "gemini" | "length" | null>(null);
+  const [lengthTools, setLengthTools] = useState(lengthToolsOn); // the new length tools, behind a toggle in "?" // a light panel over the room
   // Gemini lyrics: the song waiting for a key or consent, and each song's state while translating.
   const [asking, setAsking] = useState<{ id: string; title: string } | null>(null);
   const [english, setEnglish] = useState<Record<string, string>>({});
@@ -233,10 +235,20 @@ export function App() {
       <button className="gemini-button" onClick={() => (setAsking(null), setPanel(panel === "gemini" ? null : "gemini"))} aria-expanded={panel === "gemini"}>
         Gemini
       </button>
+      {lengthTools ? (
+        <button className="gemini-button length-button" onClick={() => setPanel(panel === "length" ? null : "length")} aria-expanded={panel === "length"}>
+          Length
+        </button>
+      ) : null}
       <button className="keys-button" onClick={() => setPanel(panel === "keys" ? null : "keys")} aria-expanded={panel === "keys"} aria-label="Keys">?</button>
       {panel ? (
-        <aside className={`light-panel${panel !== "plan" ? " short" : ""}`} aria-label={panel === "plan" ? "Plan the Jukebox" : panel === "gemini" ? "Gemini" : "Keys"}>
-          {panel === "gemini" ? (
+        <aside className={`light-panel${panel !== "plan" ? " short" : ""}`} aria-label={panel === "plan" ? "Plan the Jukebox" : panel === "gemini" ? "Gemini" : panel === "length" ? "Song length" : "Keys"}>
+          {panel === "length" ? (
+            <>
+              <button className="panel-close" onClick={() => setPanel(null)} aria-label="Close">×</button>
+              <LengthPanel player={player} />
+            </>
+          ) : panel === "gemini" ? (
             <>
               <button className="panel-close" onClick={() => setPanel(null)} aria-label="Close">×</button>
               <GeminiPanel
@@ -255,6 +267,17 @@ export function App() {
             <>
               <button className="panel-close" onClick={() => setPanel(null)} aria-label="Close">×</button>
               <Keys />
+              <label className="online-choice">
+                <input
+                  type="checkbox"
+                  checked={lengthTools}
+                  onChange={(e) => {
+                    setLengthTools(e.currentTarget.checked);
+                    localStorage.setItem(LENGTH_TOOLS, String(e.currentTarget.checked));
+                  }}
+                />
+                New: song length. Fit a song to a length and save it, or have it end on time.
+              </label>
             </>
           )}
         </aside>
