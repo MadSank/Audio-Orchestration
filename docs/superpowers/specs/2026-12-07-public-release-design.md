@@ -70,7 +70,7 @@ Tick an item when it lands. One loop iteration takes the next unticked item.
   - Ask for music with `READ_MEDIA_AUDIO` / the folder picker.
   - Play Store readiness: target SDK, foreground service type declaration, permissions rationale, data-safety answers, privacy policy, store listing text, and an `aab` build config with a placeholder for the owner's upload key.
   - Check it against the compliance repo.
-- [ ] **R6 Scout new features.**
+- [x] **R6 Scout new features.** (2026-12-08: `docs/features/`. Five ideas went through the scout's gate. The two to build are one engine, a planner that finds a run of bars and jumps adding up to a target length and ending on the song's real ending: 1 **Fit to length** (make one of your songs exactly N seconds and save it as a WAV; Adobe and Filmora ship this, and Audjust offers it but needs an upload) and 2 **End on time** (Forever reaches the real ending at a chosen time instead of fading). Parked: run to the beat (a crowded field, and it would hit the halved-tempo weakness) and saving a station mix (after 1). Killed: a practice loop (Moises owns it).)
   - Run the scout method and write cards in `docs/features/`, ranked.
 - [ ] **R7 Build the top 1–2 features** behind a toggle, with tests.
 - [ ] **R8 Final review** by a fresh reviewer. Fix what is Critical or Important, then write the morning report `docs/public-release/MORNING.md`: what works, what is left, the commits to push, and what the owner must do (Play Console, upload key, OAuth client).
