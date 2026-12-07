@@ -41,3 +41,36 @@ def test_undo_refuses_changed_file(tmp_path):
     (tmp_path / "lib" / "x.mp3").write_bytes(b"edited")
     with pytest.raises(ValueError):
         undo(m)
+
+
+def test_refuses_names_that_differ_only_in_case(tmp_path):
+    # Windows treats Song.mp3 and song.mp3 as one file: the second move must not replace the first.
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "Song.mp3").write_bytes(b"first")
+    (b / "song.mp3").write_bytes(b"second")
+    with pytest.raises(ValueError):
+        move_files([a / "Song.mp3", b / "song.mp3"], tmp_path / "lib", tmp_path / "m.json")
+    assert (a / "Song.mp3").read_bytes() == b"first"
+    assert (b / "song.mp3").read_bytes() == b"second"
+
+
+def test_never_overwrites_a_file_that_appears_while_moving(tmp_path, monkeypatch):
+    # Checked again just before each move, not only up front: shutil.move would copy over it.
+    import saics.consolidate as c
+
+    src = tmp_path / "x.mp3"
+    src.write_bytes(b"mine")
+    lib = tmp_path / "lib"
+    real = c._sha256
+
+    def sneaky(p):
+        (lib / "x.mp3").write_bytes(b"someone else's") if lib.exists() else None
+        return real(p)
+
+    monkeypatch.setattr(c, "_sha256", sneaky)
+    with pytest.raises((ValueError, RuntimeError)):
+        move_files([src], lib, tmp_path / "m.json")
+    assert (lib / "x.mp3").read_bytes() == b"someone else's"
+    assert src.read_bytes() == b"mine"

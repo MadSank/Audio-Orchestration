@@ -26,8 +26,9 @@ def move_files(sources: list, dest_dir: Path, manifest: Path, note: str = "") ->
     sources = [Path(s) for s in sources]
     missing = [str(s) for s in sources if not s.is_file()]
     clashes = [str(dest_dir / s.name) for s in sources if (dest_dir / s.name).exists()]
-    names = [s.name for s in sources]
-    dupes = {n for n in names if names.count(n) > 1}
+    # Windows (and macOS) treat Song.mp3 and song.mp3 as one file name.
+    names = [s.name.casefold() for s in sources]
+    dupes = {s.name for s in sources if names.count(s.name.casefold()) > 1}
     if missing or clashes or dupes:
         raise ValueError(f"refusing to move: missing={missing} exists={clashes} same name={dupes}")
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -37,6 +38,9 @@ def move_files(sources: list, dest_dir: Path, manifest: Path, note: str = "") ->
         rec = {"source": str(src.resolve()), "dest": str((dest_dir / src.name).resolve()),
                "size": src.stat().st_size, "sha256": _sha256(src),
                "moved_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "note": note}  # fmt: skip
+        # Again just before moving: when a rename can't, shutil.move copies over what's there.
+        if Path(rec["dest"]).exists():
+            raise ValueError(f"refusing to move: {rec['dest']} exists")
         shutil.move(str(src), rec["dest"])
         dest = Path(rec["dest"])
         if dest.stat().st_size != rec["size"] or _sha256(dest) != rec["sha256"]:
