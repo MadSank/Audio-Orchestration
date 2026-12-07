@@ -1,3 +1,5 @@
+public/ort/
 node_modules
 dist
 .env.local
+public/models/

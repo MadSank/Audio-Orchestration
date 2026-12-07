@@ -51,7 +51,7 @@ Tick an item when it lands. One loop iteration takes the next unticked item.
   - Scan the working tree for personal details: name, email, home paths, music paths, library CSVs and reports, song names in tests or fixtures.
   - Move personal content out of tracked files, or into git-ignored files.
   - Report what is already in old git history. Rewriting history is the owner's call; don't do it.
-- [ ] **R1 On-device analysis, core.** (Port `engine/saics/lite.py` to TS with onnxruntime-web and the same `beat_small.onnx`; check it against Lite's golden values in `engine/tests/golden/lite.json`.)
+- [x] **R1 On-device analysis, core.** (2026-12-08: `desktop/src/analysis/`, a TS port of Lite.kt that passes all of `lite.json`, with onnxruntime-web in a Web Worker and the runtime served locally. On one real song against the PC bundle: beat F 0.996, the same 138 bars, LUFS within 0.16 LU, 2 jumps against the PC's 6. 21.6 s in the browser.) (Port `engine/saics/lite.py` to TS with onnxruntime-web and the same `beat_small.onnx`; check it against Lite's golden values in `engine/tests/golden/lite.json`.)
   - Write a TS package `analysis/` with beats, downbeats, tempo, key, loudness and sections, tested on synthetic click tracks and sweeps.
 - [ ] **R2 On-device analysis, jumps and mix cues.**
   - Add jump candidates and portal cues in the TS package.
