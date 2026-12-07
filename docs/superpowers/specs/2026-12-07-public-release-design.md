@@ -1,0 +1,73 @@
+# SAICS for everyone: public website + Play Store app
+
+Written 2026-12-07, before an overnight `/loop` run while the owner sleeps.
+
+## Intent
+
+Today SAICS works only on the owner's setup. Analysis runs once per song on the PC (Python, PyTorch, ffmpeg, fpcalc). Lyrics extras and the jump judge use Gemini through the owner's `agy`. The website reads the dev music folder.
+
+The goal is that **any person** can open the website, or install the Android app from the Play Store, pick their own music, and use every feature without installing anything or having an account.
+
+## Owner's decisions (2026-12-07)
+
+1. **Nothing leaves this PC.** Commit locally on `v6` only. No push, no merge to `main`, no GitHub Pages deploy, no releases, no uploads. The morning report lists the commits that are ready.
+2. **Play Store.** Make the Android app store-ready and check it against https://github.com/mjmirza/app-store-compliance. The owner pays the fee, creates the account, makes the upload key and uploads. Never create accounts or enter credentials.
+3. **Gemini features are locked** for public users. A user unlocks lyric translation, romanisation by Gemini, the jump judge and any other Gemini feature only by linking **their own** Google account or pasting **their own** Gemini API key. The key is stored only on their device. The owner's key or `agy` is never used for anyone else. Without a key, the free rule-based fallbacks that already exist stay on (synced lyrics from lrclib, rule-based romanisation).
+4. **New features.** Run the startup scout method from `D:\startup` on music listeners and motorbike riders. Its parts are `PIPELINE.md`, `_scout/SCOUT_BRIEF.md`, a problem bank, last-30-days signals and the gate. Write a card for every idea in `docs/features/`, and build only the top one or two, behind a toggle, with tests.
+
+## Standing constraints
+
+- Nothing paid; licences must be MIT, BSD, Apache or LGPL (no AGPL or GPL, so no essentia.js).
+- Never modify users' audio.
+- Never commit audio, bundles or caches.
+- No AI attribution lines in commits.
+- Never paste lyrics in chat or commit them.
+- Only title and artist go to lrclib, iTunes and Deezer.
+- The Hard rules in `CLAUDE.md` still hold: helmet buttons, background service, loudness, and the real-time render thread.
+
+## Approach
+
+**Analysis moves onto the user's device.** One TypeScript analysis package runs in a Web Worker on the website and in the app. It needs no install and no upload, and it is free. Where it needs a model, it uses ONNX Runtime Web (MIT) with an MIT- or Apache-licensed model, after checking the licence of the model's weights. Otherwise it uses classic DSP: onsets, tempo, dynamic-programming beats, downbeats from bar-level novelty, chroma for key, and self-similarity for jumps. It writes the same `saics.analysis` bundle the app already reads, kept in IndexedDB on the web and in app storage on Android.
+
+Its quality is measured against the Python engine's bundles on the owner's library (beat F-measure, jump seam metrics). The Python engine stays as the reference and the high-quality path.
+
+I rejected two alternatives:
+- A free cloud server: it uploads users' songs, depends on free-tier limits, and the owner said nothing leaves the PC.
+- Keeping PC-only analysis: that breaks "no prerequisites".
+
+## Work, in order (the ledger)
+
+Tick an item when it lands. One loop iteration takes the next unticked item.
+
+- [ ] **R0 Survey.**
+  - Read the compliance repo and note every rule that applies.
+  - List every feature, its prerequisite today and its public-user path, in `docs/public-release/FEATURES.md`.
+- [ ] **R1 On-device analysis, core.**
+  - Write a TS package `analysis/` with beats, downbeats, tempo, key, loudness and sections, tested on synthetic click tracks and sweeps.
+- [ ] **R2 On-device analysis, jumps and mix cues.**
+  - Add jump candidates and portal cues in the TS package.
+  - Write a comparison report against the Python bundles for 20 songs.
+- [ ] **R3 Website for anyone.**
+  - First run: pick a music folder, using the File System Access API, with a file-picker fallback for other browsers.
+  - Analysis runs in the background with progress, and the app plays plainly until a song's analysis is ready.
+  - Covers and lyrics are fetched from the browser.
+  - Add a privacy page.
+  - The build serves from the static `dist/`.
+- [ ] **R4 Gemini lock.**
+  - Add a settings panel: "Use your own Gemini key" (stored locally, tested with one call) and "Sign in with Google" (needs the owner's OAuth client id; stubbed until then).
+  - Features without a key show a locked state, not an error.
+- [ ] **R5 Android for anyone.**
+  - Run the same analysis on the phone.
+  - Ask for music with `READ_MEDIA_AUDIO` / the folder picker.
+  - Play Store readiness: target SDK, foreground service type declaration, permissions rationale, data-safety answers, privacy policy, store listing text, and an `aab` build config with a placeholder for the owner's upload key.
+  - Check it against the compliance repo.
+- [ ] **R6 Scout new features.**
+  - Run the scout method and write cards in `docs/features/`, ranked.
+- [ ] **R7 Build the top 1–2 features** behind a toggle, with tests.
+- [ ] **R8 Final review** by a fresh reviewer. Fix what is Critical or Important, then write the morning report `docs/public-release/MORNING.md`: what works, what is left, the commits to push, and what the owner must do (Play Console, upload key, OAuth client).
+
+## Left to the builder
+
+- Exact DSP algorithms.
+- The on-device model choice, after a licence check.
+- UI details, which follow the existing daylight room design.
