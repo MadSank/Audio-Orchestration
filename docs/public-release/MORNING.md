@@ -56,7 +56,7 @@ The overnight plan is in `docs/superpowers/specs/2026-12-07-public-release-desig
 - **Fit to length** reaches about 85 % of songs within 5 % of a target. Songs with no jump points can't be fitted. Nobody has listened to the seams in an exported file yet.
 - **End on time** isn't on the phone and has no helmet gesture.
 - **End on time** now accepts landing up to 6 % off when 3 % finds nothing (R11), so a 5-minute timer may end about 18 s late. Say if you'd rather it refused.
-- **Possible clipping (found in experiment 01):** a rendered 15-minute station walk peaked at 1.11, over full scale. Each song is turned up to -14 LUFS (up to +10 dB) with nothing after it to catch the peaks. The live players may clip the same way on loud, peaky songs; not yet checked. See `experiments/01-station-mix/README.md`.
+- **Clipping on the website, fixed (R14):** each song is turned to -14 LUFS with up to +10 dB, and nothing caught the peaks: 15 of 150 songs went over full scale (worst 1.47, experiment 03). The website now has the phone's soft limiter, the same curve, so the two match; songs below 0.9 are untouched. The PC renderer (eval clips, experiment 01) still has none.
 - **A slip in my browser checks (R11):** once, after a code change reloaded the page, a song played out loud for a few seconds before I muted it again. Sorry if it woke you.
 
 ## The final review

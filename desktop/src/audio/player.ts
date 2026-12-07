@@ -5,6 +5,7 @@ import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
 import { MixWalk, Seams, type Move } from "../core/mixWalk";
 import { Rng } from "../core/rng";
+import { LIMIT_RANGE, limitCurve } from "./limiter";
 import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
 import { pickedFirst } from "../core/picked";
@@ -126,7 +127,13 @@ export class Player {
   private wantPlaying = false; // what the owner asked for; the browser may suspend audio on its own
 
   constructor() {
-    this.master.connect(this.ctx.destination);
+    // The phone's soft limiter after everything (experiments/03): a boosted song's peaks bend
+    // under full scale instead of clipping. Unchanged below 0.9.
+    const pre = this.ctx.createGain();
+    pre.gain.value = 1 / LIMIT_RANGE;
+    const limiter = this.ctx.createWaveShaper();
+    limiter.curve = limitCurve();
+    this.master.connect(pre).connect(limiter).connect(this.ctx.destination);
     this.timer = window.setInterval(() => this.tick(), 50);
     this.ctx.onstatechange = () => {
       // Suspended by the browser, not by Pause (a hidden pane, a device change): carry on.
