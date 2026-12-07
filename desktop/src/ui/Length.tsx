@@ -33,7 +33,10 @@ export function LengthPanel({ player }: { player: Player }) {
   const [text, setText] = useState("1:30");
   // The plan with the song it was made for: another song may be playing by the time of Save.
   const [planned, setPlanned] = useState<{ plan: LengthPlan; file: string } | null>(null);
-  const [note, setNote] = useState("");
+  // A note belongs to its song too: "X can't end near then" must not stay up for the next song.
+  const [noted, setNoted] = useState<{ text: string; file: string | null }>({ text: "", file: null });
+  const setNote = (text: string) => setNoted({ text, file: player.currentFile ?? null });
+  const note = noted.file === (player.currentFile ?? null) ? noted.text : "";
   const [busy, setBusy] = useState(false);
   const endsAt = player.state().endsAt;
   const plan = planned && planned.file === player.currentFile ? planned.plan : null;

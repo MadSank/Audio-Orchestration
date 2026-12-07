@@ -5,8 +5,8 @@ import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
 import { MixWalk, Seams, type Move } from "../core/mixWalk";
 import { Rng } from "../core/rng";
-import { EndOnTime } from "../core/endOnTime";
-import { planLength, type LengthPlan } from "../core/fit";
+import { EndOnTime, endPlan } from "../core/endOnTime";
+import type { LengthPlan } from "../core/fit";
 import { pickedFirst } from "../core/picked";
 import type { Library, Track } from "./library";
 import { Plans } from "./plans";
@@ -449,7 +449,7 @@ export class Player {
     if (boundary < 1 || boundary >= n) return null;
     const lead = L.barT[boundary] - pos;
     const remaining = seconds - lead;
-    const plan = planLength(L.barT, L.bundle.jumps, remaining, boundary, Math.max(0.03 * remaining, (L.barT[boundary + 1] - L.barT[boundary]) / 2));
+    const plan = endPlan(L.barT, L.bundle.jumps, remaining, boundary);
     if (!plan) return null;
     if (this.pending) this.cancelPending(); // a Forever jump already scheduled for that downbeat
     this.lastBar = boundary - 1;

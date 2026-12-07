@@ -55,6 +55,8 @@ The overnight plan is in `docs/superpowers/specs/2026-12-07-public-release-desig
 - **Analysis weak spots:** a tempo sometimes comes out halved (that song then gets no jumps); key agreement with the PC is 12 of 20 exact; the web finds fewer portals than the PC.
 - **Fit to length** reaches about 85 % of songs within 5 % of a target. Songs with no jump points can't be fitted. Nobody has listened to the seams in an exported file yet.
 - **End on time** isn't on the phone and has no helmet gesture.
+- **End on time** now accepts landing up to 6 % off when 3 % finds nothing (R11), so a 5-minute timer may end about 18 s late. Say if you'd rather it refused.
+- **A slip in my browser checks (R11):** once, after a code change reloaded the page, a song played out loud for a few seconds before I muted it again. Sorry if it woke you.
 
 ## The final review
 

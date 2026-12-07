@@ -1,6 +1,16 @@
-import type { LengthPlan } from "./fit";
+import type { Jump } from "./bundle";
+import { planLength, type LengthPlan } from "./fit";
 
 export type EndStep = { kind: "play" } | { kind: "jump"; toBar: number; label: string } | { kind: "end" } | { kind: "lost" };
+
+/**
+ * The plan for End on time: `remaining` seconds from bar `boundary` to the real ending. Within 3 %
+ * (at least half a bar) when it can; a timer would rather end 6 % off on the music than not at all.
+ */
+export function endPlan(barT: number[], jumps: Jump[], remaining: number, boundary: number): LengthPlan | null {
+  const halfBar = (barT[boundary + 1] - barT[boundary]) / 2;
+  return planLength(barT, jumps, remaining, boundary, Math.max(0.03 * remaining, halfBar)) ?? planLength(barT, jumps, remaining, boundary, Math.max(0.06 * remaining, halfBar));
+}
 
 /**
  * End on time (docs/features/02): follows a LengthPlan made from the bar about to play, asked one
