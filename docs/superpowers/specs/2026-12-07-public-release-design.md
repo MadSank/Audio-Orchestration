@@ -43,7 +43,7 @@ I rejected two alternatives:
 
 Tick an item when it lands. One loop iteration takes the next unticked item.
 
-- [ ] **R0 Survey.**
+- [x] **R0 Survey.** (2026-12-07: see `docs/public-release/FEATURES.md`. The phone already analyses on the device with `Lite.kt`; the web ports `lite.py`.)
   - Read the compliance repo and note every rule that applies.
   - List every feature, its prerequisite today and its public-user path, in `docs/public-release/FEATURES.md`.
 - [ ] **R0b Licence and privacy scrub.**
@@ -51,7 +51,7 @@ Tick an item when it lands. One loop iteration takes the next unticked item.
   - Scan the working tree for personal details: name, email, home paths, music paths, library CSVs and reports, song names in tests or fixtures.
   - Move personal content out of tracked files, or into git-ignored files.
   - Report what is already in old git history. Rewriting history is the owner's call; don't do it.
-- [ ] **R1 On-device analysis, core.**
+- [ ] **R1 On-device analysis, core.** (Port `engine/saics/lite.py` to TS with onnxruntime-web and the same `beat_small.onnx`; check it against Lite's golden values in `engine/tests/golden/lite.json`.)
   - Write a TS package `analysis/` with beats, downbeats, tempo, key, loudness and sections, tested on synthetic click tracks and sweeps.
 - [ ] **R2 On-device analysis, jumps and mix cues.**
   - Add jump candidates and portal cues in the TS package.
