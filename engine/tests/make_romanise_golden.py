@@ -6,7 +6,7 @@ from pathlib import Path
 from saics.lyrics_extras import _indic_to_latin, script_of
 
 HI = ["तुम ही हो", "दिल से", "मेरी जान", "मैंने कहा", "घर में", "रखना है", "काजल", "नहीं", "तू", "जाऊँ", "ज़िंदगी", "दुःख।", "पानी hello"]
-TE = ["గాలి", "నీవు", "ప్రేమ", "వాలుగా", "చందమామ", "అమ్మ"]
+TE = ["గాలి", "నీవు", "ప్రేమ", "వాలుగా", "చందమామ", "అమ్మ", "వాలుగా, అమ్మా!"]
 out = {
     "hi": [[t, _indic_to_latin(t, "hi")] for t in HI],
     "te": [[t, _indic_to_latin(t, "te")] for t in TE],

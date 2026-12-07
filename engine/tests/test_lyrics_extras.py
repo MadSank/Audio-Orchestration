@@ -350,3 +350,9 @@ def test_an_extras_file_deleted_by_hand_is_made_again(tmp_path):
     (d / "a1.en.lrc").unlink()
     make_extras(tmp_path, ask=FakeGemini(), backup=fake_backup, log=lambda *_: None)
     assert (d / "a1.en.lrc").exists()
+
+
+def test_telugu_long_a_at_the_end_is_short_before_punctuation_too():
+    from saics.lyrics_extras import _indic_to_latin
+
+    assert _indic_to_latin("వాలుగా, వాలుగా", "te") == "vaaluga, vaaluga"

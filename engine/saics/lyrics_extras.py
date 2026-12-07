@@ -410,7 +410,7 @@ def _indic_to_latin(line: str, lang: str) -> str:
             words.append(_hindi_word(units))
         else:  # Telugu keeps every a; a long a at the end is written short (vaaluga)
             r = "".join(u["c"] + ("a" if u["v"] is None else u["v"]) + u["coda"] for u in units)
-            words.append(re.sub(r"aa$", "a", r))
+            words.append(re.sub(r"aa(?=[^a-z]*$)", "a", r))
     return " ".join(words)
 
 

@@ -10,12 +10,14 @@ export interface LrcLine {
 
 const STAMP = /^\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]/;
 const OFFSET = /^\s*\[offset:\s*([+-]?\d+)\s*\]/im;
+/** Enhanced LRC: a stamp before each word, `<00:01.50>`. The line shows without them. */
+const WORD_STAMP = /<\d+:\d{1,2}(?:[.:]\d{1,3})?>/g;
 
 export function parseLrc(text: string): LrcLine[] {
   const m = OFFSET.exec(text);
   const shift = m ? Number(m[1]) / 1000 : 0;
   const out: LrcLine[] = [];
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of text.split(/\r\n|\r|\n/)) {
     let line = raw.trim();
     const stamps: number[] = [];
     for (let s = STAMP.exec(line); s; s = STAMP.exec(line)) {
@@ -23,7 +25,7 @@ export function parseLrc(text: string): LrcLine[] {
       stamps.push(Number(s[1]) * 60 + Number(s[2]) + Number(frac) / 10 ** frac.length);
       line = line.slice(s[0].length);
     }
-    for (const t of stamps) out.push({ t: Math.round(Math.max(0, t - shift) * 1000) / 1000, line: line.trim() });
+    for (const t of stamps) out.push({ t: Math.round(Math.max(0, t - shift) * 1000) / 1000, line: line.replace(WORD_STAMP, "").replace(/\s+/g, " ").trim() });
   }
   return out.sort((a, b) => a.t - b.t);
 }

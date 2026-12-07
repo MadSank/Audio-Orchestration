@@ -506,3 +506,12 @@ def test_two_different_own_script_lyrics_stay_doubtful():
 
 def test_a_version_label_glued_to_a_japanese_title_is_no_artist():
     assert query_for("Nightcore群青 (Gunjo).mp3")[1] is None
+
+
+def test_parse_lrc_drops_word_stamps_and_reads_lone_cr():
+    from saics.lyrics import parse_lrc
+
+    assert parse_lrc("[00:01.00]<00:01.00>he <00:01.50>llo <00:02.00>\r[00:02.00]b") == [
+        (1.0, "he llo"),
+        (2.0, "b"),
+    ]

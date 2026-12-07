@@ -54,3 +54,14 @@ test("modeLabel", () => {
   expect(modeLabel("en")).toBe("English");
   expect(modeLabel("off")).toBe("Lyrics");
 });
+
+test("old Mac files: lines end in a lone CR", () => {
+  expect(parseLrc("[00:01.00]a\r[00:02.00]b")).toEqual([
+    { t: 1, line: "a" },
+    { t: 2, line: "b" },
+  ]);
+});
+
+test("word-by-word stamps (<mm:ss.xx>) are dropped, the line is kept", () => {
+  expect(parseLrc("[00:01.00]<00:01.00>he <00:01.50>llo <00:02.00>")).toEqual([{ t: 1, line: "he llo" }]);
+});

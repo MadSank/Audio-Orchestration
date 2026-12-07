@@ -121,7 +121,7 @@ export function indicToLatin(line: string, lang: "hi" | "te"): string {
       const us = units(w);
       if (lang === "hi") return hindiWord(us);
       // Telugu keeps every a; a long a at the end is written short (vaaluga)
-      return us.map((u) => u.c + (u.v === null ? "a" : u.v) + u.coda).join("").replace(/aa$/, "a");
+      return us.map((u) => u.c + (u.v === null ? "a" : u.v) + u.coda).join("").replace(/aa(?=[^a-z]*$)/, "a");
     })
     .join(" ");
 }

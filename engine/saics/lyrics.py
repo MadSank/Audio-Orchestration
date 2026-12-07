@@ -33,6 +33,8 @@ FILLER = re.compile(
     re.I,
 )
 OFFSET = re.compile(r"^\s*\[offset:\s*([+-]?\d+)\s*\]", re.I | re.M)
+# Enhanced LRC: a stamp before each word, "<00:01.50>". The line shows without them.
+WORD_STAMP = re.compile(r"<\d+:\d{1,2}(?:[.:]\d{1,3})?>")
 
 
 def parse_lrc(text: str) -> list[tuple[float, str]]:
@@ -49,8 +51,9 @@ def parse_lrc(text: str) -> list[tuple[float, str]]:
             sec = int(s.group(1)) * 60 + int(s.group(2)) + int(frac) / 10 ** len(frac)
             stamps.append(sec)
             line = line[s.end() :]
+        words = " ".join(WORD_STAMP.sub("", line).split())
         for sec in stamps:
-            out.append((round(max(0.0, sec - shift), 3), line.strip()))
+            out.append((round(max(0.0, sec - shift), 3), words))
     out.sort(key=lambda x: x[0])
     return out
 
