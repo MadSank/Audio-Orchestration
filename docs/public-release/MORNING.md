@@ -26,8 +26,8 @@ The overnight plan is in `docs/superpowers/specs/2026-12-07-public-release-desig
 
 ## What you need to do
 
-1. **Decide the commit email before pushing.** Your Gmail address is the author of the earlier commits. The 78 commits on `v6` that aren't on GitHub yet can be re-authored with the no-reply email first (the command is in `docs/public-release/PRIVACY.md`). Commits already on GitHub need a history rewrite; that's your call.
-2. **Push `v6`** when you're happy (78 commits, from `5f356fe` to the last R8 commit). The R-commits are `d1fb96c`, `a329336`, `dc0b390`, `c3df0c0`, `e84828d`, `0b1189d`, `28ecf7e` and `dc43a29`, plus R8.
+1. **Decide the commit email before pushing.** Your Gmail address is the author of the earlier commits. The 80 commits on `v6` that aren't on GitHub yet can be re-authored with the no-reply email first (the command is in `docs/public-release/PRIVACY.md`). Commits already on GitHub need a history rewrite; that's your call.
+2. **Push `v6`** when you're happy (80 commits, from `5f356fe` to the last R8 commit). The R-commits are `d1fb96c`, `a329336`, `dc0b390`, `c3df0c0`, `e84828d`, `0b1189d`, `28ecf7e` and `dc43a29`, plus the two R8 commits.
 3. **Publish the website**: the site goes live from `main` (`.github/workflows/site.yml`). Merging `v6` into `main` and pushing it publishes it. These commits haven't been built by GitHub's runner yet, so watch the first run.
 4. **Play Store**: the Play Console account (USD 25, once), the package name, the upload key, the bundle build, the forms, and a closed test with 12 testers for 14 days. Step by step in `docs/public-release/PLAY_STORE.md`.
 5. **Google sign-in for Gemini** (optional): it needs an OAuth client that only you can create. Until then the button is shown, disabled; the visitor's own key works without it.
