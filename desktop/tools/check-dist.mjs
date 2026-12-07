@@ -13,7 +13,7 @@ const forbidden = [
   ["a Gemini key", /AIza[0-9A-Za-z_-]{30,}/],
 ];
 // Hosts our own code fetches (the rest of the URLs in the bundle are libraries' docs and namespaces).
-const allowedFetch = new Set(["lrclib.net", "itunes.apple.com"]);
+const allowedFetch = new Set(["lrclib.net", "itunes.apple.com", "generativelanguage.googleapis.com"]);
 
 const files = [];
 const walk = (d) => {
@@ -36,7 +36,8 @@ for (const f of files) {
     }
   }
   for (const m of text.matchAll(/fetch\(\s*[`"']https?:\/\/([^/`"'$]+)/g)) fetched.add(m[1]);
-  for (const m of text.matchAll(/[`"']https:\/\/(lrclib\.net|itunes\.apple\.com|[a-z0-9.-]*googleapis\.com|api\.deezer\.com)\//g)) fetched.add(m[1]);
+  // Service hosts named anywhere in the code (an address may be built from a constant).
+  for (const m of text.matchAll(/\b(lrclib\.net|itunes\.apple\.com|[a-z0-9-]+\.googleapis\.com|api\.deezer\.com|[a-z0-9-]+\.firebaseio\.com|(?:www\.)?google-analytics\.com|(?:www\.)?googletagmanager\.com|[a-z0-9-]+\.sentry\.io)\b/g)) fetched.add(m[1]);
 }
 for (const h of fetched) {
   if (!allowedFetch.has(h)) {

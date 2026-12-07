@@ -2,7 +2,18 @@ import { buildGraph, jukeboxIndex, makeWalkSong, type WalkSong } from "../analys
 import type { SongWalk } from "../analysis/pipeline";
 import { parseBundle } from "../core/bundle";
 import type { Source } from "../audio/source";
+import { parseLrc } from "../core/lrc";
+import { indicToLatin, LANG_OF_SCRIPT, scriptOf } from "./romanise";
 import { songId, type SongEntry, type SongStore } from "./store";
+import { toLrc } from "./gemini";
+
+/** Hindi and Telugu lyrics in English letters by the PC's letter rules (null for other songs). */
+function romanByRule(lrc: string): string | null {
+  const lines = parseLrc(lrc);
+  const lang = LANG_OF_SCRIPT[scriptOf(lines.map((l) => l.line).join("\n"))];
+  if (lang !== "hi" && lang !== "te") return null;
+  return toLrc(lines.map((l) => ({ t: l.t, text: /^[\x20-\x7e]*$/.test(l.line) ? l.line : indicToLatin(l.line, lang) })));
+}
 
 /** A source that can say how big a file is (to tell a song apart from an edited copy). */
 export interface SizedSource extends Source {
@@ -54,6 +65,19 @@ export class LocalSource implements Source {
     this.byFile.set(e.file, e);
     this.byId.set(e.id, e);
     if (e.walk) this.derived = null;
+  }
+
+  entryById(id: string): SongEntry | undefined {
+    return this.current(id);
+  }
+
+  /** Keeps Gemini's romanised and English lyrics for a song. */
+  async saveExtras(id: string, roman: string, en: string): Promise<void> {
+    const e = this.current(id);
+    if (!e) return;
+    const next = { ...e, roman, en };
+    await this.store.put(next);
+    this.remember(next);
   }
 
   entry(file: string): SongEntry | undefined {
@@ -108,8 +132,13 @@ export class LocalSource implements Source {
     }
     let m = /^tracks\/([0-9a-f]+)\.json$/.exec(p);
     if (m) return this.current(m[1])?.bundle ?? null;
-    m = /^lyrics\/([0-9a-f]+)\.lrc$/.exec(p);
-    if (m) return this.current(m[1])?.lyrics ?? null;
+    m = /^lyrics\/([0-9a-f]+)(\.roman|\.en)?\.lrc$/.exec(p);
+    if (m) {
+      const e = this.current(m[1]);
+      if (!m[2]) return e?.lyrics ?? null;
+      if (m[2] === ".en") return e?.en ?? null;
+      return e?.roman ?? (e?.lyrics ? romanByRule(e.lyrics) : null);
+    }
     return null; // overrides and the rest: none in a plain folder
   }
 

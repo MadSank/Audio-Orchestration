@@ -14,6 +14,8 @@ export interface SongEntry {
   skipped?: string; // why it wasn't analysed (too short, couldn't decode)
   cover?: Blob | null; // null: looked, found nothing
   lyrics?: string | null; // synced LRC; null: looked, found nothing
+  roman?: string; // the lyrics in English letters, from Gemini with the visitor's key
+  en?: string; // their meaning in English, from Gemini with the visitor's key
 }
 
 export interface SongStore {

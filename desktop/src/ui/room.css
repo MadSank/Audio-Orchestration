@@ -223,3 +223,22 @@
   position: absolute; left: 16px; bottom: 16px; z-index: 9; margin: 0; padding: 8px 14px; border-radius: 999px;
   background: var(--card); color: var(--ink-dim); font-size: 12px; box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.4);
 }
+
+/* Gemini, locked behind the visitor's own key (Gemini.tsx) */
+.gemini-button {
+  appearance: none; border: 0; cursor: pointer; position: absolute; top: 16px; right: 66px; z-index: 9; height: 40px; padding: 0 16px;
+  border-radius: 999px; background: var(--card); color: var(--ink); font: 700 15px var(--narrow);
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.4); transition: background-color 0.12s;
+}
+.gemini-button:hover { background: var(--wall); }
+.gemini-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.gemini { display: flex; flex-direction: column; gap: 14px; padding-right: 30px; }
+.gemini h2 { margin: 0; font-size: 30px; }
+.gemini p { margin: 0; line-height: 1.5; color: var(--ink-dim); }
+.gemini-actions { display: flex; gap: 22px; flex-wrap: wrap; align-items: baseline; }
+.gemini-key { display: flex; flex-direction: column; gap: 8px; }
+.gemini-key input {
+  font: 15px var(--mono); padding: 9px 11px; border-radius: 8px; border: 1px solid var(--groove); background: var(--wall); color: var(--ink);
+}
+.gemini-key input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.lyric-lock { position: absolute; left: 0; bottom: 0; margin: 0; font-size: 14px; }

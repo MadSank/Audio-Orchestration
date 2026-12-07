@@ -62,7 +62,7 @@ Tick an item when it lands. One loop iteration takes the next unticked item.
   - Covers and lyrics are fetched from the browser.
   - Add a privacy page.
   - The build serves from the static `dist/`.
-- [ ] **R4 Gemini lock.**
+- [x] **R4 Gemini lock.** (2026-12-08: `desktop/src/web/gemini.ts` and `romanise.ts`, `ui/Gemini.tsx`. There is a "Gemini" button next to "?". The visitor's key is checked with one call that sends no lyrics, kept only in localStorage, sent only to generativelanguage.googleapis.com in a header, and "Forget my key" removes it and the consent. Under the lyrics of a Hindi, Telugu or Japanese song, the visitor sees "English lyrics: add your Gemini key" (locked), or "English lyrics with Gemini". The first use asks for consent, naming the song and the data. Gemini writes the romanised and English forms with the PC's prompt (two tries), and they are stored with the song. Hindi and Telugu get romanised lyrics by the PC's spelling rules for everyone, without a key; they match `romanise_web.json`. Japanese romanisation needs Gemini. "Sign in with Google" is shown, disabled, until the owner makes an OAuth client. The build check now finds service hosts anywhere in the code. Checked in the browser: a made-up key is refused by Google with a plain message and isn't saved. Not done: the Gemini jump judge on the device; translation for folders the PC analysed, which bring their own forms; checking the lock state against a real Hindi song in the preview.)
   - Add a settings panel: "Use your own Gemini key" (stored locally, tested with one call) and "Sign in with Google" (needs the owner's OAuth client id; stubbed until then).
   - Features without a key show a locked state, not an error.
 - [ ] **R5 Android for anyone.**

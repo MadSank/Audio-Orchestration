@@ -4,6 +4,9 @@ import { LocalSource, type SizedSource } from "../web/local";
 import { lookOnline } from "../web/online";
 import { runQueue } from "../web/queue";
 import { IdbStore } from "../web/store";
+import { geminiKey, GeminiError, hasConsent, lyricLang, translateLyrics } from "../web/gemini";
+import { GeminiPanel } from "./Gemini";
+import { forgetLyrics } from "./Lyrics";
 import { bindKeys } from "../audio/keys";
 import { loadLibrary, type Library } from "../audio/library";
 import { Player } from "../audio/player";
@@ -98,7 +101,45 @@ export function App() {
   useEffect(() => bindKeys(player), []);
   const [, setTick] = useState(0);
   const [wall, setWall] = useState(false); // the cubby wall of every song, to the right of the room
-  const [panel, setPanel] = useState<"plan" | "keys" | null>(null); // a light panel over the room
+  const [panel, setPanel] = useState<"plan" | "keys" | "gemini" | null>(null); // a light panel over the room
+  // Gemini lyrics: the song waiting for a key or consent, and each song's state while translating.
+  const [asking, setAsking] = useState<{ id: string; title: string } | null>(null);
+  const [english, setEnglish] = useState<Record<string, string>>({});
+  const [lyricsVersion, setLyricsVersion] = useState(0);
+  const translate = useCallback(async (id: string) => {
+    const local = lib?.source instanceof LocalSource ? lib.source : null;
+    const lrc = local?.entryById(id)?.lyrics;
+    const key = geminiKey();
+    if (!local || !lrc || !key) return;
+    setEnglish((m) => ({ ...m, [id]: "working" }));
+    try {
+      const out = await translateLyrics(lrc, key, (url, init) => fetch(url, init));
+      await local.saveExtras(id, out.roman, out.en);
+      forgetLyrics(id);
+      setLyricsVersion((v) => v + 1);
+      setEnglish((m) => ({ ...m, [id]: "" }));
+    } catch (e) {
+      setEnglish((m) => ({ ...m, [id]: e instanceof GeminiError ? e.message : "Gemini couldn't translate this song." }));
+    }
+  }, [lib]);
+  const englishState = useCallback(
+    (id: string): string | null => {
+      if (!(lib?.source instanceof LocalSource)) return null; // a PC folder brings its own
+      const lrc = lib.source.entryById(id)?.lyrics;
+      if (!lrc || !lyricLang(lrc)) return null;
+      if (english[id] !== undefined) return english[id] || null;
+      return geminiKey() ? "ready" : "locked";
+    },
+    [lib, english],
+  );
+  const onEnglish = useCallback(
+    (id: string, title: string) => {
+      if (geminiKey() && hasConsent()) return void translate(id);
+      setAsking({ id, title });
+      setPanel("gemini");
+    },
+    [translate],
+  );
   useEffect(() => {
     const back = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -176,7 +217,8 @@ export function App() {
       <div className="stage">
         <div className={`strip${wall ? " at-wall" : ""}`}>
           <div className="panel" inert={wall}>
-            <Room player={player} lib={lib} onMore={() => setWall(true)} onPlan={() => setPanel("plan")} />
+            <Room player={player} lib={lib} onMore={() => setWall(true)} onPlan={() => setPanel("plan")}
+              english={englishState} onEnglish={onEnglish} lyricsVersion={lyricsVersion} />
           </div>
           <div className="panel" inert={!wall}>
             <CubbyWall player={player} lib={lib} active={wall} onBack={() => setWall(false)} />
@@ -188,10 +230,26 @@ export function App() {
           Listening to your songs: {progress.done} of {progress.total}
         </p>
       ) : null}
+      <button className="gemini-button" onClick={() => (setAsking(null), setPanel(panel === "gemini" ? null : "gemini"))} aria-expanded={panel === "gemini"}>
+        Gemini
+      </button>
       <button className="keys-button" onClick={() => setPanel(panel === "keys" ? null : "keys")} aria-expanded={panel === "keys"} aria-label="Keys">?</button>
       {panel ? (
-        <aside className={`light-panel${panel === "keys" ? " short" : ""}`} aria-label={panel === "plan" ? "Plan the Jukebox" : "Keys"}>
-          {panel === "plan" ? (
+        <aside className={`light-panel${panel !== "plan" ? " short" : ""}`} aria-label={panel === "plan" ? "Plan the Jukebox" : panel === "gemini" ? "Gemini" : "Keys"}>
+          {panel === "gemini" ? (
+            <>
+              <button className="panel-close" onClick={() => setPanel(null)} aria-label="Close">×</button>
+              <GeminiPanel
+                asking={asking?.title ?? null}
+                onClose={() => setPanel(null)}
+                onAgree={() => {
+                  if (asking) void translate(asking.id);
+                  setAsking(null);
+                  setPanel(null);
+                }}
+              />
+            </>
+          ) : panel === "plan" ? (
             <Plan player={player} tracks={lib.tracks} graph={lib.graph} onClose={() => setPanel(null)} />
           ) : (
             <>

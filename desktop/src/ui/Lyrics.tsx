@@ -5,6 +5,11 @@ import { LYRIC_KINDS, lineAt, lyricFile, parseLrc, type LrcLine, type LyricKind 
 type Forms = Partial<Record<LyricKind, LrcLine[]>>;
 const cache = new Map<string, Forms>(); // track id -> the forms it has (none: an empty object)
 
+/** A song's lyric forms changed (Gemini made new ones): read them again. */
+export function forgetLyrics(trackId: string): void {
+  cache.delete(trackId);
+}
+
 async function load(source: Source, trackId: string): Promise<Forms> {
   const forms: Forms = {};
   await Promise.all(
@@ -24,8 +29,9 @@ async function load(source: Source, trackId: string): Promise<Forms> {
  * forms the song has, so the toggle can skip the rest. The line comes from the song position on
  * every update (4 times a second), so Forever jumps and turning the record move it either way.
  */
-export function Lyrics({ trackId, position, source, mode, onKinds }: {
+export function Lyrics({ trackId, position, source, mode, onKinds, version = 0 }: {
   trackId: string | null;
+  version?: number; // bumped when a song gains lyric forms
   position: () => number;
   source: Source;
   mode: LyricKind;
@@ -47,7 +53,7 @@ export function Lyrics({ trackId, position, source, mode, onKinds }: {
     return () => {
       live = false;
     };
-  }, [trackId, source]);
+  }, [trackId, source, version]);
 
   useEffect(() => {
     onKinds?.(new Set(Object.keys(forms) as LyricKind[]));

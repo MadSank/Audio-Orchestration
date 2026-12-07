@@ -4,6 +4,7 @@ import type { Player, PlayerEvent } from "../audio/player";
 import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../core/lrc";
 import { armAngle, coverFileFor, fitCover, parseCoverIndex, sleeveColour, toScreen, type Fit } from "../core/room";
 import { Lyrics } from "./Lyrics";
+import { LyricsLock } from "./Gemini";
 import { displayName, versionLabel } from "./names";
 import { useTurntable } from "./Turntable";
 import { Shelf } from "./Shelf";
@@ -115,7 +116,13 @@ function hungFor(t: Track | null): Hung {
   return { key: t?.file ?? "", track: t, title: name, colour: sleeveColour(t?.group || t?.file || "saics") };
 }
 
-export function Room({ player, lib, onMore, onPlan, children }: { player: Player; lib: Library; onMore: () => void; onPlan: () => void; children?: (p: Placed) => ReactNode }) {
+export function Room({ player, lib, onMore, onPlan, children, english, onEnglish, lyricsVersion = 0 }: {
+  player: Player; lib: Library; onMore: () => void; onPlan: () => void; children?: (p: Placed) => ReactNode;
+  /** Gemini English for this song: "locked", "ready", "working", an error, or null (not offered). */
+  english?: (trackId: string) => string | null;
+  onEnglish?: (trackId: string, title: string) => void;
+  lyricsVersion?: number;
+}) {
   const view = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<RoomMap | null>(null);
   const [size, setSize] = useState({ w: 1280, h: 800 });
@@ -247,7 +254,10 @@ export function Room({ player, lib, onMore, onPlan, children }: { player: Player
 
         <div className="lyric-box" style={{ left: lyr.x, top: lyr.y, width: Math.min(lyrW, c.x - lyr.x - 12), height: lyrH, "--ls": `${lyrH / 7.9}px` } as CSSProperties}>
           {lyricMode !== "off" ? (
-            <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} mode={lyricMode} onKinds={setLyricKinds} />
+            <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} mode={lyricMode} onKinds={setLyricKinds} version={lyricsVersion} />
+          ) : null}
+          {lyricMode !== "off" && t?.id && lyricKinds.has("orig") && !lyricKinds.has("en") && english?.(t.id) ? (
+            <LyricsLock state={english(t.id)!} onOpen={() => onEnglish?.(t.id, name.title)} />
           ) : null}
         </div>
 
