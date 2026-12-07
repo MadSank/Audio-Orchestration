@@ -19,6 +19,15 @@ describe("renderPlan", () => {
     for (const i of [3990, 3995, 4000, 4005, 4009]) expect(out[0][i]).toBeCloseTo(0.5, 5);
   });
 
+  it("fades in over a few milliseconds when it starts mid-song (an intro cut), so it doesn't click", () => {
+    const one = [new Float32Array(10_000).fill(0.5)];
+    const cut = renderPlan(one, SR, [[2, 10]], 0.02);
+    expect(cut[0][0]).toBeCloseTo(0);
+    expect(cut[0][100]).toBeCloseTo(0.5);
+    const whole = renderPlan(one, SR, [[0, 10]], 0.02);
+    expect(whole[0][0]).toBeCloseTo(0.5); // from the very start: as it is
+  });
+
   it("applies the song's loudness gain and keeps every channel", () => {
     const out = renderPlan([ramp(4000), ramp(4000)], SR, [[0, 4]], 0.02, 0.5);
     expect(out).toHaveLength(2);

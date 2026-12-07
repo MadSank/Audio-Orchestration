@@ -39,7 +39,7 @@ export async function runQueue(d: QueueDeps): Promise<void> {
   const failed = new Set<string>();
   while (todo.length && !d.stopped?.()) {
     const want = d.first?.();
-    const i = want ? Math.max(0, todo.indexOf(want)) : 0;
+    const i = want && !failed.has(want) ? Math.max(0, todo.indexOf(want)) : 0; // a failed song waits its turn
     const file = todo.splice(i, 1)[0];
     const meta = scanned.get(file);
     if (!meta) continue;
@@ -67,7 +67,7 @@ export async function runQueue(d: QueueDeps): Promise<void> {
           todo.push(file);
           continue;
         }
-        e.skipped = "couldn't analyse";
+        continue; // left for the next visit; its tries count gives up on it at the third
       }
     }
     if (d.online && e && needsOnline(e) && e.bundle) {

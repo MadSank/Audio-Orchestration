@@ -25,6 +25,10 @@ export function renderPlan(channels: Float32Array[], sr: number, segments: [numb
       }
       P += len;
     });
+    if (segments.length && segments[0][0] > 0) {
+      const F = Math.min(total, Math.round(0.008 * sr)); // starts mid-song: 8 ms fade-in, no click
+      for (let i = 0; i < F; i++) out[i] *= i / F;
+    }
     return out;
   });
 }

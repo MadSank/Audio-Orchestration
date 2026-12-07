@@ -20,7 +20,7 @@ function fakeGemini(reply: (prompt: string) => string, status = 200) {
   const post: Post = async (url, init) => {
     const prompt = JSON.parse(init.body).contents[0].parts[0].text as string;
     sent.push({ url, headers: init.headers, prompt });
-    return { ok: status === 200, status, json: async () => (status === 200 ? { candidates: [{ content: { parts: [{ text: reply(prompt) }] } }] } : { error: { message: "no" } }) };
+    return { ok: status === 200, status, json: async () => (status === 200 ? { candidates: [{ content: { parts: [{ text: reply(prompt) }] } }] } : { error: { status: "INVALID_ARGUMENT", message: "API key not valid. Please pass a valid API key." } }) };
   };
   return { post, sent };
 }
@@ -62,6 +62,13 @@ describe("the visitor's own Gemini key", () => {
   it("explains a refused key and a used-up quota in plain words", async () => {
     await expect(ask("bad", "x", fakeGemini(() => "", 400).post)).rejects.toThrow("didn't accept that key");
     await expect(ask("k", "x", fakeGemini(() => "", 429).post)).rejects.toThrow("quota");
+  });
+
+  it("doesn't blame the key for a 400 that is about the request", async () => {
+    const post: Post = async () => ({ ok: false, status: 400, json: async () => ({ error: { status: "INVALID_ARGUMENT", message: "Request payload size exceeds the limit" } }) });
+    const err = (await ask("k", "x", post).catch((e: Error) => e)) as Error;
+    expect(err.message).not.toContain("key");
+    expect(err.message).toContain("Request payload size exceeds the limit");
   });
 });
 

@@ -56,7 +56,7 @@ if (/usesCleartextTraffic="true"/.test(merged)) fail("CLEARTEXT", "the release m
 if (!/android\.enableMinifyInReleaseBuilds=true/.test(read("android/gradle.properties")) && !/minifyEnabled\s+true/.test(read("android/app/build.gradle"))) warn("R8", "release builds aren't minified (android.enableMinifyInReleaseBuilds)");
 
 // 5. Signing: never the debug key on Play.
-if (!/SAICS_UPLOAD_STORE_FILE/.test(read("android/app/build.gradle"))) fail("SIGNING", "the release build has no upload-key signing (plugins/withReleaseSigning.js)");
+if (!/signingConfig project\.hasProperty\('SAICS_UPLOAD_STORE_FILE'\) \? signingConfigs\.release/.test(read("android/app/build.gradle"))) fail("SIGNING", "the release build isn't signed with the upload key (plugins/withReleaseSigning.js)");
 
 // 6. 64-bit native code alongside 32-bit.
 const abis = /reactNativeArchitectures=(.*)/.exec(read("android/gradle.properties"))?.[1] ?? "";

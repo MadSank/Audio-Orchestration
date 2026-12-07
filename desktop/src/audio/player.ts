@@ -555,6 +555,7 @@ export class Player {
       return;
     }
     if (this.live?.loaded !== L || this.pending) return;
+    if (this.ending && !now && m.at >= 0) return; // End on time took over while this song loaded; a Next still goes
     const early = Seams.earlyMs(m.kind, m.toBar) / 1000;
     const land = N.barT && m.toBar > 0 ? N.barT[Math.min(m.toBar, N.barT.length - 2)] + m.offsetMs / 1000 + early : 0;
     let when: number;
@@ -784,7 +785,7 @@ export class Player {
     this.foreverSetting.toggle();
     if (this.mix) this.mix.forever = this.forever;
     if (this.juke) this.juke.forever = this.forever;
-    if (!this.forever && this.pending?.why === "jump") this.cancelPending();
+    if (!this.forever && this.pending?.why === "jump" && !this.ending) this.cancelPending(); // End on time's jumps stay
     localStorage.setItem("saics.forever", String(this.foreverSetting.saved));
     // Re-enter the walk so the change counts from the next bar.
     const L = this.live?.loaded;

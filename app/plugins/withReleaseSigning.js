@@ -32,6 +32,10 @@ module.exports = function withReleaseSigning(config) {
       /(release \{\n(\s*)\/\/ Caution![^\n]*\n[^\n]*\n\s*)signingConfig signingConfigs\.debug/,
       "$1signingConfig project.hasProperty('SAICS_UPLOAD_STORE_FILE') ? signingConfigs.release : signingConfigs.debug",
     );
+    // Expo's template changed: fail the build rather than ship a debug-signed release.
+    if (!g.includes(MARK) || !g.includes("signingConfig project.hasProperty('SAICS_UPLOAD_STORE_FILE')")) {
+      throw new Error("withReleaseSigning: app/build.gradle no longer looks as expected; update plugins/withReleaseSigning.js");
+    }
     cfg.modResults.contents = g;
     return cfg;
   });

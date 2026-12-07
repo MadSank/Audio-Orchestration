@@ -94,5 +94,9 @@ export function LyricsLock({ state, onOpen }: { state: "locked" | "ready" | "wor
       </button>
     );
   }
-  return <p className="lyric-lock mono">{state}</p>; // an error, in words
+  return (
+    <p className="lyric-lock mono">
+      {state} <button className="word" onClick={onOpen}>Try again</button>
+    </p>
+  ); // an error, in words, and a way to try again
 }

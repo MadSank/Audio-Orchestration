@@ -10,7 +10,7 @@
 4. **Why now.** SAICS has the jump graph on the device; the planner from card 1 does the rest.
 5. **Proxies.** The sleep timer's presence in nearly every player; "sleep music" and "focus music" as large listening categories.
 6. **Scalable.** Runs on the device.
-7. **Gameplan.** In Forever, a "End at…" control: 10, 20, 30 or 60 minutes. On the phone later, reachable by a helmet gesture with a spoken "Ending in 20 minutes".
+7. **Gameplan.** A control in the Length panel: 5, 10, 20 or 30 minutes, with Forever on or off (built in R7). On the phone later, reachable by a helmet gesture with a spoken "Ending in 20 minutes".
 
 ## The gap
 

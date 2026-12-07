@@ -9,9 +9,14 @@ const forbidden = [
   ["the dev server's music endpoint", /__music/],
   ["the dev music setting", /SAICS_MUSIC/],
   ["a Windows home path", /[A-Za-z]:[\\/]+Users[\\/]/i],
-  ["an email address", /[A-Za-z0-9._%+-]+@(?:gmail|outlook|hotmail|yahoo)\.com/i],
+  ["an email address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/],
   ["a Gemini key", /AIza[0-9A-Za-z_-]{30,}/],
 ];
+// Words that must never ship but can't be written here (a name, a user name): a comma-separated
+// list in CHECK_DIST_DENY, set on your own PC only.
+for (const w of (process.env.CHECK_DIST_DENY ?? "").split(",").map((x) => x.trim()).filter(Boolean)) {
+  forbidden.push([`a denied word (CHECK_DIST_DENY)`, { test: (text) => text.toLowerCase().includes(w.toLowerCase()) }]);
+}
 // Hosts our own code fetches (the rest of the URLs in the bundle are libraries' docs and namespaces).
 const allowedFetch = new Set(["lrclib.net", "itunes.apple.com", "generativelanguage.googleapis.com"]);
 

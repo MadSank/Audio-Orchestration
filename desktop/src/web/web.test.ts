@@ -106,7 +106,37 @@ describe("a plain folder analysed in the browser", () => {
     });
     expect(tries).toEqual({ a: 2, b: 2 });
     expect(local.entry("a.mp3")?.bundle).toBeTruthy();
-    expect(local.entry("b.mp3")?.skipped).toBe("couldn't analyse");
+    // A bad visit (a busy worker, a file being copied) isn't the song's fault: the next visit tries again.
+    expect(local.entry("b.mp3")?.skipped).toBeUndefined();
+  });
+
+  it("puts a failed song at the back even when it's the one playing", async () => {
+    const store = new MemoryStore();
+    const src = folder({ "a.mp3": 1, "b.mp3": 2 });
+    const local = new LocalSource(src, store);
+    await local.scan();
+    let n = 0;
+    await runQueue({
+      local, store, online: null, onSong: () => {}, first: () => "a.mp3",
+      analyse: async () => (n++ === 0 ? Promise.reject(new Error("busy")) : { ok: false, skipped: "x" }),
+    });
+    expect(src.reads).toEqual(["a.mp3", "b.mp3", "a.mp3"]);
+  });
+
+  it("gives up on a song that fails on three visits", async () => {
+    const store = new MemoryStore();
+    let calls = 0;
+    const visit = async () => {
+      const local = new LocalSource(folder({ "b.mp3": 2 }), store);
+      await local.scan();
+      await runQueue({ local, store, online: null, onSong: () => {}, analyse: async () => (calls++, Promise.reject(new Error("bad file"))) });
+      return local;
+    };
+    await visit();
+    await visit();
+    const third = await visit();
+    expect(calls).toBe(4); // two tries on each of the first two visits, none on the third
+    expect(third.entry("b.mp3")?.skipped).toBe("couldn't analyse");
   });
 
   it("gives up on a song that brought the page down twice, instead of crashing on every visit", async () => {

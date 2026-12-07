@@ -39,9 +39,12 @@ export async function ask(key: string, prompt: string, post: Post, json = false)
   } catch {
     throw new GeminiError("Gemini can't be reached. Check the connection.");
   }
-  const body = (await r.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[]; error?: { message?: string } } | null;
+  const body = (await r.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[]; error?: { message?: string; status?: string } } | null;
   if (!r.ok) {
-    if (r.status === 400 || r.status === 401 || r.status === 403) throw new GeminiError("Gemini didn't accept that key.");
+    const msg = body?.error?.message ?? "";
+    const keyProblem = r.status === 401 || r.status === 403 || (r.status === 400 && /api key/i.test(msg));
+    if (keyProblem) throw new GeminiError("Gemini didn't accept that key.");
+    if (r.status === 400) throw new GeminiError(`Gemini couldn't do that: ${msg || "a bad request"}.`);
     if (r.status === 429) throw new GeminiError("This key has used up its Gemini quota for now.");
     throw new GeminiError(body?.error?.message ?? `Gemini answered ${r.status}.`);
   }
