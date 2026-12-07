@@ -60,11 +60,19 @@ export class FolderSource implements Source {
     const walk = async (dir: FileSystemDirectoryHandle, prefix: string) => {
       for await (const [name, h] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
         if (name.startsWith(".") || name === "_set_aside") continue;
-        if (h.kind === "directory") await walk(h as FileSystemDirectoryHandle, `${prefix}${name}/`);
-        else if (AUDIO.test(name)) out.push(prefix + name);
+        if (h.kind !== "directory") {
+          if (AUDIO.test(name)) out.push(prefix + name);
+          continue;
+        }
+        // A folder no program may open (a drive's System Volume Information) is skipped, not fatal.
+        await walk(h as FileSystemDirectoryHandle, `${prefix}${name}/`).catch(() => undefined);
       }
     };
-    await walk(this.root, "");
+    try {
+      await walk(this.root, "");
+    } catch {
+      throw new Error(`The folder "${this.root.name}" can't be read any more: it may have been moved, deleted or unplugged. Choose it again.`);
+    }
     return out;
   }
 }

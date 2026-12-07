@@ -162,7 +162,15 @@ export function App() {
           <p>SAICS listens to every song once, here in your browser, then plays them as endless loops and mixes. Your songs never leave this computer and are never changed.</p>
           <div style={{ display: "flex", gap: 30, flexWrap: "wrap" }}>
             {remembered ? (
-              <button className="word on" disabled={busy} onClick={async () => (await canRead(remembered, true)) && open(new FolderSource(remembered))}>
+              <button
+                className="word on"
+                disabled={busy}
+                onClick={async () => {
+                  // Saying no to the browser's question, or a prompt that fails, must say so: not nothing.
+                  if (await canRead(remembered, true).catch(() => false)) void open(new FolderSource(remembered));
+                  else setError(`SAICS needs to read ${remembered.name}. Choose Open again and allow it, or choose another folder.`);
+                }}
+              >
                 Open {remembered.name}
               </button>
             ) : null}
@@ -173,7 +181,7 @@ export function App() {
                 onClick={async () => {
                   const h = await pickFolder();
                   if (!h) return;
-                  await rememberFolder(h);
+                  await rememberFolder(h).catch(() => undefined); // not remembered: still opened now
                   void open(new FolderSource(h));
                 }}
               >
@@ -188,7 +196,11 @@ export function App() {
                   hidden
                   disabled={busy}
                   {...{ webkitdirectory: "" }}
-                  onChange={(e) => e.currentTarget.files?.length && void open(new FilesSource(e.currentTarget.files))}
+                  onChange={(e) => {
+                    const files = e.currentTarget.files;
+                    if (files?.length) void open(new FilesSource(files));
+                    e.currentTarget.value = ""; // choosing the same folder again must work after an error
+                  }}
                 />
               </label>
             )}
