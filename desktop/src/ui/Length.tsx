@@ -7,6 +7,9 @@ import { encodeWav, lengthName, limitPeak, renderPlan } from "../web/export";
 export const LENGTH_TOOLS = "saics.lengthTools";
 export const lengthToolsOn = () => localStorage.getItem(LENGTH_TOOLS) === "true";
 
+/** The longest Fit to length makes: a longer WAV wouldn't fit in a tab's memory twice over. */
+export const MAX_FIT_S = 15 * 60;
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
 /** "1:30", "90" or "1:30.5" as seconds; NaN when it isn't a length. */
@@ -28,10 +31,12 @@ export function fitPlan(barT: number[], jumps: Parameters<typeof planLength>[1],
 export function LengthPanel({ player }: { player: Player }) {
   const src = player.fitSource();
   const [text, setText] = useState("1:30");
-  const [plan, setPlan] = useState<LengthPlan | null>(null);
+  // The plan with the song it was made for: another song may be playing by the time of Save.
+  const [planned, setPlanned] = useState<{ plan: LengthPlan; file: string } | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const endsAt = player.state().endsAt;
+  const plan = planned && planned.file === player.currentFile ? planned.plan : null;
 
   if (!src) {
     return (
@@ -44,9 +49,9 @@ export function LengthPanel({ player }: { player: Player }) {
 
   const fit = () => {
     const target = readLength(text);
-    if (!(target >= 5 && target <= 3600)) return setNote("Type a length like 1:30 (between 5 seconds and an hour).");
+    if (!(target >= 5 && target <= MAX_FIT_S)) return setNote("Type a length like 1:30, between 5 seconds and 15 minutes.");
     const p = fitPlan(src.barT, src.bundle.jumps, src.bundle.sections.map((s) => s.startBar), target);
-    setPlan(p);
+    setPlanned(p && player.currentFile ? { plan: p, file: player.currentFile } : null);
     setNote(p ? "" : `${src.title} can't be made close to ${clock(target)}: it has too few bars that sound alike. Try another length.`);
   };
 
@@ -87,7 +92,7 @@ export function LengthPanel({ player }: { player: Player }) {
       </p>
       <form className="gemini-key" onSubmit={(e) => (e.preventDefault(), fit())}>
         <label htmlFor="fit-length">Fit to length (minutes:seconds)</label>
-        <input id="fit-length" inputMode="decimal" value={text} onChange={(e) => (setText(e.currentTarget.value), setPlan(null))} />
+        <input id="fit-length" inputMode="decimal" value={text} onChange={(e) => (setText(e.currentTarget.value), setPlanned(null))} />
         <div className="gemini-actions">
           <button className="word on">Plan it</button>
           {plan ? <button type="button" className="word" disabled={busy} onClick={save}>Save as WAV</button> : null}

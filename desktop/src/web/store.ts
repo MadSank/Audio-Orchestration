@@ -13,6 +13,7 @@ export interface SongEntry {
   walk?: SongWalk | null;
   skipped?: string; // why it wasn't analysed (too short, couldn't decode)
   cover?: Blob | null; // null: looked, found nothing
+  tries?: number; // analyses started for this file (a crash leaves it counted)
   lyrics?: string | null; // synced LRC; null: looked, found nothing
   roman?: string; // the lyrics in English letters, from Gemini with the visitor's key
   en?: string; // their meaning in English, from Gemini with the visitor's key

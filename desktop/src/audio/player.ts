@@ -119,6 +119,8 @@ export class Player {
 
   private ending: EndOnTime | null = null;
   private endsAt: number | null = null;
+  private stopping: Seg | null = null; // End on time's last stretch: pause when this part reaches the song's end
+  private pausedAt = 0;
   private held = false; // a hand on the record: silent, and the walk waits
   private wantPlaying = false; // what the owner asked for; the browser may suspend audio on its own
 
@@ -159,6 +161,38 @@ export class Player {
       this.mix.blocked = (id) => this.isBad(this.byId.get(id)?.file);
     }
     this.emit();
+  }
+
+  /**
+   * More songs analysed in the background: the same library, with more in it. Keeps the station
+   * (its pool takes in the new songs), Forever, the queue and the song playing, whose walk is
+   * entered again where it is. False in the Jukebox, which plans on the library it started with.
+   */
+  refreshLibrary(lib: Library): boolean {
+    if (this.jukeOn) return false;
+    if (!this.live || !this.lib) {
+      this.setLibrary(lib);
+      return true;
+    }
+    this.lib = lib;
+    this.byId = new Map(lib.tracks.filter((t) => t.id).map((t) => [t.id, t]));
+    const byFile = new Map(lib.tracks.map((t) => [t.file, t]));
+    this.queue = this.queue.map((t) => byFile.get(t.file) ?? t);
+    this.mix = lib.graph ? new MixWalk(lib.graph, new Rng()) : null;
+    if (lib.graph) {
+      this.plans ??= new Plans();
+      this.plans.setLibrary(lib.graph, lib.jukebox);
+    }
+    if (this.mix) {
+      this.mix.forever = this.forever;
+      this.mix.blocked = (id) => this.isBad(this.byId.get(id)?.file);
+      if (this.stationIndex >= 0) this.mix.pool = new Set(this.stationPool(this.stationIndex).map((t) => t.id).filter(Boolean));
+    }
+    this.plan = null;
+    const L = this.live.loaded;
+    if (L.barT) this.reenter(Math.max(0, barAt(L.barT, this.position())));
+    this.emit();
+    return true;
   }
 
   /** The Jukebox is on (its plan holds the library as it was when it started). */
@@ -340,6 +374,10 @@ export class Player {
       this.songStarted(prev, this.live);
     }
     const L = this.live.loaded;
+    if (this.stopping) {
+      if (this.stopping !== this.live) this.letGoOfEnding(); // a seek, Previous or another song: not this ending
+      else if (this.position() >= L.buffer.duration - 0.03) return void this.endReached();
+    }
     if (this.retry && !this.pending) {
       const m = this.retry;
       this.retry = null;
@@ -368,7 +406,7 @@ export class Player {
       } else {
         if (s.kind === "jump") this.scheduleJump(boundary, s.toBar, s.label);
         else if (s.kind === "play") L.walk?.plain(boundary);
-        else this.stopAtEnd(L);
+        else this.stopAtEnd();
         return;
       }
     }
@@ -422,21 +460,28 @@ export class Player {
   }
 
   private letGoOfEnding(): void {
-    if (!this.ending && this.endsAt == null) return;
+    if (!this.ending && !this.stopping && this.endsAt == null) return;
     this.ending = null;
+    this.stopping = null;
     this.endsAt = null;
     this.emit();
   }
 
-  /** The planned ending has come: let the song finish, then pause. */
-  private stopAtEnd(L: Loaded): void {
+  /**
+   * The planned ending has come: the part playing now runs to the song's end, then tick() pauses.
+   * Watched on the audio clock, so a pause holds it, and a seek or another song cancels it.
+   */
+  private stopAtEnd(): void {
     this.ending = null;
-    const ms = Math.max(0, (this.when(L.buffer.duration) - this.ctx.currentTime) * 1000);
-    window.setTimeout(() => {
-      this.endsAt = null;
-      if (this.live?.loaded === L && this.wantPlaying) void this.togglePlay();
-      else this.emit();
-    }, ms + 150);
+    this.stopping = this.live;
+  }
+
+  /** The song ended on time: pause, and be ready to play it again from the top. */
+  private async endReached(): Promise<void> {
+    this.stopping = null;
+    this.endsAt = null;
+    if (this.wantPlaying) await this.togglePlay();
+    this.seek(0);
   }
 
   /** The song playing, for Fit to length: its audio, bars, jumps, sections and loudness gain. */
@@ -596,13 +641,18 @@ export class Player {
   }
 
   /** A station: one version per song, shuffled, walked as an Infinite Ride (a picked song first). */
-  startStation(i: number, picked?: Track): void {
-    if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
-    const all = this.lib.tracks;
+  /** A station's songs: Slowed, Liked or all, analysed ones only when there are any. */
+  private stationPool(i: number): Track[] {
+    const all = this.lib!.tracks;
     let pool = i === 1 ? all.filter((t) => t.version.includes("slowed")) : i === 2 ? all.filter((t) => this.liked.has(t.file)) : all;
     if (!pool.length) pool = all;
     const analysed = pool.filter((t) => t.id);
-    if (analysed.length) pool = analysed;
+    return analysed.length ? analysed : pool;
+  }
+
+  startStation(i: number, picked?: Track): void {
+    if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
+    const pool = this.stationPool(i);
     const groups = new Map<string, Track[]>();
     for (const t of pool) groups.set(t.group || t.file, [...(groups.get(t.group || t.file) ?? []), t]);
     const shuffled = [...groups.values()]
@@ -628,12 +678,15 @@ export class Player {
     const now = this.ctx.currentTime;
     if (this.wantPlaying) {
       this.wantPlaying = false;
+      this.pausedAt = Date.now(); // End on time's clock time moves on by the pause
       g.setValueAtTime(g.value, now);
       g.linearRampToValueAtTime(0, now + 0.1);
       await new Promise((r) => setTimeout(r, 120));
       await this.ctx.suspend();
     } else {
       this.wantPlaying = true;
+      if (this.endsAt != null && this.pausedAt) this.endsAt += Date.now() - this.pausedAt;
+      this.pausedAt = 0;
       await this.ctx.resume();
       g.cancelScheduledValues(this.ctx.currentTime);
       g.setValueAtTime(0, this.ctx.currentTime);

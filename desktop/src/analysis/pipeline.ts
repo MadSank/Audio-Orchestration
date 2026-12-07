@@ -2,8 +2,8 @@ import * as Lite from "./lite";
 import { keyFromChroma, tempoFromBeats } from "./portals";
 
 /** The shortest and longest songs worth analysing, as the phone's LiteAnalyzer. */
-export const MIN_S = 20;
-export const MAX_S = 15 * 60;
+export { MAX_S, MIN_S } from "./limits";
+import { MAX_S, MIN_S } from "./limits";
 
 /** What portals need from a song, kept beside its bundle (see portals.WalkInput). */
 export interface SongWalk { bpm: number; camelot: string; meter: number; stable: boolean; barT: number[]; bars: number[][]; chroma: number[][]; energy: number[]; sections: { start_bar: number; end_bar: number; group: number }[] }

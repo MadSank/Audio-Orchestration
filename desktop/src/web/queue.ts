@@ -8,7 +8,7 @@ export interface QueueDeps {
   /** One song's analysis (analysis/client.analyseFile in the app). */
   analyse(bytes: ArrayBuffer): Promise<AnalyseResult>;
   /** Cover and lyrics, or null to skip looking online. */
-  online: ((file: string, durationS: number) => Promise<{ lyrics: string | null; cover: Blob | null }>) | null;
+  online: ((file: string, durationS: number) => Promise<{ lyrics: string | null | undefined; cover: Blob | null | undefined }>) | null;
   /** A song is done (analysed or skipped). */
   onSong(e: SongEntry): void;
   /** The song to do next if it still needs doing (the one playing), else null. */
@@ -45,7 +45,17 @@ export async function runQueue(d: QueueDeps): Promise<void> {
     if (!meta) continue;
     let e = d.local.entry(file);
     if (!fresh(file, e)) {
-      e = { file, size: meta.size, id: meta.id };
+      // Counted before the work, so a song that takes the page down is given up on after two tries.
+      const tries = (e?.size === meta.size ? (e.tries ?? 0) : 0) + 1;
+      e = { file, size: meta.size, id: meta.id, tries };
+      if (tries > 2) {
+        e.skipped = "couldn't analyse";
+        await d.store.put(e);
+        d.local.remember(e);
+        d.onSong(e);
+        continue;
+      }
+      await d.store.put(e);
       try {
         const r = await d.analyse(await d.local.bytes(file));
         if (r.ok) Object.assign(e, { bundle: r.bundle, walk: r.walk });
@@ -62,7 +72,8 @@ export async function runQueue(d: QueueDeps): Promise<void> {
     }
     if (d.online && e && needsOnline(e) && e.bundle) {
       const found = await d.online(file, lengthOf(e.bundle));
-      e = { ...e, lyrics: found.lyrics, cover: found.cover };
+      // A failed lookup (undefined) keeps what was known and is tried again on a later visit.
+      e = { ...e, lyrics: found.lyrics === undefined ? e.lyrics : found.lyrics, cover: found.cover === undefined ? e.cover : found.cover };
     }
     await d.store.put(e!);
     d.local.remember(e!);

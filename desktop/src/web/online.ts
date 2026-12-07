@@ -91,33 +91,37 @@ export function pickItunes(results: ItunesResult[], title: string, artist: strin
 
 export const art600 = (url: string) => url.replace(/\/\d+x\d+(bb)?\.(jpg|png)$/, "/600x600$1.$2");
 
-/** Lyrics (synced LRC) and a cover for one song; null where nothing surely matches or the lookup failed. */
-export async function lookOnline(file: string, durationS: number, get: Fetch): Promise<{ lyrics: string | null; cover: Blob | null }> {
+/**
+ * Lyrics (synced LRC) and a cover for one song: null where nothing surely matches, undefined where
+ * the lookup failed (offline, blocked, a server error), so it is tried again on a later visit.
+ */
+export async function lookOnline(file: string, durationS: number, get: Fetch): Promise<{ lyrics: string | null | undefined; cover: Blob | null | undefined }> {
   const [title, artist] = queryFor(file);
   if (!title) return { lyrics: null, cover: null };
   const json = async (url: string) => {
     try {
       const r = await get(url);
-      return r.ok ? await r.json() : null;
+      return r.ok ? ((await r.json()) as unknown) : undefined;
     } catch {
-      return null;
+      return undefined;
     }
   };
   const q = new URLSearchParams(artist ? { track_name: title, artist_name: artist } : { q: title });
-  const recs = (await json(`https://lrclib.net/api/search?${q}`)) as LrcRecord[] | null;
-  const lyr = Array.isArray(recs) ? pickLyrics(recs, title, artist, durationS) : null;
+  const recs = (await json(`https://lrclib.net/api/search?${q}`)) as LrcRecord[] | undefined;
+  const lyrics = recs === undefined ? undefined : Array.isArray(recs) ? (pickLyrics(recs, title, artist, durationS)?.syncedLyrics ?? null) : null;
 
   const term = new URLSearchParams({ term: artist ? `${artist} ${title}` : title, entity: "song", limit: "5" });
-  const it = (await json(`https://itunes.apple.com/search?${term}`)) as { results?: ItunesResult[] } | null;
+  const it = (await json(`https://itunes.apple.com/search?${term}`)) as { results?: ItunesResult[] } | undefined;
+  if (it === undefined) return { lyrics, cover: undefined };
   const hit = it?.results ? pickItunes(it.results, title, artist, durationS) : null;
-  let img: Blob | null = null;
+  let img: Blob | null | undefined = null;
   if (hit?.artworkUrl100) {
     try {
       const r = await get(art600(hit.artworkUrl100));
-      img = r.ok ? await r.blob() : null;
+      img = r.ok ? await r.blob() : undefined;
     } catch {
-      img = null;
+      img = undefined;
     }
   }
-  return { lyrics: lyr?.syncedLyrics ?? null, cover: img };
+  return { lyrics, cover: img };
 }

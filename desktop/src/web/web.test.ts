@@ -109,6 +109,27 @@ describe("a plain folder analysed in the browser", () => {
     expect(local.entry("b.mp3")?.skipped).toBe("couldn't analyse");
   });
 
+  it("gives up on a song that brought the page down twice, instead of crashing on every visit", async () => {
+    const store = new MemoryStore();
+    const files = { "huge.mp3": 9 };
+    let calls = 0;
+    const visit = async () => {
+      const local = new LocalSource(folder(files), store);
+      await local.scan();
+      // The tab dies while this song is analysed: the promise never settles.
+      void runQueue({ local, store, online: null, onSong: () => {}, analyse: () => (calls++, new Promise<AnalyseResult>(() => {})) });
+      await new Promise((r) => setTimeout(r, 10));
+      return local;
+    };
+    await visit();
+    await visit();
+    const third = new LocalSource(folder(files), store);
+    await third.scan();
+    await runQueue({ local: third, store, online: null, onSong: () => {}, analyse: () => (calls++, new Promise<AnalyseResult>(() => {})) });
+    expect(calls).toBe(2);
+    expect(third.entry("huge.mp3")?.skipped).toBe("couldn't analyse");
+  });
+
   it("does the song that's playing first", async () => {
     const store = new MemoryStore();
     const src = folder({ "a.mp3": 1, "b.mp3": 2, "c.mp3": 3 });
@@ -116,6 +137,22 @@ describe("a plain folder analysed in the browser", () => {
     await local.scan();
     await runQueue({ local, store, online: null, onSong: () => {}, first: () => "c.mp3", analyse: async () => ({ ok: false, skipped: "x" }) });
     expect(src.reads[0]).toBe("c.mp3");
+  });
+
+  it("looks a song up again on the next visit when the lookup failed, keeping what it found", async () => {
+    const store = new MemoryStore();
+    const local = new LocalSource(folder({ "Artist - Song.mp3": 5 }), store);
+    await local.scan();
+    const analyse = async (): Promise<AnalyseResult> => ({ ok: true, bundle: BUNDLE(48), bpm: 120, jumps: 1, walk: null });
+    let asked = 0;
+    await runQueue({ local, store, onSong: () => {}, analyse, online: async () => (asked++, { lyrics: "[00:01.00]la", cover: undefined }) });
+    const again = new LocalSource(folder({ "Artist - Song.mp3": 5 }), store);
+    await again.scan();
+    await runQueue({ local: again, store, onSong: () => {}, analyse, online: async () => (asked++, { lyrics: undefined, cover: new Blob(["img"]) }) });
+    expect(asked).toBe(2);
+    const e = again.entry("Artist - Song.mp3")!;
+    expect(e.lyrics).toBe("[00:01.00]la");
+    expect(e.cover).toBeTruthy();
   });
 
   it("serves found lyrics and covers under .saics/", async () => {
@@ -168,8 +205,17 @@ describe("covers and lyrics online", () => {
       urls.push(url);
       return { ok: false, status: 404, json: async () => null, blob: async () => new Blob() };
     };
-    expect(await lookOnline("private/folder/Artist - Song.mp3", 200, get)).toEqual({ lyrics: null, cover: null });
+    expect(await lookOnline("private/folder/Artist - Song.mp3", 200, get)).toEqual({ lyrics: undefined, cover: undefined });
     expect(urls.map((u) => new URL(u).host)).toEqual(["lrclib.net", "itunes.apple.com"]);
     for (const u of urls) expect(u).not.toContain("private");
+  });
+
+  it("keeps a failed lookup apart from 'nothing found', so it is tried again later", async () => {
+    const offline: Fetch = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    expect(await lookOnline("Artist - Song.mp3", 200, offline)).toEqual({ lyrics: undefined, cover: undefined });
+    const empty: Fetch = async (url) => ({ ok: true, status: 200, json: async () => (url.includes("lrclib") ? [] : { results: [] }), blob: async () => new Blob() });
+    expect(await lookOnline("Artist - Song.mp3", 200, empty)).toEqual({ lyrics: null, cover: null });
   });
 });

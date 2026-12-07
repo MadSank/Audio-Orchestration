@@ -19,6 +19,7 @@ import { Plan } from "./Plan";
 import "./room.css";
 
 const player = new Player();
+if (import.meta.env.DEV) (window as unknown as { saicsPlayer: Player }).saicsPlayer = player; // checks from the console, development only
 const ONLINE = "saics.online"; // look up covers and lyrics (titles and artists only); on unless turned off
 const canPickFolders = typeof window !== "undefined" && "showDirectoryPicker" in window;
 if (import.meta.env.DEV) (window as unknown as { saics: Player }).saics = player; // for checking from the console
@@ -39,8 +40,7 @@ export function App() {
     const refresh = async () => {
       if (player.inJukebox) return; // the Jukebox plans on the library it started with
       const l = await loadLibrary(local);
-      if (run.current !== me) return;
-      player.setLibrary(l);
+      if (run.current !== me || !player.refreshLibrary(l)) return; // the Jukebox may have started meanwhile
       setLib(l);
       sinceRefresh = 0;
     };
