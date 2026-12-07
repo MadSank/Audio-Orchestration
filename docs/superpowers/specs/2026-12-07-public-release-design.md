@@ -53,7 +53,7 @@ Tick an item when it lands. One loop iteration takes the next unticked item.
   - Report what is already in old git history. Rewriting history is the owner's call; don't do it.
 - [x] **R1 On-device analysis, core.** (2026-12-08: `desktop/src/analysis/`, a TS port of Lite.kt that passes all of `lite.json`, with onnxruntime-web in a Web Worker and the runtime served locally. On one real song against the PC bundle: beat F 0.996, the same 138 bars, LUFS within 0.16 LU, 2 jumps against the PC's 6. 21.6 s in the browser.) (Port `engine/saics/lite.py` to TS with onnxruntime-web and the same `beat_small.onnx`; check it against Lite's golden values in `engine/tests/golden/lite.json`.)
   - Write a TS package `analysis/` with beats, downbeats, tempo, key, loudness and sections, tested on synthetic click tracks and sweeps.
-- [ ] **R2 On-device analysis, jumps and mix cues.**
+- [x] **R2 On-device analysis, jumps and mix cues.** (2026-12-08: `desktop/src/analysis/portals.ts` ports the portal graph and Jukebox index and passes `portals_web.json`. Over 20 songs against the PC (`docs/public-release/WEB_ANALYSIS.md`): beat F 0.958, bar F 0.857, tempo off by 2.6 % on average, key the same on 12 of 20 and compatible on 16, loudness within 0.14 LU, 114 jumps against the PC's 129 (48 at the same place), 7 s per song. Weak spots: one tempo halved (no jumps for that song), weaker bars on two songs.)
   - Add jump candidates and portal cues in the TS package.
   - Write a comparison report against the Python bundles for 20 songs.
 - [ ] **R3 Website for anyone.**

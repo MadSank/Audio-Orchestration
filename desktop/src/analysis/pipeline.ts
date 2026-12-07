@@ -1,10 +1,14 @@
 import * as Lite from "./lite";
+import { keyFromChroma, tempoFromBeats } from "./portals";
 
 /** The shortest and longest songs worth analysing, as the phone's LiteAnalyzer. */
 export const MIN_S = 20;
 export const MAX_S = 15 * 60;
 
-export type AnalyseResult = { ok: true; bundle: string; bpm: number; jumps: number } | { ok: false; skipped: string };
+/** What portals need from a song, kept beside its bundle (see portals.WalkInput). */
+export interface SongWalk { bpm: number; camelot: string; meter: number; stable: boolean; barT: number[]; bars: number[][]; chroma: number[][]; energy: number[]; sections: { start_bar: number; end_bar: number; group: number }[] }
+
+export type AnalyseResult = { ok: true; bundle: string; bpm: number; jumps: number; walk: SongWalk | null } | { ok: false; skipped: string };
 
 /**
  * One song's whole analysis, as LiteAnalyzer.analyse on the phone: audio at 44.1 kHz (one or two
@@ -26,6 +30,16 @@ export async function analyseAudio(channels: Float32Array[], run: Lite.ModelRun,
   stage("structure");
   const result = Lite.analyse(y22, duration, beats, raw);
   const lufs = Lite.integratedLufs(channels);
-  const bundle = Lite.toJson(result, lufs, duration);
-  return { ok: true, bundle, bpm: JSON.parse(bundle).tempo.bpm, jumps: result.jumps.length };
+  const tempo = tempoFromBeats(result.beats);
+  const key = result.beatChroma?.length ? keyFromChroma(result.beatChroma) : undefined;
+  const bundle = Lite.toJson(result, lufs, duration, { tempo, key });
+  const w = result.walk;
+  const walk: SongWalk | null = w ? {
+    bpm: tempo.bpm, camelot: key?.camelot ?? "", meter: w.beatsPerBar, stable: tempo.stable, barT: w.barT,
+    bars: w.bars.map((r) => Array.from(r, (v) => Math.round(v * 1e4) / 1e4)),
+    chroma: w.chroma.map((r) => Array.from(r, (v) => Math.round(v * 1e4) / 1e4)),
+    energy: Array.from(w.energy, (v) => Math.round(v * 1e4) / 1e4),
+    sections: result.sections.map((s) => ({ start_bar: s.startBar, end_bar: s.endBar, group: s.group })),
+  } : null;
+  return { ok: true, bundle, bpm: tempo.bpm, jumps: result.jumps.length, walk };
 }

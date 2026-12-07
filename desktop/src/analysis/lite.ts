@@ -456,7 +456,7 @@ function barSlots(beatFeats: Float64Array[], downbeats: number[]): Float64Array[
   return out;
 }
 
-function standardize(x: Float64Array[]): Float64Array[] {
+export function standardize(x: Float64Array[]): Float64Array[] {
   const n = x.length;
   const d = x[0].length;
   const mean = new Float64Array(d);
@@ -656,7 +656,10 @@ function outroBar(sections: Section[], nBars: number): number {
   return nBars;
 }
 
-export interface Result { beats: Float64Array; downbeats: number[]; sections: Section[]; jumps: Jump[]; outroBar: number }
+/** Per bar, what portals between songs compare (portals.load_song): kept beside the bundle. */
+export interface BarWalk { bars: Float64Array[]; chroma: Float64Array[]; energy: Float64Array; barT: number[]; beatsPerBar: number }
+
+export interface Result { beats: Float64Array; downbeats: number[]; sections: Section[]; jumps: Jump[]; outroBar: number; walk?: BarWalk; beatChroma?: Float64Array[] }
 
 /** Bundle fields from audio and a beat list (lite.analyse). */
 export function analyse(y22: Float32Array, duration: number, beats: Float64Array, rawDown: number[]): Result {
@@ -685,15 +688,28 @@ export function analyse(y22: Float32Array, duration: number, beats: Float64Array
   const energy = Float64Array.from(barRms, (v) => Math.min(Math.max(v / (ref + 1e-9), 0), 1));
   const barT = Float64Array.from({ length: n + 1 }, (_, i) => (i < downbeats.length ? beats[downbeats[i]] : duration));
   const jumps = findJumps(ssm, n, sections, downbeats, barT, energy, f.chroma, duration);
-  return { beats, downbeats, sections, jumps, outroBar: outroBar(sections, n) };
+  const chroma = Array.from({ length: n }, (_, i) => {
+    const c = new Float64Array(12);
+    const a = downbeats[i];
+    const b = downbeats[i + 1];
+    for (let t = a; t < b; t++) for (let k = 0; k < 12; k++) c[k] += f.chroma[t][k] / (b - a);
+    let norm = 0;
+    for (const v of c) norm += v * v;
+    norm = Math.sqrt(norm) + 1e-9;
+    return c.map((v) => v / norm);
+  });
+  const gaps = downbeats.slice(1).map((d, i) => d - downbeats[i]).sort((x, y) => x - y);
+  const beatsPerBar = gaps.length ? gaps[gaps.length >> 1] : 4;
+  const walk: BarWalk = { bars, chroma, energy, barT: Array.from(barT), beatsPerBar };
+  return { beats, downbeats, sections, jumps, outroBar: outroBar(sections, n), walk, beatChroma: f.chroma };
 }
 
 /** As a `saics.analysis/9` bundle, with the fields parseBundle reads (Lite.toJson). */
-export function toJson(r: Result, lufs: number, duration: number): string {
+export function toJson(r: Result, lufs: number, duration: number, extra: { tempo?: { bpm: number; stable: boolean }; key?: { tonic: string; mode: string; camelot: string; confidence: number } } = {}): string {
   const ibi: number[] = [];
   for (let i = 1; i < r.beats.length; i++) ibi.push(r.beats[i] - r.beats[i - 1]);
   ibi.sort((a, b) => a - b);
-  const bpm = ibi.length ? 60 / ibi[ibi.length >> 1] : 0;
+  const bpm = extra.tempo?.bpm ?? (ibi.length ? 60 / ibi[ibi.length >> 1] : 0);
   return JSON.stringify({
     schema: BUNDLE_SCHEMA,
     source: "web",
@@ -705,6 +721,9 @@ export function toJson(r: Result, lufs: number, duration: number): string {
     outro_bar: r.outroBar,
     loopable: true,
     loudness: { integrated_lufs: lufs, gain_db: -14 - lufs },
-    tempo: { bpm },
+    tempo: { bpm, stable: extra.tempo?.stable ?? false },
+    ...(extra.key ? { key: extra.key } : {}),
+    meter: { beats_per_bar: r.walk?.beatsPerBar ?? 4 },
+    bar_energy: r.walk ? Array.from(r.walk.energy, (e) => Math.round(e * 1000) / 1000) : [],
   });
 }
