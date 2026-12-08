@@ -29,5 +29,5 @@ Ticked items are settled. Each item says who does it: **you** (only the owner ca
 
 ## Still mine, no approval needed
 
-- R18: find the engine test that fails now and then.
-- Bring MORNING.md up to date with R9–R17 and the new commit ids.
+- R18: done, not reproduced in 19 runs (notes in the plan).
+- MORNING.md: brought up to date (`27e419f`).

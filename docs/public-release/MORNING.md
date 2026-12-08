@@ -1,6 +1,6 @@
 # Morning report: SAICS for everyone (2026-12-08, updated in the afternoon)
 
-The plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. R0 to R17 are ticked there with notes, and R18 is open. **The website is live** at `madsank.github.io/Audio-Orchestration/app/`: `v6` and `main` were pushed on 2026-12-08 (`5a21c05`). Since then, small commits on this PC only. What still needs you is in `docs/public-release/APPROVALS.md`.
+The plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. R0 to R18 are ticked there with notes. **The website is live** at `madsank.github.io/Audio-Orchestration/app/`: `v6` and `main` were pushed on 2026-12-08 (`5a21c05`). Since then, small commits on this PC only. What still needs you is in `docs/public-release/APPROVALS.md`.
 
 ## What works now
 
@@ -46,7 +46,7 @@ Ids after the email swap.
 - **R15** PC engine commands (`a587e06`): file moves refuse names that differ only in case.
 - **R16** first run and pickers (`a396b5d`): unreadable sub-folders, moved folders, a refused permission, re-picking the same folder.
 - **R17** lyrics (`fffd458`): old-Mac line endings, word-by-word stamps, Telugu short final a before punctuation.
-- **R18** open: an engine test that fails now and then.
+- **R18** an engine test that failed now and then overnight: not reproduced in 19 runs, including under load (notes in the plan).
 
 ## What isn't done or is weak
 
