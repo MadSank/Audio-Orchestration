@@ -1,0 +1,30 @@
+/** Counting plays: a song counts once it has played 30 s, or half of a short one. Kept per song. */
+
+/** A song counts as played after 30 s, or half its length when that's shorter. */
+export function countsAsPlayed(playedS: number, durationS: number): boolean {
+  return playedS >= Math.min(30, durationS / 2);
+}
+
+/** Counts plays as songs play: `add` the seconds just heard of `key`; it returns the key once,
+ *  the moment the song counts as played (countsAsPlayed). A different key starts a new count. */
+export class PlayCounter {
+  private key: string | null = null;
+  private heard = 0;
+  private done = false;
+
+  add(key: string, seconds: number, durationS: number): string | null {
+    if (key !== this.key) {
+      this.key = key;
+      this.heard = 0;
+      this.done = false;
+    }
+    this.heard += seconds;
+    if (this.done || !countsAsPlayed(this.heard, durationS)) return null;
+    this.done = true;
+    return key;
+  }
+}
+
+export function nextPlays(plays: Record<string, number>, key: string): Record<string, number> {
+  return { ...plays, [key]: (plays[key] ?? 0) + 1 };
+}

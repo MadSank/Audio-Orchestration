@@ -1,0 +1,33 @@
+import { describe, expect, test } from "vitest";
+import { countsAsPlayed, nextPlays, PlayCounter } from "./plays";
+
+test("a song counts as played after 30 s, or half of a short one", () => {
+  expect(countsAsPlayed(29, 200)).toBe(false);
+  expect(countsAsPlayed(30, 200)).toBe(true);
+  expect(countsAsPlayed(25, 40)).toBe(true);
+  expect(countsAsPlayed(19, 40)).toBe(false);
+});
+
+describe("PlayCounter", () => {
+  test("counts a song once it has played long enough, once per start", () => {
+    const c = new PlayCounter();
+    const counted: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const k = c.add("a", 1, 200);
+      if (k) counted.push(k);
+    }
+    expect(counted).toEqual(["a"]);
+  });
+  test("a new song starts its own count; coming back to one counts it again", () => {
+    const c = new PlayCounter();
+    expect(c.add("a", 29, 200)).toBeNull();
+    expect(c.add("b", 29, 200)).toBeNull(); // a's 29 s don't carry over
+    expect(c.add("b", 1, 200)).toBe("b");
+    expect(c.add("a", 30, 200)).toBe("a");
+  });
+  test("plays are kept as counts per song", () => {
+    expect(nextPlays({ a: 2 }, "a")).toEqual({ a: 3 });
+    expect(nextPlays({}, "b")).toEqual({ b: 1 });
+  });
+});
+
