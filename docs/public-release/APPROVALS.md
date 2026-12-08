@@ -14,7 +14,7 @@ Ticked items are settled. Each item says who does it: **you** (only the owner ca
 ## Publishing (me, only on your go-ahead each time)
 
 - [x] **Push `v6`** to GitHub: done 2026-12-08, up to `69692e9`.
-- [ ] **Publish the website:** merge `v6` into `main` and push. That starts the Pages build; watch its first run.
+- [x] **Publish the website:** done 2026-12-08. `main` moved forward to `v6` (`5a21c05`). The first build failed because the tests ran before the beat model was copied in, and that is fixed. The site is live.
 - [ ] **Delete the backup branch** once the push looks right.
 
 ## Only you can do these
