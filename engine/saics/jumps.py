@@ -36,7 +36,7 @@ CTX_MEAN = 0.55  # mean similarity along the stripe ...
 CTX_MIN = 0.20  # ... and no single bar pair below this
 STRONG_STRIPE = 0.70  # a stripe this strong counts as a repeat even if segmentation disagrees
 # A song that finds no jumps at all gets a second, looser pass (owner, 2026-11-17: 114 of 518
-# songs had none, YOASOBI 群青 among them). It trusts the stripe over the sections: any two
+# songs had none, KAZENE 藍色 among them). It trusts the stripe over the sections: any two
 # places at this mean may pair, even inside one long section. Rated in round 4 (owner,
 # 2026-11-18): 4.35 against 5.00 for today's jumps, on songs that had none; turned on by the owner.
 # None = off. The phone's analysis (lite) doesn't have it.

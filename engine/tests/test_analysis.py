@@ -141,7 +141,7 @@ def test_no_breaks_in_steady_music_or_at_the_edges():
 
 
 RACING_ORIGINAL = (
-    "*Racing Into the Night*Split Audio*"  # full original; the loop file is a 190 s edit
+    "*Running Past the Moon*Split Audio*"  # full original; the loop file is a 190 s edit
 )
 
 

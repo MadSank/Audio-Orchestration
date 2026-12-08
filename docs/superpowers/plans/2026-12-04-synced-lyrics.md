@@ -53,25 +53,25 @@ def test_round_trip():
     assert parse_lrc(to_lrc(lines)) == lines
 
 def test_query_for_strips_junk_and_versions():
-    assert query_for("YOASOBI - KILLA (Official Music Video) [slowed + reverb].mp3") == ("KILLA", "YOASOBI")
-    assert query_for("Bad Romance Lyrics.mp3") == ("Bad Romance", None)
+    assert query_for("KAZENE - KAMIKO (Official Music Video) [slowed + reverb].mp3") == ("KAMIKO", "KAZENE")
+    assert query_for("Sad Parade Lyrics.mp3") == ("Sad Parade", None)
 
-REC = dict(id=1, trackName="KILLA", artistName="YOASOBI", duration=184.0, instrumental=False,
+REC = dict(id=1, trackName="KAMIKO", artistName="KAZENE", duration=184.0, instrumental=False,
            syncedLyrics="[00:01.00]x", plainLyrics="x")
 
 def test_pick_match_accepts_close_duration_and_title():
-    assert pick_match([REC], "KILLA", "YOASOBI", 185.5)["id"] == 1
+    assert pick_match([REC], "KAMIKO", "KAZENE", 185.5)["id"] == 1
 
 def test_pick_match_rejects_wrong_artist_same_length():
-    assert pick_match([dict(REC, artistName="Someone Else")], "KILLA", "YOASOBI", 184.0) is None
+    assert pick_match([dict(REC, artistName="Someone Else")], "KAMIKO", "KAZENE", 184.0) is None
 
 def test_pick_match_rejects_far_duration_unsynced_and_instrumental():
-    assert pick_match([dict(REC, duration=190.0)], "KILLA", None, 184.0) is None
-    assert pick_match([dict(REC, syncedLyrics=None)], "KILLA", None, 184.0) is None
-    assert pick_match([dict(REC, instrumental=True)], "KILLA", None, 184.0) is None
+    assert pick_match([dict(REC, duration=190.0)], "KAMIKO", None, 184.0) is None
+    assert pick_match([dict(REC, syncedLyrics=None)], "KAMIKO", None, 184.0) is None
+    assert pick_match([dict(REC, instrumental=True)], "KAMIKO", None, 184.0) is None
 
 def test_pick_match_tie_is_doubtful():
-    assert pick_match([REC, dict(REC, id=2)], "KILLA", None, 184.0) is None
+    assert pick_match([REC, dict(REC, id=2)], "KAMIKO", None, 184.0) is None
 ```
 
 - [ ] **Step 2: Run** `cd engine; pytest -q tests/test_lyrics.py` — Expected: FAIL (module missing).

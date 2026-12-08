@@ -87,7 +87,7 @@ LANG_NAME = {"hi": "Hindi", "ja": "Japanese", "te": "Telugu"}
 KINDS = ("roman", "en")  # extra files: <id>.roman.lrc, <id>.en.lrc
 STYLE = {
     "ja": "Hepburn without macrons, particles as sung (wa, o, e), words separated by spaces",
-    "hi": "the casual way fans type it, no accent marks (tum hi ho, dil se)",
+    "hi": "the casual way fans type it, no accent marks (dil se kaho, dil se)",
     "te": "the casual way fans type it, no accent marks (gaali vaaluga)",
 }
 

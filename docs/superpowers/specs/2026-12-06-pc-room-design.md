@@ -119,7 +119,7 @@ covers.
 
 ### Title block (left of the cover)
 
-- Small mono line: artist · version · BPM · key (e.g. `24KGOLDN · ORIGINAL · 91 BPM · 6B`; BPM and key
+- Small mono line: artist · version · BPM · key (e.g. `SILVR KIDD · ORIGINAL · 91 BPM · 6B`; BPM and key
   move here from today's obi strip), status line under it (station name,
   "Forever · 3 jumps", "Not analysed · plays straight through").
 - Large title in Archivo (bold, expanded), like the screenshot's `AFTERIMAGE`.

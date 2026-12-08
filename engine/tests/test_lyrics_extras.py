@@ -9,7 +9,7 @@ def test_scripts():
     assert script_of("चाँद जैसे छुप गया है") == "deva"
     assert script_of("గాలివాలుగా ఓ గులాబి") == "telu"
     assert script_of("沈むように溶けてゆくように") == "ja"
-    assert script_of("ハルカ") == "ja"
+    assert script_of("ソラネ") == "ja"
     assert script_of("Hello there") == "latin"
     assert script_of("♪ ... ♪") == "none"
 
@@ -21,7 +21,7 @@ def test_detect_native():
 
 
 def test_detect_latin_hindi():
-    assert detect_lang(lrc("Hum tere bin ab reh nahi sakte", "Tum hi ho, ab tum hi ho")) == (
+    assert detect_lang(lrc("Hum tere bin ab reh nahi sakte", "Dil se kaho, ab dil se kaho")) == (
         "hi",
         True,
     )
@@ -31,7 +31,7 @@ def test_english_song_is_not_latin_hindi():
     assert detect_lang(
         lrc("Ho, here we go", "I main-tain the flow", "So say it to me", "Hey ho let's go")
     ) == (None, False)
-    assert detect_lang(lrc("Never gonna give you up")) == (None, False)
+    assert detect_lang(lrc("Always gonna hold you close")) == (None, False)
 
 
 # ── Task 3: extras from Gemini ──
@@ -47,7 +47,7 @@ from saics.lyrics import parse_lrc  # noqa: E402
 from saics.lyrics_extras import make_extras  # noqa: E402
 
 JA = "[00:01.00]沈むように\n[00:03.00]\n[00:05.00]I'm with you\n"
-HI_LATIN = "[00:01.00]Hum tere bin ab reh nahi sakte\n[00:04.00]Tum hi ho, ab tum hi ho\n"
+HI_LATIN = "[00:01.00]Hum tere bin ab reh nahi sakte\n[00:04.00]Dil se kaho, ab dil se kaho\n"
 
 
 def lyrics_dir(tmp_path, songs):
@@ -158,7 +158,7 @@ def test_latin_hindi_gets_devanagari_original(tmp_path):
     make_extras(tmp_path, ask=FakeGemini(), log=lambda *_: None)
     assert read(d, "bb22.roman.lrc")[0][1] == "Hum tere bin ab reh nahi sakte"  # lrclib's own text
     assert read(d, "bb22.lrc")[0][1] == "D:Hum tere bin ab reh nahi sakte"
-    assert read(d, "bb22.en.lrc")[1][1] == "E:Tum hi ho, ab tum hi ho"
+    assert read(d, "bb22.en.lrc")[1][1] == "E:Dil se kaho, ab dil se kaho"
     new = (d / "bb22.lrc").read_text("utf-8")
     assert entry(d, "bb22")["extras_of"] == hashlib.sha1(new.encode("utf-8")).hexdigest()
 
@@ -179,7 +179,7 @@ def test_gemini_failure_stops_asking_for_the_rest_of_the_run(tmp_path):
 
 
 def test_english_songs_get_no_extras(tmp_path):
-    d = lyrics_dir(tmp_path, {"cc33": ("[00:01.00]Never gonna give you up\n", {})})
+    d = lyrics_dir(tmp_path, {"cc33": ("[00:01.00]Always gonna hold you close\n", {})})
     g = FakeGemini()
     make_extras(tmp_path, ask=g, log=lambda *_: None)
     assert g.prompts == [] and not (d / "cc33.en.lrc").exists()
@@ -234,8 +234,8 @@ from saics.lyrics_extras import rules_backup  # noqa: E402
 
 
 def test_rules_hindi_is_casual():
-    roman, en = rules_backup(["तुम ही हो"], "hi")
-    assert en is None and roman[0].lower() == "tum hi ho"
+    roman, en = rules_backup(["दिल से कहो"], "hi")
+    assert en is None and roman[0].lower() == "dil se kaho"
 
 
 @pytest.mark.parametrize(
@@ -259,8 +259,8 @@ def test_rules_telugu_has_no_diacritics():
 
 
 def test_rules_japanese_hepburn():
-    roman, _ = rules_backup(["夜に駆ける"], "ja")
-    assert roman[0].lower().replace(" ", "") == "yorunikakeru"
+    roman, _ = rules_backup(["星に願う"], "ja")
+    assert roman[0].lower().replace(" ", "") == "hoshininegau"
 
 
 def test_rules_keep_english_lines():
@@ -329,7 +329,7 @@ def test_stale_extras_go_when_the_original_is_gone(tmp_path):
 
 def test_stale_extras_go_when_a_refetch_finds_an_english_song(tmp_path):
     # a forced re-fetch rewrote the entry (no lang, no extras) with an English record
-    d = lyrics_dir(tmp_path, {"a1": ("[00:01.00]Never gonna give you up\n", {})})
+    d = lyrics_dir(tmp_path, {"a1": ("[00:01.00]Always gonna hold you close\n", {})})
     for k in ("roman", "en"):
         (d / f"a1.{k}.lrc").write_text("[00:01.00]old\n", "utf-8")
     make_extras(tmp_path, ask=FakeGemini(), backup=fake_backup, log=lambda *_: None)

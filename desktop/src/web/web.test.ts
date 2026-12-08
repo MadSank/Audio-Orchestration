@@ -226,7 +226,7 @@ describe("covers and lyrics online", () => {
     expect(queryFor("Music/Artist Name - Song Title (Official Video).mp3")).toEqual(["Song Title", "Artist Name"]);
     expect(queryFor("03 - Night Drive [HQ] feat. Someone.flac")).toEqual(["Night Drive", null]);
     expect(queryFor("Song Title (slowed + reverb).mp3")).toEqual(["Song Title", null]);
-    expect(queryFor("YOASOBI「夜に駆ける」.mp3")).toEqual(["夜に駆ける", "YOASOBI"]);
+    expect(queryFor("KAZENE「月を追いかける」.mp3")).toEqual(["月を追いかける", "KAZENE"]);
   });
 
   it("takes lyrics only when the title, artist and length surely match", () => {

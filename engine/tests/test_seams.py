@@ -143,7 +143,7 @@ class _Edge:
 
 def test_lofi_vhs_is_not_walkable_but_other_files_are():
     assert not walkable("y2mate.com - x self cover (Lofi VHS).mp3")
-    assert not walkable("YOASOBI _ racing_Sped up (lofi vhs).mp3")
+    assert not walkable("KAZENE _ racing_Sped up (lofi vhs).mp3")
     assert walkable("Lofi Girl - something.mp3")
 
 

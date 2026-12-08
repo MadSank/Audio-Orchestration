@@ -63,7 +63,7 @@ export async function testKey(key: string, post: Post): Promise<void> {
 const LANG_NAME = { hi: "Hindi", ja: "Japanese", te: "Telugu" } as const;
 const STYLE = {
   ja: "Hepburn without macrons, particles as sung (wa, o, e), words separated by spaces",
-  hi: "the casual way fans type it, no accent marks (tum hi ho, dil se)",
+  hi: "the casual way fans type it, no accent marks (dil se kaho, dil se)",
   te: "the casual way fans type it, no accent marks (gaali vaaluga)",
 } as const;
 export type Lang = keyof typeof LANG_NAME;

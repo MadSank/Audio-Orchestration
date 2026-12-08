@@ -69,7 +69,7 @@ FILLER = re.compile(
     r"\bperfectly\b|\bto perfection\b|\bbut\b.*$|\bfrom\b.*$|\bost\b|\bsong\b|\bbgm\b",
     re.I,
 )
-# Only true function words: titles like "No No No" or "Stay With Me" must keep their words,
+# Only true function words: titles like "Oh Oh Oh" or "Stay Right Here" must keep their words,
 # otherwise an artist name ends up as a file's only token and links unrelated songs.
 STOP = {"the", "a", "an", "of", "and", "x", "vs", "by", "in", "on", "to", "ni", "wo", "s", "n"}
 UNTITLED = re.compile(r"whatsapp audio|^(?:audio|track|recording)[\s_-]*\d", re.I)

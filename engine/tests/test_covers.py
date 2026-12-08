@@ -58,38 +58,40 @@ def index(s: Path) -> dict:
 
 
 def test_picks_the_matching_song():
-    rs = [hit("Mood", "Someone Else", 140), hit("Mood (feat. iann dior)", "24kGoldn", 140)]
-    assert pick_itunes(rs, "Mood", "24kGoldn", 141)["artistName"] == "24kGoldn"
+    rs = [hit("Breeze", "Someone Else", 140), hit("Breeze (feat. jun vale)", "Silvr Kidd", 140)]
+    assert pick_itunes(rs, "Breeze", "Silvr Kidd", 141)["artistName"] == "Silvr Kidd"
 
 
 def test_title_only_needs_matching_length():
     assert (
-        pick_itunes([hit("Mood", "A", 200), hit("Mood", "B", 145)], "Mood", None, 140)["artistName"]
+        pick_itunes([hit("Breeze", "A", 200), hit("Breeze", "B", 145)], "Breeze", None, 140)[
+            "artistName"
+        ]
         == "B"
     )
-    assert pick_itunes([hit("Mood", "A", 200)], "Mood", None, 140) is None
+    assert pick_itunes([hit("Breeze", "A", 200)], "Breeze", None, 140) is None
 
 
 def test_artwork_url_is_600(tmp_path):
-    s = library(tmp_path, [("t1", "24kGoldn - Mood.mp3", "g1", 140)])
-    c = FakeClient(itunes={"24kGoldn Mood": [hit("Mood", "24kGoldn", 140)]})
+    s = library(tmp_path, [("t1", "Silvr Kidd - Breeze.mp3", "g1", 140)])
+    c = FakeClient(itunes={"Silvr Kidd Breeze": [hit("Breeze", "Silvr Kidd", 140)]})
     fetch_covers(tmp_path, c, log=lambda *_: None)
     assert c.downloads == ["https://x/600x600bb.jpg"]
     assert index(s)["t1"]["source"] == "itunes"
 
 
 def test_falls_back_to_deezer_artist_picture(tmp_path):
-    s = library(tmp_path, [("t1", "24kGoldn - Mood.mp3", "g1", 140)])
-    c = FakeClient(deezer={"24kGoldn": "https://dz/artist.jpg"})
+    s = library(tmp_path, [("t1", "Silvr Kidd - Breeze.mp3", "g1", 140)])
+    c = FakeClient(deezer={"Silvr Kidd": "https://dz/artist.jpg"})
     fetch_covers(tmp_path, c, log=lambda *_: None)
     e = index(s)["t1"]
     assert e["source"] == "deezer" and (s / "covers" / e["file"]).exists()
 
 
 def test_no_artist_no_match_is_none(tmp_path):
-    s = library(tmp_path, [("t1", "Mood.mp3", "g1", 140)])
+    s = library(tmp_path, [("t1", "Breeze.mp3", "g1", 140)])
     fetch_covers(tmp_path, FakeClient(), log=lambda *_: None)
-    assert index(s)["t1"] == {"file": None, "source": "none", "query": "Mood"}
+    assert index(s)["t1"] == {"file": None, "source": "none", "query": "Breeze"}
     assert [p.name for p in (s / "covers").iterdir()] == ["index.json"]
 
 
@@ -97,11 +99,11 @@ def test_versions_share_one_cover(tmp_path):
     s = library(
         tmp_path,
         [
-            ("t1", "24kGoldn - Mood.mp3", "g1", 140),
-            ("t2", "24kGoldn - Mood (slowed).mp3", "g1", 170),
+            ("t1", "Silvr Kidd - Breeze.mp3", "g1", 140),
+            ("t2", "Silvr Kidd - Breeze (slowed).mp3", "g1", 170),
         ],
     )
-    c = FakeClient(itunes={"24kGoldn Mood": [hit("Mood", "24kGoldn", 140)]})
+    c = FakeClient(itunes={"Silvr Kidd Breeze": [hit("Breeze", "Silvr Kidd", 140)]})
     fetch_covers(tmp_path, c, log=lambda *_: None)
     ix = index(s)
     assert len(c.downloads) == 1 and ix["t1"]["file"] == ix["t2"]["file"] == "g1.jpg"
@@ -110,10 +112,13 @@ def test_versions_share_one_cover(tmp_path):
 def test_resumes_after_a_network_failure(tmp_path):
     s = library(
         tmp_path,
-        [("t1", "24kGoldn - Mood.mp3", "g1", 140), ("t2", "Harry Styles - Golden.mp3", "g2", 200)],
+        [
+            ("t1", "Silvr Kidd - Breeze.mp3", "g1", 140),
+            ("t2", "Harry Styles - Golden.mp3", "g2", 200),
+        ],
     )
     hits = {
-        "24kGoldn Mood": [hit("Mood", "24kGoldn", 140)],
+        "Silvr Kidd Breeze": [hit("Breeze", "Silvr Kidd", 140)],
         "Harry Styles Golden": [hit("Golden", "Harry Styles", 200)],
     }
     with pytest.raises(CoverUnavailable):
@@ -125,11 +130,11 @@ def test_resumes_after_a_network_failure(tmp_path):
 
 
 def test_writes_only_under_covers(tmp_path):
-    library(tmp_path, [("t1", "24kGoldn - Mood.mp3", "g:1/x", 140)])
+    library(tmp_path, [("t1", "Silvr Kidd - Breeze.mp3", "g:1/x", 140)])
     before = {p for p in tmp_path.rglob("*")}
     fetch_covers(
         tmp_path,
-        FakeClient(itunes={"24kGoldn Mood": [hit("Mood", "24kGoldn", 140)]}),
+        FakeClient(itunes={"Silvr Kidd Breeze": [hit("Breeze", "Silvr Kidd", 140)]}),
         log=lambda *_: None,
     )
     new = {p for p in tmp_path.rglob("*")} - before

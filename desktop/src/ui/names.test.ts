@@ -2,15 +2,15 @@ import { expect, test } from "vitest";
 import { matchesSearch } from "./names";
 
 const group = {
-  name: "24kGoldn - Mood",
+  name: "Silvr Kidd - Breeze",
   versions: [
-    { title: "24kGoldn - Mood", file: "24kGoldn - Mood.mp3" },
-    { title: "Mood slowed", file: "edits/Mood (slowed + reverb).mp3" },
+    { title: "Silvr Kidd - Breeze", file: "Silvr Kidd - Breeze.mp3" },
+    { title: "Breeze slowed", file: "edits/Breeze (slowed + reverb).mp3" },
   ],
 };
 
 test("search matches the group's name, case-insensitively", () => {
-  expect(matchesSearch(group, "MOOD")).toBe(true);
+  expect(matchesSearch(group, "BREEZE")).toBe(true);
   expect(matchesSearch(group, "golden")).toBe(false);
 });
 

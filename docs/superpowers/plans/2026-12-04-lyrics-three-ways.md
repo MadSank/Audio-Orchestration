@@ -23,7 +23,7 @@
 - Only `hi`, `ja`, `te` get extras. Other languages are a later table entry.
 - File names: `<id>.lrc` (original), `<id>.roman.lrc`, `<id>.en.lrc` in `.saics/lyrics/`. All three have identical timestamps line for line, and blank lines stay blank.
 - English lines inside these songs stay unchanged in all three files.
-- Romanised style is casual, without diacritics. Hepburn without macrons for Japanese ("Yoru ni kakeru"); no accent marks for Hindi/Telugu ("Gaali vaaluga").
+- Romanised style is casual, without diacritics. Hepburn without macrons for Japanese ("Tsuki wo oikakeru"); no accent marks for Hindi/Telugu ("Neeli merupu").
 - Index entry fields: `lang` (`hi|ja|te`), `extras` (list of `"roman"`, `"en"` that exist), `extras_source` (`{"roman": "gemini|rules", "en": "gemini|madlad"}`), `extras_of` (sha1 of the original `.lrc` text).
 - Gemini only through `saics.gemini_judge.ask(prompt, dirs, timeout_s)`. Lyric text goes in the prompt; file names, titles and audio never do.
 - A re-run makes no Gemini call for a song whose `extras_of` matches and whose extras are all from Gemini.
@@ -67,7 +67,7 @@ def test_scripts():
     assert script_of("चाँद जैसे छुप गया है") == "deva"
     assert script_of("గాలివాలుగా ఓ గులాబి") == "telu"
     assert script_of("沈むように溶けてゆくように") == "ja"
-    assert script_of("ハルカ") == "ja"
+    assert script_of("ソラネ") == "ja"
     assert script_of("Hello there") == "latin"
     assert script_of("♪ ... ♪") == "none"
 
@@ -77,11 +77,11 @@ def test_detect_native():
     assert detect_lang(lrc("沈むように", "I'm with you")) == ("ja", False)  # majority script
 
 def test_detect_latin_hindi():
-    assert detect_lang(lrc("Hum tere bin ab reh nahi sakte", "Tum hi ho, ab tum hi ho")) == ("hi", True)
+    assert detect_lang(lrc("Hum tere bin ab reh nahi sakte", "Dil se kaho, ab dil se kaho")) == ("hi", True)
 
 def test_english_song_is_not_latin_hindi():
     assert detect_lang(lrc("Ho, here we go", "I main-tain the flow", "So say it to me", "Hey ho let's go")) == (None, False)
-    assert detect_lang(lrc("Never gonna give you up")) == (None, False)
+    assert detect_lang(lrc("Always gonna hold you close")) == (None, False)
 ```
 
 - [ ] **Step 2: Run them to verify they fail**
@@ -93,7 +93,7 @@ Expected: FAIL, ModuleNotFoundError `saics.lyrics_extras`.
 
 - Ranges: Devanagari U+0900–097F; Telugu U+0C00–0C7F; Japanese = hiragana/katakana U+3040–30FF plus CJK U+4E00–9FFF; Latin = `[A-Za-z]`.
 - `detect_lang` reads the lines through `lyrics.parse_lrc`.
-- Tune `HINDI_WORDS` and the 25% threshold by running `detect_lang` over every matched `.lrc` in the library (`<MusicFolder>\.saics\lyrics`). No English song should be flagged, and the known Latin-letter Hindi ones (Tum Hi Ho, Channa Mereya when Latin) should be. Record the counts in the commit message.
+- Tune `HINDI_WORDS` and the 25% threshold by running `detect_lang` over every matched `.lrc` in the library (`<MusicFolder>\.saics\lyrics`). No English song should be flagged, and the known Latin-letter Hindi ones (Dil Se Kaho, Dil Ki Raah when Latin) should be. Record the counts in the commit message.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -124,13 +124,13 @@ import pytest
 from saics.lyrics import classify, query_for
 
 @pytest.mark.parametrize("name,want", [
-    ("x2mate.com - YOASOBI「海のまにまに」Official Music Video (128 kbps).mp3", ("海のまにまに", "YOASOBI")),
-    ("YOASOBIハルカOfficial Music Video.mp3", ("ハルカ", "YOASOBI")),
-    ("YOASOBI夜に駆けるジャズアレンジcover.mp3", ("夜に駆ける", "YOASOBI")),
-    ("Gaali Vaaluga Full Video Song Agnyaathavaasi  Pawan kalyan,Trivikram Hits  Aditya Music.mp3", ("Gaali Vaaluga", None)),
-    ("Enna Sona Lyric Video Shraddha Kapoor Aditya Roy Kapur A.R. Rahman Arijit Singh.mp3", ("Enna Sona", None)),
-    ("Tum Hi Ho (Slowed  Reverb).mp3", ("Tum Hi Ho", None)),
-    ("from-downloads/Bruno Mars - 24K Magic (Lyrics).mp3", ("24K Magic", "Bruno Mars")),
+    ("x2mate.com - KAZENE「空のまにまに」Official Music Video (128 kbps).mp3", ("空のまにまに", "KAZENE")),
+    ("KAZENEソラネOfficial Music Video.mp3", ("ソラネ", "KAZENE")),
+    ("KAZENE月を追いかけるジャズアレンジcover.mp3", ("月を追いかける", "KAZENE")),
+    ("Neeli Merupu Full Video Song Chandrakala  Ravi kiran,Srinivas Hits  Swara Tunes.mp3", ("Neeli Merupu", None)),
+    ("Mera Sapna Lyric Video Riya Kapoor Kabir Roy Mehta S.K. Verma Arun Sethi.mp3", ("Mera Sapna", None)),
+    ("Dil Se Kaho (Slowed  Reverb).mp3", ("Dil Se Kaho", None)),
+    ("from-downloads/Leo Hart - Gold Rush (Lyrics).mp3", ("Gold Rush", "Leo Hart")),
 ])
 def test_query_for_names_in_other_languages(name, want):
     assert query_for(name) == want
@@ -138,9 +138,9 @@ def test_query_for_names_in_other_languages(name, want):
 def test_own_script_wins_a_tie_across_scripts():
     deva = "[00:10.00]अच्छा चलता हूँ\n[00:14.00]दुआओं में याद रखना\n"
     latin = "[00:10.00]Accha chalta hoon\n[00:14.00]Duaon mein yaad rakhna\n"
-    recs = [{"id": 1, "trackName": "Channa Mereya", "artistName": "Arijit Singh", "duration": 289, "syncedLyrics": latin},
-            {"id": 2, "trackName": "Channa Mereya", "artistName": "Arijit Singh", "duration": 289, "syncedLyrics": deva}]
-    status, rec = classify(recs, "Channa Mereya", "Arijit Singh", 289.0)
+    recs = [{"id": 1, "trackName": "Dil Ki Raah", "artistName": "Arun Sethi", "duration": 289, "syncedLyrics": latin},
+            {"id": 2, "trackName": "Dil Ki Raah", "artistName": "Arun Sethi", "duration": 289, "syncedLyrics": deva}]
+    status, rec = classify(recs, "Dil Ki Raah", "Arun Sethi", 289.0)
     assert status == "matched" and rec["id"] == 2
 
 def test_two_different_own_script_lyrics_stay_doubtful():
@@ -154,13 +154,13 @@ def test_two_different_own_script_lyrics_stay_doubtful():
 - [ ] **Step 2: Run them to verify they fail**
 
 Run: `.venv\Scripts\python -m pytest tests/test_lyrics.py -q -k "other_languages or own_script or own_script_lyrics"`
-Expected: the Japanese, Telugu, Enna Sona and own-script cases fail. Tum Hi Ho and Bruno Mars pass already, as regression guards.
+Expected: the Japanese, Telugu, Mera Sapna and own-script cases fail. Dil Se Kaho and Leo Hart pass already, as regression guards.
 
 - [ ] **Step 3: Implement**
 
 In `query_for`:
 - A title inside 「」 or 『』 becomes the title, and the Latin text before it becomes the artist.
-- Before splitting, a leading Latin word glued directly to CJK text is split off as the artist (`YOASOBIハルカ`).
+- Before splitting, a leading Latin word glued directly to CJK text is split off as the artist (`KAZENEソラネ`).
 - Strip Japanese version words, listed in a constant `JA_VERSION_WORDS` (ジャズアレンジ, アレンジ, カバー, 歌ってみた, フルver, ベース), and `Official Music Video` / `MV`.
 - Cut the name at the first `TITLE_CUT` marker: `Full Video Song`, `Video Song`, `Full Song`, `Lyric Video`, `Lyrical`, `Full Video`. These are matched case-insensitively and only when at least two words come before them.
 
@@ -266,13 +266,13 @@ git commit -m "Lyrics extras: romanised and English lines from Gemini, checked l
 
 ```python
 def test_rules_hindi_is_casual():
-    roman, en = rules_backup(["तुम ही हो"], "hi")
-    assert en is None and roman[0].lower() == "tum hi ho"
+    roman, en = rules_backup(["दिल से कहो"], "hi")
+    assert en is None and roman[0].lower() == "dil se kaho"
 def test_rules_telugu_has_no_diacritics():
     roman, _ = rules_backup(["గాలివాలుగా"], "te")
     assert roman[0].isascii() and roman[0].lower().startswith("gaali")
 def test_rules_japanese_hepburn():
-    roman, _ = rules_backup(["夜に駆ける"], "ja")
+    roman, _ = rules_backup(["月を追いかける"], "ja")
     assert roman[0].lower().replace(" ", "") == "yorunikakeru"
 def test_rules_keep_english_lines():
     assert rules_backup(["I'm with you"], "ja")[0] == ["I'm with you"]

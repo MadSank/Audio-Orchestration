@@ -6,15 +6,15 @@ Status: draft for the owner's approval, 2026-12-04. Builds on `2026-12-04-synced
 
 The owner listens to many Hindi, Japanese and Telugu songs and wants to follow them on Now Playing in three forms:
 
-1. **Original**, in the song's own script (तुम ही हो · 夜に駆ける · గాలివాలుగా);
-2. **Romanised**, the same words in English letters, as sung ("Tum hi ho" · "Yoru ni kakeru" · "Yacchatte ii n desu ka?");
+1. **Original**, in the song's own script (दिल से कहो · 月を追いかける · గాలివాలుగా);
+2. **Romanised**, the same words in English letters, as sung ("Dil se kaho" · "Tsuki wo oikakeru" · "Yacchatte ii n desu ka?");
 3. **English**, what the line means.
 
 Tapping the Lyrics word on Now Playing cycles **Original → Romanised → English → Off**. Songs in English keep today's two states (On → Off).
 
 ## Goals
 
-- More of these songs get synced lyrics at all. lrclib has most of them in their own script; today's file-name queries miss names like `YOASOBI夜に駆けるジャズアレンジcover`.
+- More of these songs get synced lyrics at all. lrclib has most of them in their own script; today's file-name queries miss names like `KAZENE月を追いかけるジャズアレンジcover`.
 - Each song in these languages gets a romanised and an English version, timed line for line with the original, made once on the PC and saved next to the original, so the phone stays offline.
 - Same toggle on the phone and the PC app.
 
@@ -62,7 +62,7 @@ A song is in scope when its lyrics are Hindi, Japanese or Telugu:
 ### 2. Fetching more of them (search only)
 
 `query_for` gains:
-- titles in 「」 or 『』 are taken as the title (`YOASOBI「群青」` → `群青`, artist YOASOBI);
+- titles in 「」 or 『』 are taken as the title (`KAZENE「藍色」` → `藍色`, artist KAZENE);
 - download-site prefixes and video junk are stripped (`y2mate.com -`, `x2mate.com -`, `Y2meta.app -`, `yt5s.io -`, `(320 kbps)`, `Official Music Video`, `MV`, `Lyric Video`, `[videoid]`);
 - a native-script name with no separator is searched as-is.
 
@@ -118,7 +118,7 @@ Retimed versions (§ retime in the synced-lyrics design) get their extras the sa
 ## Calls made in writing this up (owner to check)
 
 - **Ties across scripts:** today, two matching uploads whose texts differ count as "doubtful", so no lyrics. A Devanagari upload and a Latin-letter upload of the same song always differ. So the own-script preference runs **before** the doubt check: among records that pass matching, keep the ones in the song's own script (when there are any), then apply today's tie rule to those.
-- **Romanised style:** casual, the way fans write it. Hepburn for Japanese without macrons ("Yoru ni kakeru", particles as sung: wa, o, e). For Hindi and Telugu, no diacritics ("Gaali vaaluga", not "Gālivālugā"); the rule-based backup's output is simplified to match.
+- **Romanised style:** casual, the way fans write it. Hepburn for Japanese without macrons ("Tsuki wo oikakeru", particles as sung: wa, o, e). For Hindi and Telugu, no diacritics ("Neeli merupu", not "Gālivālugā"); the rule-based backup's output is simplified to match.
 - **English lines inside these songs** (common in J-pop) stay as they are in all three files.
 - **Running out of free Gemini quota mid-run:** the run stops asking Gemini, uses the backup for the remaining songs, and marks them `rules`. A later run upgrades them to Gemini.
 

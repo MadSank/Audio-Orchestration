@@ -73,7 +73,7 @@ describe("the visitor's own Gemini key", () => {
 });
 
 describe("romanised and English lyrics from Gemini", () => {
-  const lrc = "[00:01.00]तुम ही हो\n[00:04.50]\n[00:05.00]दिल से\n";
+  const lrc = "[00:01.00]दिल से कहो\n[00:04.50]\n[00:05.00]दिल से\n";
 
   it("knows which songs need it", () => {
     expect(lyricLang(lrc)).toBe("hi");
@@ -81,10 +81,10 @@ describe("romanised and English lyrics from Gemini", () => {
   });
 
   it("keeps every line's time and skips blank lines in the prompt", async () => {
-    const { post, sent } = fakeGemini(() => JSON.stringify([{ i: 0, roman: "tum hi ho", en: "you are the one" }, { i: 2, roman: "dil se", en: "from the heart" }]));
+    const { post, sent } = fakeGemini(() => JSON.stringify([{ i: 0, roman: "dil se kaho", en: "you are the one" }, { i: 2, roman: "dil se", en: "from the heart" }]));
     const out = await translateLyrics(lrc, "k", post);
-    expect(sent[0].prompt).toContain("0\tतुम ही हो\n2\tदिल से");
-    expect(out.roman).toBe("[00:01.00]tum hi ho\n[00:04.50]\n[00:05.00]dil se\n");
+    expect(sent[0].prompt).toContain("0\tदिल से कहो\n2\tदिल से");
+    expect(out.roman).toBe("[00:01.00]dil se kaho\n[00:04.50]\n[00:05.00]dil se\n");
     expect(out.en).toBe("[00:01.00]you are the one\n[00:04.50]\n[00:05.00]from the heart\n");
   });
 

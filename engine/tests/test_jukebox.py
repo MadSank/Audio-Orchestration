@@ -435,12 +435,12 @@ def test_replan_mid_song():
 
 
 def test_resolve_pin_by_file_name():
-    files = {"a1": "Songs/Dracula.mp3", "b2": "Songs/Dracula (vinyl).mp3", "c3": "x/Lemon.mp3"}
-    assert jukebox.resolve_pin("lemon", files) == "c3"
-    assert jukebox.resolve_pin("Dracula (vinyl)", files) == "b2"
-    assert jukebox.resolve_pin("dracula", files) == "a1"  # the exact name wins
-    with pytest.raises(ValueError, match="Dracula.mp3"):
-        jukebox.resolve_pin("drac", files)  # ambiguous: lists both
+    files = {"a1": "Songs/Nosferatu.mp3", "b2": "Songs/Nosferatu (vinyl).mp3", "c3": "x/Pebble.mp3"}
+    assert jukebox.resolve_pin("pebble", files) == "c3"
+    assert jukebox.resolve_pin("Nosferatu (vinyl)", files) == "b2"
+    assert jukebox.resolve_pin("nosferatu", files) == "a1"  # the exact name wins
+    with pytest.raises(ValueError, match="Nosferatu.mp3"):
+        jukebox.resolve_pin("nosf", files)  # ambiguous: lists both
     with pytest.raises(ValueError):
         jukebox.resolve_pin("nothing", files)
 

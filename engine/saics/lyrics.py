@@ -89,7 +89,7 @@ GLUED_ARTIST = re.compile(rf"^([A-Za-z][A-Za-z0-9.&' ]*?)\s*(?=[{_JA}])")
 def query_for(file: str) -> tuple[str, str | None]:
     """`(title, artist or None)` from a file name: junk, filler and version labels removed; an
     artist only when the name has an `Artist - Title` shape, a title in 「」 after it, or a Latin
-    name glued to a Japanese title (`YOASOBIハルカ`)."""
+    name glued to a Japanese title (`KAZENEソラネ`)."""
     s = clean_stem(PurePath(file.replace("\\", "/")).stem)
     s = JA_VERSION_WORDS.sub(" ", s)
     cut = TITLE_CUT.search(s)

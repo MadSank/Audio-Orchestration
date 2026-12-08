@@ -14,11 +14,11 @@ import pytest
 from saics.schema import TrackBundle
 
 LIB = Path(os.environ.get("SAICS_MUSIC", "/nonexistent"))
-CASES = json.loads(
-    (Path(__file__).parent / "data" / "jump_regressions_rated5.json").read_text("utf-8")
-)
-pytestmark = pytest.mark.skipif(not (LIB / ".saics" / "library.json").exists(),
-                                reason="owner's library not available")  # fmt: skip
+# The rated jumps name the owner's songs, so the file stays on the owner's PC (not in git).
+DATA = Path(__file__).parent / "data" / "jump_regressions_rated5.json"
+CASES = json.loads(DATA.read_text("utf-8")) if DATA.exists() else []
+pytestmark = pytest.mark.skipif(not (LIB / ".saics" / "library.json").exists() or not DATA.exists(),
+                                reason="owner's library or rated jumps not available")  # fmt: skip
 
 
 def _bundle(song):

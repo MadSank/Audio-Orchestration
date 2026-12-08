@@ -6,7 +6,7 @@ from saics.consolidate import move_files, undo
 def test_move_and_undo_round_trip(tmp_path):
     src_dir, lib = tmp_path / "Downloads", tmp_path / "songs" / "from-downloads"
     (src_dir / "sub").mkdir(parents=True)
-    a, b = src_dir / "a song.mp3", src_dir / "sub" / "b 夜に駆ける.mp3"
+    a, b = src_dir / "a song.mp3", src_dir / "sub" / "b 月を追いかける.mp3"
     a.write_bytes(b"aaa")
     b.write_bytes(b"bbbb")
     manifest = tmp_path / "songs" / ".saics" / "moves.json"

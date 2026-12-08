@@ -113,7 +113,7 @@ SPLIT_WINDOW = 8  # beat intervals either side that set the local interval
 def clean_split_beats(beats: np.ndarray) -> np.ndarray:
     """Beat This sometimes splits one beat in two (gaps of 0.38 s and 0.08 s where one 0.46 s
     beat should be). Each split scrambles its bar's features, and a song full of them finds no
-    repeats (YOASOBI 群青: 49 splits, no jumps; owner, 2026-11-17). Of each too-close pair, keep
+    repeats (KAZENE 藍色: 49 splits, no jumps; owner, 2026-11-17). Of each too-close pair, keep
     the beat that leaves the steadier spacing: the one whose neighbours sit nearer the local
     interval."""
     b = np.asarray(beats, dtype=float)

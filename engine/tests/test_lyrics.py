@@ -19,47 +19,47 @@ def test_round_trip():
 
 
 def test_query_for_strips_junk_and_versions():
-    assert query_for("YOASOBI - KILLA (Official Music Video) [slowed + reverb].mp3") == (
-        "KILLA",
-        "YOASOBI",
+    assert query_for("KAZENE - KAMIKO (Official Music Video) [slowed + reverb].mp3") == (
+        "KAMIKO",
+        "KAZENE",
     )
-    assert query_for("Bad Romance Lyrics.mp3") == ("Bad Romance", None)
+    assert query_for("Sad Parade Lyrics.mp3") == ("Sad Parade", None)
     assert query_for("sub/folder/Song Name (Nightcore).mp3") == ("Song Name", None)
 
 
-REC = dict(id=1, trackName="KILLA", artistName="YOASOBI", duration=184.0, instrumental=False,
+REC = dict(id=1, trackName="KAMIKO", artistName="KAZENE", duration=184.0, instrumental=False,
            syncedLyrics="[00:01.00]x", plainLyrics="x")  # fmt: skip
 
 
 def test_pick_match_accepts_close_duration_and_title():
-    assert pick_match([REC], "KILLA", "YOASOBI", 185.5)["id"] == 1
+    assert pick_match([REC], "KAMIKO", "KAZENE", 185.5)["id"] == 1
 
 
 def test_pick_match_rejects_wrong_artist_same_length():
-    assert pick_match([dict(REC, artistName="Someone Else")], "KILLA", "YOASOBI", 184.0) is None
+    assert pick_match([dict(REC, artistName="Someone Else")], "KAMIKO", "KAZENE", 184.0) is None
 
 
 def test_pick_match_rejects_far_duration_unsynced_and_instrumental():
-    assert pick_match([dict(REC, duration=190.0)], "KILLA", None, 184.0) is None
-    assert pick_match([dict(REC, syncedLyrics=None)], "KILLA", None, 184.0) is None
-    assert pick_match([dict(REC, instrumental=True)], "KILLA", None, 184.0) is None
+    assert pick_match([dict(REC, duration=190.0)], "KAMIKO", None, 184.0) is None
+    assert pick_match([dict(REC, syncedLyrics=None)], "KAMIKO", None, 184.0) is None
+    assert pick_match([dict(REC, instrumental=True)], "KAMIKO", None, 184.0) is None
 
 
 def test_pick_match_rejects_other_title():
-    assert pick_match([dict(REC, trackName="KILLA KILLA REMIX PARTY")], "KILLA", None, 184.0)
-    assert pick_match([dict(REC, trackName="Idol")], "KILLA", None, 184.0) is None
+    assert pick_match([dict(REC, trackName="KAMIKO KAMIKO REMIX PARTY")], "KAMIKO", None, 184.0)
+    assert pick_match([dict(REC, trackName="Idol")], "KAMIKO", None, 184.0) is None
 
 
 def test_pick_match_tie_is_doubtful():
     assert (
-        pick_match([REC, dict(REC, id=2, syncedLyrics="[00:02.00]y")], "KILLA", None, 184) is None
+        pick_match([REC, dict(REC, id=2, syncedLyrics="[00:02.00]y")], "KAMIKO", None, 184) is None
     )
 
 
 def test_pick_match_identical_tie_takes_lower_id_and_closest_wins():
-    assert pick_match([dict(REC, id=7), dict(REC, id=3)], "KILLA", None, 184.0)["id"] == 3
+    assert pick_match([dict(REC, id=7), dict(REC, id=3)], "KAMIKO", None, 184.0)["id"] == 3
     far = dict(REC, id=9, duration=185.5, syncedLyrics="[00:02.00]y")
-    assert pick_match([far, REC], "KILLA", None, 184.2)["id"] == 1
+    assert pick_match([far, REC], "KAMIKO", None, 184.2)["id"] == 1
 
 
 def test_query_keeps_title_words_groups_would_drop():
@@ -128,22 +128,22 @@ K = dict(REC, syncedLyrics="[00:01.00]one\n[00:02.00]two")
 
 
 def test_fetch_writes_lrc_and_index(tmp_path):
-    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5), ("t2", "Nothing Here.mp3", 99)])
-    net = FakeNet(search={"YOASOBI KILLA": [K]})
+    folder = _lib(tmp_path, [("t1", "KAZENE - KAMIKO.mp3", 184.5), ("t2", "Nothing Here.mp3", 99)])
+    net = FakeNet(search={"KAZENE KAMIKO": [K]})
     counts = L.fetch(folder, _client(net), log=lambda *a: None)
     assert counts["matched"] == 1 and counts["skipped"] == 1
     d = folder / ".saics" / "lyrics"
     assert L.parse_lrc((d / "t1.lrc").read_text("utf-8")) == [(1.0, "one"), (2.0, "two")]
     assert not (d / "t2.lrc").exists()
     idx = json.loads((d / "index.json").read_text("utf-8"))
-    assert idx["t1"] == {"file": "YOASOBI - KILLA.mp3", "source": "lrclib", "record_id": 1,
-                         "query": "YOASOBI KILLA", "anchor": None, "status": "matched"}  # fmt: skip
+    assert idx["t1"] == {"file": "KAZENE - KAMIKO.mp3", "source": "lrclib", "record_id": 1,
+                         "query": "KAZENE KAMIKO", "anchor": None, "status": "matched"}  # fmt: skip
     assert idx["t2"]["source"] == "none" and idx["t2"]["record_id"] is None
 
 
 def test_fetch_skips_known_unless_force(tmp_path):
-    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5)])
-    net = FakeNet(search={"YOASOBI KILLA": [K]})
+    folder = _lib(tmp_path, [("t1", "KAZENE - KAMIKO.mp3", 184.5)])
+    net = FakeNet(search={"KAZENE KAMIKO": [K]})
     L.fetch(folder, _client(net), log=lambda *a: None)
     n = len(net.urls)
     L.fetch(folder, _client(net), log=lambda *a: None)
@@ -153,26 +153,26 @@ def test_fetch_skips_known_unless_force(tmp_path):
 
 
 def test_fetch_tries_title_artist_swapped(tmp_path):
-    folder = _lib(tmp_path, [("t1", "KILLA - YOASOBI.mp3", 184.0)])
-    net = FakeNet(search={"KILLA YOASOBI": [K]})
+    folder = _lib(tmp_path, [("t1", "KAMIKO - KAZENE.mp3", 184.0)])
+    net = FakeNet(search={"KAMIKO KAZENE": [K]})
     assert L.fetch(folder, _client(net), log=lambda *a: None)["matched"] == 1
 
 
 def test_fetch_counts_doubtful_and_instrumental(tmp_path):
-    folder = _lib(tmp_path, [("t1", "KILLA.mp3", 184.0), ("t2", "Idol.mp3", 200.0)])
+    folder = _lib(tmp_path, [("t1", "KAMIKO.mp3", 184.0), ("t2", "Idol.mp3", 200.0)])
     inst = dict(K, id=5, trackName="Idol", duration=200.0, instrumental=True, syncedLyrics=None)
-    net = FakeNet(search={"KILLA": [K, dict(K, id=2, syncedLyrics="[00:05.00]other")],
+    net = FakeNet(search={"KAMIKO": [K, dict(K, id=2, syncedLyrics="[00:05.00]other")],
                           "Idol": [inst]})  # fmt: skip
     c = L.fetch(folder, _client(net), log=lambda *a: None)
     assert c["doubtful"] == 1 and c["instrumental"] == 1 and c["matched"] == 0
 
 
 def test_override_id_and_none(tmp_path):
-    folder = _lib(tmp_path, [("t1", "Weird Name.mp3", 184.0), ("t2", "YOASOBI - KILLA.mp3", 184)])
+    folder = _lib(tmp_path, [("t1", "Weird Name.mp3", 184.0), ("t2", "KAZENE - KAMIKO.mp3", 184)])
     (folder / ".saics" / "lyrics_overrides.csv").write_text(
-        "# file,record id or none\nWeird Name.mp3,42\nYOASOBI - KILLA.mp3,none\n", "utf-8"
+        "# file,record id or none\nWeird Name.mp3,42\nKAZENE - KAMIKO.mp3,none\n", "utf-8"
     )
-    net = FakeNet(search={"YOASOBI KILLA": [K]}, records={42: dict(K, id=42)})
+    net = FakeNet(search={"KAZENE KAMIKO": [K]}, records={42: dict(K, id=42)})
     c = L.fetch(folder, _client(net), log=lambda *a: None)
     assert c["override"] == 2
     d = folder / ".saics" / "lyrics"
@@ -184,17 +184,17 @@ def test_override_id_and_none(tmp_path):
 
 
 def test_override_none_removes_earlier_lyrics(tmp_path):
-    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5)])
-    net = FakeNet(search={"YOASOBI KILLA": [K]})
+    folder = _lib(tmp_path, [("t1", "KAZENE - KAMIKO.mp3", 184.5)])
+    net = FakeNet(search={"KAZENE KAMIKO": [K]})
     L.fetch(folder, _client(net), log=lambda *a: None)
-    (folder / ".saics" / "lyrics_overrides.csv").write_text("YOASOBI - KILLA.mp3,none\n", "utf-8")
+    (folder / ".saics" / "lyrics_overrides.csv").write_text("KAZENE - KAMIKO.mp3,none\n", "utf-8")
     L.fetch(folder, _client(net), log=lambda *a: None)
     assert not (folder / ".saics" / "lyrics" / "t1.lrc").exists()
 
 
 def test_network_error_keeps_progress(tmp_path):
-    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5), ("t2", "Other.mp3", 100)])
-    net = FakeNet(search={"YOASOBI KILLA": [K]}, fail_on=2)
+    folder = _lib(tmp_path, [("t1", "KAZENE - KAMIKO.mp3", 184.5), ("t2", "Other.mp3", 100)])
+    net = FakeNet(search={"KAZENE KAMIKO": [K]}, fail_on=2)
     msgs = []
     c = L.fetch(folder, _client(net), log=msgs.append)
     assert c["matched"] == 1 and "stopped" in c
@@ -220,18 +220,18 @@ def test_server_error_raises_unavailable():
 
 
 def test_index_keyed_by_track_id_not_path(tmp_path):
-    folder = _lib(tmp_path, [("t1", "YOASOBI - KILLA.mp3", 184.5)])
-    net = FakeNet(search={"YOASOBI KILLA": [K]})
+    folder = _lib(tmp_path, [("t1", "KAZENE - KAMIKO.mp3", 184.5)])
+    net = FakeNet(search={"KAZENE KAMIKO": [K]})
     L.fetch(folder, _client(net), log=lambda *a: None)
     folder2 = tmp_path / "again"
-    _lib(folder2, [("t1", "renamed/KILLA new name.mp3", 184.5), ("t9", "YOASOBI - KILLA.mp3", 1)])
+    _lib(folder2, [("t1", "renamed/KAMIKO new name.mp3", 184.5), ("t9", "KAZENE - KAMIKO.mp3", 1)])
     import shutil
 
     shutil.copytree(folder / ".saics" / "lyrics", folder2 / ".saics" / "lyrics")
     n = len(net.urls)
     L.fetch(folder2, _client(net), log=lambda *a: None)
     idx = json.loads((folder2 / ".saics" / "lyrics" / "index.json").read_text("utf-8"))
-    assert idx["t1"]["file"] == "renamed/KILLA new name.mp3" and idx["t1"]["source"] == "lrclib"
+    assert idx["t1"]["file"] == "renamed/KAMIKO new name.mp3" and idx["t1"]["source"] == "lrclib"
     assert (folder2 / ".saics" / "lyrics" / "t1.lrc").exists()
     assert len(net.urls) == n + 1  # only the new id t9 was looked up
     assert idx["t9"]["source"] == "none"  # its duration doesn't match: not t1's lyrics
@@ -358,9 +358,9 @@ def test_retime_versions_needs_the_same_title(tmp_path):
                          "c": np.arange(200) * 0.6})  # fmt: skip
     lib_p = folder / ".saics" / "library.json"
     lib = json.loads(lib_p.read_text("utf-8"))
-    names = {"a": "Backstreet Boys - I Want It That Way (Lyrics).mp3",
-             "b": "Ebay (Parody of I Want It That Way by the Backstreet Boys).mp3",
-             "c": "i want it that way slowed + reverb.mp3"}  # fmt: skip
+    names = {"a": "Harbor Lights - Call Me Back Tonight (Lyrics).mp3",
+             "b": "Checkout (Parody of Call Me Back Tonight by the Harbor Lights).mp3",
+             "c": "call me back tonight slowed + reverb.mp3"}  # fmt: skip
     for t in lib["tracks"]:
         t["file"] = names[t["id"]]
     lib_p.write_text(json.dumps(lib), "utf-8")
@@ -390,58 +390,58 @@ def test_retime_versions_withdraws_retimes_that_no_longer_qualify(tmp_path):
 def test_tie_with_the_same_words_is_not_doubtful():
     a = dict(REC, id=4, syncedLyrics="[00:01.00]Hello, world!\n[00:03.00]Again")
     b = dict(REC, id=2, syncedLyrics="[00:01.10]hello world\n[00:03.05]again\n")
-    assert pick_match([a, b], "KILLA", None, 184.0)["id"] == 2
+    assert pick_match([a, b], "KAMIKO", None, 184.0)["id"] == 2
     c = dict(REC, id=1, syncedLyrics="[00:01.00]Totally different words\n[00:03.00]here")
-    assert pick_match([a, c], "KILLA", None, 184.0) is None
+    assert pick_match([a, c], "KAMIKO", None, 184.0) is None
 
 
 def test_tie_whose_timings_disagree_stays_doubtful():
     a = dict(REC, id=4, syncedLyrics="[00:01.00]hello\n[00:03.00]again")
     b = dict(REC, id=2, syncedLyrics="[00:06.00]hello\n[00:08.00]again")
-    assert pick_match([a, b], "KILLA", None, 184.0) is None
+    assert pick_match([a, b], "KAMIKO", None, 184.0) is None
 
 
 def test_no_artist_name_needs_the_record_to_explain_the_file_name():
-    rec = dict(REC, trackName="Moonlight", artistName="Kali Uchis", duration=190.0)
-    other = dict(REC, trackName="Moonlight", artistName="Someone Else", duration=190.0)
-    assert pick_match([rec], "Kali uchis Moonlight Perfectly", None, 190.0)["id"] == 1
-    assert pick_match([other], "Kali uchis Moonlight Perfectly", None, 190.0) is None
+    rec = dict(REC, trackName="Starglow", artistName="Mara Solis", duration=190.0)
+    other = dict(REC, trackName="Starglow", artistName="Someone Else", duration=190.0)
+    assert pick_match([rec], "Mara solis Starglow Perfectly", None, 190.0)["id"] == 1
+    assert pick_match([other], "Mara solis Starglow Perfectly", None, 190.0) is None
     assert pick_match(
-        [dict(REC, trackName="Matsuri", artistName="Fujii Kaze")], "Matsuri", None, 184
+        [dict(REC, trackName="Natsuzora", artistName="Mori Hikaru")], "Natsuzora", None, 184
     )
 
 
 def test_fetch_retries_with_shorter_queries_when_nothing_found(tmp_path):
-    folder = _lib(tmp_path, [("t1", "Kali uchis Moonlight Perfectly.mp3", 190.0)])
-    rec = dict(K, trackName="Moonlight", artistName="Kali Uchis", duration=190.0)
-    net = FakeNet(search={"Kali uchis Moonlight": [rec]})
+    folder = _lib(tmp_path, [("t1", "Mara solis Starglow Perfectly.mp3", 190.0)])
+    rec = dict(K, trackName="Starglow", artistName="Mara Solis", duration=190.0)
+    net = FakeNet(search={"Mara solis Starglow": [rec]})
     c = L.fetch(folder, _client(net), log=lambda *a: None)
     assert c["matched"] == 1
-    assert L.load_index(folder)["t1"]["query"] == "Kali uchis Moonlight"
+    assert L.load_index(folder)["t1"]["query"] == "Mara solis Starglow"
 
 
 def test_shorter_queries():
-    assert L.fallback_queries("Kali uchis Moonlight Perfectly", None) == [
-        "Kali uchis Moonlight", "Kali uchis"]  # fmt: skip
-    assert L.fallback_queries("Hotel California", "Eagles") == ["Hotel California"]
+    assert L.fallback_queries("Mara solis Starglow Perfectly", None) == [
+        "Mara solis Starglow", "Mara solis"]  # fmt: skip
+    assert L.fallback_queries("Desert Motel", "Kestrels") == ["Desert Motel"]
     assert L.fallback_queries("Sad", None) == []
 
 
 def test_mashups_get_no_lyrics(tmp_path):
-    folder = _lib(tmp_path, [("t1", "I Wait For You x Jealous.mp3", 200.0)])
+    folder = _lib(tmp_path, [("t1", "Paper Wings x Restless.mp3", 200.0)])
     net = FakeNet(
-        search={"I Wait For You x Jealous": [dict(K, trackName="I Wait For You", duration=200)]}
+        search={"Paper Wings x Restless": [dict(K, trackName="Paper Wings", duration=200)]}
     )
     c = L.fetch(folder, _client(net), log=lambda *a: None)
     assert c["matched"] == 0 and net.urls == []
 
 
 def test_weaker_evidence_needs_a_closer_length(tmp_path):
-    rec = dict(K, trackName="Villain", artistName="Stella Jang", duration=191.0)
-    folder = _lib(tmp_path, [("t1", "Stella Jang - Villain (cover).mp3", 192.7),
-                             ("t2", "Stella Jang - Villain.mp3", 192.7),
-                             ("t3", "Stella Jang - Villain (cover) 2.mp3", 191.4)])  # fmt: skip
-    net = FakeNet(search={"Stella Jang Villain": [rec], "Stella Jang Villain 2": [rec]})
+    rec = dict(K, trackName="Rogue", artistName="Nora Vey", duration=191.0)
+    folder = _lib(tmp_path, [("t1", "Nora Vey - Rogue (cover).mp3", 192.7),
+                             ("t2", "Nora Vey - Rogue.mp3", 192.7),
+                             ("t3", "Nora Vey - Rogue (cover) 2.mp3", 191.4)])  # fmt: skip
+    net = FakeNet(search={"Nora Vey Rogue": [rec], "Nora Vey Rogue 2": [rec]})
     L.fetch(folder, _client(net), log=lambda *a: None)
     idx = L.load_index(folder)
     assert idx["t1"]["status"] == "skipped"  # a cover 1.7 s off: no
@@ -450,9 +450,9 @@ def test_weaker_evidence_needs_a_closer_length(tmp_path):
 
 
 def test_fallback_match_needs_a_closer_length(tmp_path):
-    rec = dict(K, trackName="Moonlight", artistName="Kali Uchis", duration=190.0)
-    folder = _lib(tmp_path, [("t1", "Kali uchis Moonlight Perfectly.mp3", 191.8)])
-    net = FakeNet(search={"Kali uchis Moonlight": [rec]})
+    rec = dict(K, trackName="Starglow", artistName="Mara Solis", duration=190.0)
+    folder = _lib(tmp_path, [("t1", "Mara solis Starglow Perfectly.mp3", 191.8)])
+    net = FakeNet(search={"Mara solis Starglow": [rec]})
     assert L.fetch(folder, _client(net), log=lambda *a: None)["matched"] == 0
 
 
@@ -460,21 +460,21 @@ def test_fallback_match_needs_a_closer_length(tmp_path):
     "name,want",
     [
         (
-            "x2mate.com - YOASOBI「海のまにまに」Official Music Video (128 kbps).mp3",
-            ("海のまにまに", "YOASOBI"),
+            "x2mate.com - KAZENE「空のまにまに」Official Music Video (128 kbps).mp3",
+            ("空のまにまに", "KAZENE"),
         ),
-        ("YOASOBIハルカOfficial Music Video.mp3", ("ハルカ", "YOASOBI")),
-        ("YOASOBI夜に駆けるジャズアレンジcover.mp3", ("夜に駆ける", "YOASOBI")),
+        ("KAZENEソラネOfficial Music Video.mp3", ("ソラネ", "KAZENE")),
+        ("KAZENE月を追いかけるジャズアレンジcover.mp3", ("月を追いかける", "KAZENE")),
         (
-            "Gaali Vaaluga Full Video Song Agnyaathavaasi  Pawan kalyan,Trivikram Hits  Aditya Music.mp3",
-            ("Gaali Vaaluga", None),
+            "Neeli Merupu Full Video Song Chandrakala  Ravi kiran,Srinivas Hits  Swara Tunes.mp3",
+            ("Neeli Merupu", None),
         ),
         (
-            "Enna Sona Lyric Video Shraddha Kapoor Aditya Roy Kapur A.R. Rahman Arijit Singh.mp3",
-            ("Enna Sona", None),
+            "Mera Sapna Lyric Video Riya Kapoor Kabir Roy Mehta S.K. Verma Arun Sethi.mp3",
+            ("Mera Sapna", None),
         ),
-        ("Tum Hi Ho (Slowed  Reverb).mp3", ("Tum Hi Ho", None)),
-        ("from-downloads/Bruno Mars - 24K Magic (Lyrics).mp3", ("24K Magic", "Bruno Mars")),
+        ("Dil Se Kaho (Slowed  Reverb).mp3", ("Dil Se Kaho", None)),
+        ("from-downloads/Leo Hart - Gold Rush (Lyrics).mp3", ("Gold Rush", "Leo Hart")),
     ],
 )
 def test_query_for_names_in_other_languages(name, want):
@@ -485,12 +485,12 @@ def test_own_script_wins_a_tie_across_scripts():
     deva = "[00:10.00]अच्छा चलता हूँ\n[00:14.00]दुआओं में याद रखना\n"
     latin = "[00:10.00]Accha chalta hoon\n[00:14.00]Duaon mein yaad rakhna\n"
     recs = [
-        {"id": 1, "trackName": "Channa Mereya", "artistName": "Arijit Singh", "duration": 289,
+        {"id": 1, "trackName": "Dil Ki Raah", "artistName": "Arun Sethi", "duration": 289,
          "syncedLyrics": latin},
-        {"id": 2, "trackName": "Channa Mereya", "artistName": "Arijit Singh", "duration": 289,
+        {"id": 2, "trackName": "Dil Ki Raah", "artistName": "Arun Sethi", "duration": 289,
          "syncedLyrics": deva},
     ]  # fmt: skip
-    status, rec = classify(recs, "Channa Mereya", "Arijit Singh", 289.0)
+    status, rec = classify(recs, "Dil Ki Raah", "Arun Sethi", 289.0)
     assert status == "matched" and rec["id"] == 2
 
 
@@ -505,7 +505,7 @@ def test_two_different_own_script_lyrics_stay_doubtful():
 
 
 def test_a_version_label_glued_to_a_japanese_title_is_no_artist():
-    assert query_for("Nightcore群青 (Gunjo).mp3")[1] is None
+    assert query_for("Nightcore藍色 (Aiiro).mp3")[1] is None
 
 
 def test_parse_lrc_drops_word_stamps_and_reads_lone_cr():

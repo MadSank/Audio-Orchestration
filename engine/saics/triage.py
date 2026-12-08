@@ -416,9 +416,9 @@ OVERRIDES_TEMPLATE = """# Song-group overrides for `saics triage` / `saics analy
 #   name,<group id>,<name>      display name for a group (group id from the review CSV)
 #   version,<file>,<label>      fix a version label (original, slowed+reverb, english …)
 # Examples:
-# merge,Nightcore - Dancin.mp3,Aaron Smith - Dancin (KRONO Remix).mp3
-# split,yt1s.com - night dancer x racing into the night_320kbps.mp3,
-# name,racing-into-the-night,YOASOBI - Racing into the Night
+# merge,Nightcore - Swayin.mp3,Milo Grant - Swayin (VELTA Remix).mp3
+# split,yt1s.com - moon walker x running past the moon_320kbps.mp3,
+# name,running-past-the-moon,KAZENE - Running past the Moon
 """
 
 

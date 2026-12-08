@@ -14,7 +14,7 @@ type Filter = "all" | "key" | "tempo" | "pending";
 const FILTERS: [Filter, string][] = [["all", "All"], ["key", "By key"], ["tempo", "By tempo"], ["pending", "Unread"]];
 const ROW = 86;
 const main = (g: SongGroup) => g.versions.find((v) => v.version === "original") ?? g.versions[0];
-/** For searching: lower case, with accents and punctuation out, so "deja vu" finds "Déjà-Vu". */
+/** For searching: lower case, with accents and punctuation out, so "ecole" finds "École". */
 const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** Records leaning out of a crate: they follow a slow curve down the screen, with no lines between. */

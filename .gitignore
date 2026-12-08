@@ -53,3 +53,10 @@ CLAUDE.md
 .claude/
 app/.claude/
 experiments/*/out/
+
+# The owner's library, by name: kept on the owner's PC only (2026-12-08)
+eval/set.txt
+eval/report.md
+eval/baseline_report.md
+engine/tests/data/jump_regressions_rated5.json
+eval/local_songs.json

@@ -4,13 +4,13 @@
 - **Library:** all 376 songs on `saics.analysis/8`, 0 errors. Keys are now 191 major / 185 minor (was 69 / 307); 281 songs tempo-stable; 369 songs in 4/4 and 7 in 3/4. 287 songs have structural repeat jumps (about 5 each); 89 only have the end → post-intro loop.
 - **Fixes during the re-run:** UTF-8-safe CLI output (a song title crashed the progress log at 330/357), and a downbeat-mask off-by-one at the end of the audio (2 songs).
 - **Seam clips:** P3 jumps 4.79 (95% ≥ 4, 0% jittery) vs old-algorithm anchors 2.22.
-- **Full-song test:** mean 4.20; *Racing into the Night* rated 5 ("absolute cinema"). Every "felt wrong" mark (8 of 8) sits on an end → post-intro loop; none on a repeat jump.
+- **Full-song test:** mean 4.20; *Running past the Moon* rated 5 ("absolute cinema"). Every "felt wrong" mark (8 of 8) sits on an end → post-intro loop; none on a repeat jump.
 
 ## Night (2026-10-30): baseline report, P3 structural jumps, eval round 2
 - **Baseline report** (`eval/baseline_report.md`), all 294 clips rated:
   - **D8 confirmed:** the old renderer was jittery on 98–100% of clips; the clean renderer on 0–3%.
   - The clean renderer with the old jump choices averaged 2.38. Short jumps (< 10 s) rated worst, at 2.20.
-  - The only 5 was *Biri Biri*, bar 25 → bar 12 (−25.8 s, different section groups).
+  - The only 5 was *Fuwa Fuwa*, bar 25 → bar 12 (−25.8 s, different section groups).
 - **D23–D25 fixed**; details in PLAN P1. D23 was a chroma bin-count bug introduced by the earlier speed-up.
 - **P3 implemented:**
   - structural jumps between repeat instances, with 4 bars matching on each side of the seam;
@@ -27,15 +27,15 @@
 - **Library now:** 370 music + 6 short, 290 song groups, 6 duplicates, 4 unreadable (still in place; nothing else was moved).
 - **Analysis complete:** 376 bundles, schema `/7`, 0 errors. 323 cached bundles were upgraded in place with breaks, 53 songs analysed fresh, 10 stale bundles from the long files removed.
 - **Spot-check:**
-  - *Racing into the Night* gap found (190.7–191.3 s, silence, music returns).
+  - *Running past the Moon* gap found (190.7–191.3 s, silence, music returns).
   - 817 breaks in total: 192 silences and 625 breakdowns; 147 songs have none.
   - Decoder offsets: 25.1 ms (LAME MP3) on 223 tracks, 0 on AAC.
   - Three weak spots are logged as D23–D25 in PLAN P1: a minor-key bias (307 of 376 minor), low-confidence and impossible meters (97 below 0.7, 4 reporting "1 beat per bar"), and a too-strict tempo-stability flag (178 of 376 stable).
 - **Housekeeping:** `song_groups_review.csv` and `groups_overrides.example.csv` (generated reports) had been committed by mistake. They're now git-ignored and untracked; the files stay on disk.
 
 ## Late afternoon (2026-10-30): rating scale, breaks, Mix Web plan, Context7
-- **Vinyl blind pair:** `listen/vinyl_racing_1.wav` / `listen/vinyl_racing_2.wav`. Same 30 s (60–90 s) of *Racing into the Night*, original, through the live Library-page chain and the download renderer, loudness-matched. Which is which is recorded outside the repo until the owner picks.
-- **Library finding:** the "1 HOUR LOOP" *Racing into the Night* file repeats only the first 190 s of the song; it cuts at the silent gap and never plays the final section. The full original is in the "Split Audio (Japanese vs English)" file (L = Japanese).
+- **Vinyl blind pair:** `listen/vinyl_running_1.wav` / `listen/vinyl_running_2.wav`. Same 30 s (60–90 s) of *Running past the Moon*, original, through the live Library-page chain and the download renderer, loudness-matched. Which is which is recorded outside the repo until the owner picks.
+- **Library finding:** the "1 HOUR LOOP" *Running past the Moon* file repeats only the first 190 s of the song; it cuts at the silent gap and never plays the final section. The full original is in the "Split Audio (Japanese vs English)" file (L = Japanese).
 - **Rating page:**
   - the owner's 1–5 labels and a separate jittery flag (also in `eval/README.md`);
   - the report shows the jittery rate per variant; new ratings are tagged `scale: v2`;
@@ -43,7 +43,7 @@
 - **Ratings so far:** 122, all made before the labels changed. The old renderer got 60 of 61 rated 1; the clean renderer got 0 of 61 rated 1 (35 rated 2, 18 rated 3, 8 rated 4). If those ratings already followed the new scale, that confirms the D8 per-beat crossfade as the jitter.
 - **Breaks:**
   - `saics analyze` detects silences and near-silent breakdowns; schema bumped to `saics.analysis/7`; app type in `app/src/types/analysis.ts`, kept in sync by a test.
-  - *Racing into the Night* gap: 190.7–191.3 s, −70.8 dB, silence, music returns at −4.9 dB.
+  - *Running past the Moon* gap: 190.7–191.3 s, −70.8 dB, silence, music returns at −4.9 dB.
   - Cached /6 bundles are upgraded in place; this runs once the current analysis finishes.
 - **PLAN:**
   - the Mix Web replaces P4 (exit/entry points, scored edges with a transition style, spacing rules, Infinite Ride, `saics mix`, rated transition clips);
@@ -55,7 +55,7 @@
 - **Downloads consolidated:** all 27 approved files moved to `Music\songs\from-downloads\`, each verified by size + SHA-256.
   - Undo: `engine\.venv\Scripts\saics.exe undo-moves "<MusicFolder>\.saics\moves_from_downloads.json"`.
   - The 14 skipped files (9 transition previews, 5 videos) are still in Downloads.
-- **Re-triage** (report-only): 397 files, 380 music, 304 song groups (43 with several versions), 6 duplicates, 6 short, 4 unreadable, 1 sfx. *Racing into the Night* now has 19 versions.
+- **Re-triage** (report-only): 397 files, 380 music, 304 song groups (43 with several versions), 6 duplicates, 6 short, 4 unreadable, 1 sfx. *Running past the Moon* now has 19 versions.
 - **`saics analyze`** is implemented and running on the GPU (single worker; ~2 h for 386 songs; cached afterwards).
 - **P2 started:**
   - clean renderer + eval harness;
@@ -95,16 +95,16 @@ The overnight summary below is kept for history. Its "variant" class and the CPU
 ### Needs me
 1. **Review `triage_report.csv`** before any `--apply` (which isn't built yet anyway). Sort by `class` and read the `notes` column. Specifically:
    - **Two "duplicate" pairs may be language versions** sharing an instrumental, which Chromaprint can't tell apart:
-     - *YOASOBI Biri Biri English Version* ↔ *Biri Biri Official*;
-     - *YOASOBI 勇者 Official* ↔ *The Brave 勇者 English Ver.*
+     - *KAZENE Fuwa Fuwa English Version* ↔ *Fuwa Fuwa Official*;
+     - *KAZENE 旅人 Official* ↔ *The Traveller 旅人 English Ver.*
    - **Borderline match:** *WhatsApp Audio …9.43.03 PM* ↔ *…9.43.01 PM* (BER 0.19, just under the 0.20 threshold).
-   - **Check the keep choice** for *Dilbara* (keep the 309 s copy over the 246 s one?) and *Rick Astley DJ Barbecue Remix* (keep the full copy over the `mp3cut` one).
+   - **Check the keep choice** for *Dilnaaz* (keep the 309 s copy over the 246 s one?) and *Ray Ashby DJ Barbecue Remix* (keep the full copy over the `mp3cut` one).
    - **24 rows have `review:` notes:**
-     - 16 long files (1-hour loops, playlists, compilations such as the 40-min YOASOBI playlist and the 66-min Johan Liebert playlist). Decide whether they belong in a ride library.
+     - 16 long files (1-hour loops, playlists, compilations such as the 40-min KAZENE playlist and a 66-min anime playlist). Decide whether they belong in a ride library.
      - 9 "contains/overlaps" notes for excerpts and compilations.
 2. **Q2 — which vinyl is "the" vinyl?** The golden tests froze `versions.py` (the downloadable render), not the Library page's live Tone.js vinyl, which sounds different. Tell me if it's the live one.
 3. **Q1 — design export:** `design/` still isn't in the repo.
-4. **Q3 — variants:** 45 files carry a variant tag (8D, slowed, nightcore, sped up …). Only 1 matched its original exactly (the 8D *Dancin*); the rest are separate renders and stay `music` with the hint column filled. Should they stay in the library?
+4. **Q3 — variants:** 45 files carry a variant tag (8D, slowed, nightcore, sped up …). Only 1 matched its original exactly (the 8D *Swayin*); the rest are separate renders and stay `music` with the hint column filled. Should they stay in the library?
 5. **CPU vs GPU:** CPU Demucs is roughly real-time, so `saics analyze` over ~350 songs ≈ **15–20 h on CPU**. Installing CUDA torch for the RTX 4070 (a ~2.5 GB download) would make it well under an hour. You asked for CPU, so I left it.
 6. **Old venv:** `backend/` now holds only the old `venv/` and `__pycache__/` (untracked). It's safe to delete once you're happy with `engine/.venv`. I didn't delete it.
 7. **Not verified tonight:** the old `web/` app against the moved server in a browser (you asked me to close it). The endpoints pass the smoke tests, and `web/` is unchanged except for the folder rename.
@@ -119,18 +119,18 @@ The local repo at `C:\saics` is GitHub `main` plus one unpushed commit (`987ae60
 1. **The web Infinite Jukebox never jumps (D14).**
    - `InfiniteJukebox.jsx:174` calls `/analyze`, which returns no `jump_schedule` and no `min_beats_between_jumps`.
    - In `useJukeboxEngine.js:138` the cooldown test `x >= undefined` is always false, so no jump ever triggers.
-   - Verified in a browser: *Electrified* played past its jump sources at 49, 55 and 63 s with **0 jumps**, and "Cooldown" showed `--`. The page only restarts the song at its end (with the dip + filter-sweep of D9).
+   - Verified in a browser: *Magnetized* played past its jump sources at 49, 55 and 63 s with **0 jumps**, and "Cooldown" showed `--`. The page only restarts the song at its end (with the dip + filter-sweep of D9).
 2. **Sample-rate bug in transitions (D15).**
    - `librosa.load(sr=None)` keeps each file's native rate, but `synthesise_full_mix` writes the whole mix at track A's rate.
-   - Verified: *Electrified* (44.1 kHz) → *On & On* (48 kHz) produced a **320.7 s** preview instead of ≈308 s. Track B plays **8.8% slow and ≈1.5 semitones flat**.
+   - Verified: *Magnetized* (44.1 kHz) → *Over & Over* (48 kHz) produced a **320.7 s** preview instead of ≈308 s. Track B plays **8.8% slow and ≈1.5 semitones flat**.
    - 91 MP3s in the library are 48 kHz.
 3. **The offline renderer breaks every beat (D8, worse than the draft said).**
    - Test: a steady 440 Hz tone, 120 BPM, contiguous path, no jumps.
    - The output is **14.5% shorter** than the input, with a **−30 dB dip on every beat**.
    - Cause: the tail is written `xp` samples early with `=`, so it never overlaps the next fade-in.
 4. **The jump graph is badly distributed (D2, D4, D5).**
-   - *Dancin (KRONO Remix)*: 55 edges from 17 sources, **none between 26 s and 95 s**; 29/55 edges come from the last 25%, where the "desperation" gate relaxes.
-   - *Electrified*: 17/25 edges are in the last 25%.
+   - *Swayin (VELTA Remix)*: 55 edges from 17 sources, **none between 26 s and 95 s**; 29/55 edges come from the last 25%, where the "desperation" gate relaxes.
+   - *Magnetized*: 17/25 edges are in the last 25%.
    - MFCC cosine similarity has a median of **0.94–0.95 over all pairs**, so it carries almost no information.
    - The HPSS "vocal saver" penalises **62–69% of beats**.
 5. **The two "vinyl" sounds differ (D17).**
@@ -144,7 +144,7 @@ The local repo at `C:\saics` is GitHub `main` plus one unpushed commit (`987ae60
 - Codecs: 221 MP3 @ 44.1 kHz, **91 MP3 @ 48 kHz**, 5 Vorbis @ 44.1 kHz. Sample rates are mixed.
 - **3 corrupt files**: 2-byte downloads containing `{}` (all `Y2meta.app - …`).
 - **10 files under 45 s**: ringtones, BGM clips, a 0.16 s `au_uu_…` file. Another 23 files are 45–120 s.
-- **Many duplicates and variants** of the same song. Example: *Dancin (KRONO Remix)* as original, 8D, Bass Boosted and Lyrics video.
+- **Many duplicates and variants** of the same song. Example: *Swayin (VELTA Remix)* as original, 8D, Bass Boosted and Lyrics video.
 - See `triage_report.csv` for the per-file result of the overnight triage run.
 
 ### Environment
@@ -192,8 +192,8 @@ All work is on branch **`v6`**. Nothing was pushed, and `main` was not touched.
 
 6. **Triage** (`2181ac7`, tuned in `cb79cad`): `saics.io` + `saics.triage`, 11 tests on a synthetic library (AAC-in-.mp3, 48 kHz, corrupt, short, white/brown noise, duplicates, excerpt, 8D variant, folder byte-identical afterwards).
    - **First real run** produced bad keep choices:
-     - a 40-min YOASOBI playlist was chosen as the copy to keep over single songs;
-     - the 8D *Dancin* was counted as a duplicate;
+     - a 40-min KAZENE playlist was chosen as the copy to keep over single songs;
+     - the 8D *Swayin* was counted as a duplicate;
      - a "Lyrics" copy beat the clean name.
      - The white-noise track (brown/pink, not spectrally flat) was missed.
    - **Fixes:**
@@ -206,17 +206,17 @@ All work is on branch **`v6`**. Nothing was pushed, and `main` was not touched.
 ## Morning of 2026-10-30 (owner's corrections)
 - **Folder scanned last night:** exactly `<MusicFolder>` (all 370 files there, no subfolders). Nothing in `%USERPROFILE%\Downloads` was scanned.
 - **Downloads inventory:** `reports/downloads_inventory.csv` lists 41 media files.
-  - 27 audio files recommended to move. Most are old-app renders ("(Lofi VHS)", "(Vinyl Crackle)", "(Sped Up)") of library songs, plus ~9 songs not yet in the library: Arctic Monkeys *505*, B.o.B *Nothin' On You*, Bruno Mars *24K Magic*, Lady Gaga *Bad Romance* / *Poker Face*, *Lovedrug x Headlock*, *Écoute chérie*, the kompa x frozy slowed edit.
+  - 27 audio files recommended to move. Most are old-app renders ("(Lofi VHS)", "(Vinyl Crackle)", "(Sped Up)") of library songs, plus ~9 songs not yet in the library: Polar Foxes *909*, K.e.X *Not a Thing on You*, Leo Hart *Gold Rush*, Nova Lane *Sad Parade* / *Card Trick*, *Sunburn x Lockstep*, *Écoute la mer*, a slowed mashup edit.
   - 14 to skip: 9 `transition_*.wav` mix previews made by the old app (with the D8/D15 bugs) and 5 videos (assignments, a phone clip).
   - **Waiting for the owner's approval** before anything moves into `Music\songs\from-downloads\`.
-- **Vinyl A/B:** same 30 s of *Fujii Kaze – Kirari* (60–90 s), loudness-matched to −14 LUFS so the louder one doesn't win:
+- **Vinyl A/B:** same 30 s of *Mori Hikaru – Hirari* (60–90 s), loudness-matched to −14 LUFS so the louder one doesn't win:
   - `listen/vinyl_A.wav`: the **live Library-page chain**, rendered by the web app's own Tone.js 15.1.22 offline;
   - `listen/vinyl_B.wav`: the **download renderer** (`versions.py`);
   - `listen/vinyl_dry_reference.wav`: the untouched clip.
   - Unmatched, A was 2.5 LU quieter than B.
 - **CUDA:** `nvidia-smi` shows the driver supports CUDA 13.3. `engine/.venv` now has **torch 2.14.1+cu130**, verified on the RTX 4070.
 - **Song groups:** `saics.groups` + triage integration, with 30 tests. Versions are no longer duplicates, and the `variant` class is gone.
-  - Calibration on the real library: the *Racing into the Night* core versions (original, slowed+reverb, sped up, 0.8×, Miku, Michael Jackson AI, Mickey, covers) score 0.4–1.0 against each other, and random pairs score 0.
+  - Calibration on the real library: the *Running past the Moon* core versions (original, slowed+reverb, sped up, 0.8×, Aoi, Marcus Jay AI, a cartoon voice, covers) score 0.4–1.0 against each other, and random pairs score 0.
   - Re-arranged covers (solo guitar, a cappella, bass cover) share no audio and must be grouped by name; the review CSV flags them.
 
 ## Blocked

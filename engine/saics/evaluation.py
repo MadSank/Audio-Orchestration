@@ -332,13 +332,26 @@ def run_eval(args) -> int:
 # ── round 2: 15 s seam clips with a reveal, full-song Forever renders ───────────
 
 ROUND2_CTX_S = 15.0
-FULL_SONGS = [  # P3 acceptance: Racing into the Night (original, Japanese side) + 4 from the set
-    ("*Racing Into the Night*Split Audio*", 0),
-    ("Maroon 5 - Memories (Lyrics).mp3", None),
-    ("Passenger - Let Her Go (Feat*", None),
-    ("Earth, Wind & Fire - September (Lyrics).mp3", None),
-    ("from-downloads/Lady Gaga - Bad Romance (Lyrics).mp3", None),
-]
+# Songs picked by name for rounds 2 and 4 live in eval/local_songs.json, on the owner's PC only
+# (they name the owner's library, so they stay out of git). Without it these rounds have no picks.
+LOCAL_SONGS = Path(__file__).resolve().parents[2] / "eval" / "local_songs.json"
+
+
+def _local_songs() -> dict:
+    try:
+        return json.loads(LOCAL_SONGS.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def full_songs() -> list:
+    """P3 acceptance: (file pattern, channel or None) per song; the owner's picks."""
+    return [(p, c) for p, c in _local_songs().get("full_songs", [])]
+
+
+def round4_must() -> tuple:
+    """Round 4's song that must be in the draw (the owner's favourite that started it)."""
+    return tuple(_local_songs().get("round4_must", []))
 
 
 def _bundle_for(folder: Path, rel: str):
@@ -455,21 +468,15 @@ def _alternates(folder: Path, rel: str, limit: int = 3) -> list:
     return out
 
 
-FULL_TITLES = {
-    "*Racing Into the Night*Split Audio*": (
-        "YOASOBI - Racing into the Night (original, Japanese side of the split-audio file)"
-    ),
-}
-
-
 def build_full(folder: Path, out_dir: Path, minutes: float = 7.0, seed: int = 0, log=print) -> dict:
-    """P3 acceptance renders: one ~7-minute Forever version per FULL_SONGS entry."""
+    """P3 acceptance renders: one ~7-minute Forever version per full_songs() entry."""
     from saics.render import render_forever, write_audio
 
     folder, out_dir = Path(folder), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest = {"minutes": minutes, "renders": []}
-    for pat, channel in FULL_SONGS:
+    titles = _local_songs().get("full_titles", {})
+    for pat, channel in full_songs():
         f = next(folder.glob(pat))
         rel = f.relative_to(folder).as_posix()
         b = _bundle_for(folder, rel)
@@ -481,7 +488,7 @@ def build_full(folder: Path, out_dir: Path, minutes: float = 7.0, seed: int = 0,
         write_audio(out_dir / f"{rid}.mp3", y, sr)
         manifest["renders"].append({
             "id": rid, "song": rel, "channel": channel, "duration_s": round(y.shape[1] / sr, 2),
-            "title": FULL_TITLES.get(pat, Path(rel).stem[:80]), "jumps": jlog,
+            "title": titles.get(pat, Path(rel).stem[:80]), "jumps": jlog,
             "loopable": b.loopable, "alternates": [str(p.relative_to(folder)) for p, _, _ in alts],
         })  # fmt: skip
         log(
@@ -1022,7 +1029,6 @@ def write_portal_feedback(folder: Path, eval_dir: Path, rater: str = "owner", lo
 
 ROUND4_FALLBACK_MARK = 0.45  # jumps.FALLBACK_CTX_MEAN as rated (now the default)
 ROUND4_N = {"fallback": 20, "cleaned": 10, "control": 10}
-ROUND4_MUST = ("群青  YOASOBI1978年.mp3",)  # the owner's favourite that started it
 ROUND4_VARIANTS = tuple(ROUND4_N)
 
 
@@ -1126,10 +1132,11 @@ def build_round4(folder: Path, eval_dir: Path, seed: int = 4, log=print) -> dict
         "round": "4", "context_s": ROUND2_CTX_S, "fallback_mark": ROUND4_FALLBACK_MARK,
         "available": {v: len(c) for v, c in cands.items()}, "clips": [],
     }  # fmt: skip
+    must_have = round4_must()
     for variant, n in ROUND4_N.items():
         pool = cands[variant]
-        must = [c for c in pool if c[0] in ROUND4_MUST]
-        rest = [c for c in pool if c[0] not in ROUND4_MUST]
+        must = [c for c in pool if c[0] in must_have]
+        rest = [c for c in pool if c[0] not in must_have]
         k = max(0, min(n - len(must), len(rest)))
         picked = must + [rest[i] for i in rng.choice(len(rest), size=k, replace=False)]
         for song, b, j in picked:
@@ -1178,6 +1185,6 @@ def report_round4(eval_dir: Path, rater: str = "owner") -> str:
         hi, lo = 100 * np.mean([x >= 4 for x in rs]), 100 * np.mean([x <= 2 for x in rs])
         lines.append(f"| {v} | {len(rs)} | {np.mean(rs):.2f} | {hi:.0f}% | {lo:.0f}% |")
     for c in clips:
-        if c["song"] in ROUND4_MUST and c["id"] in got:
+        if c["song"] in round4_must() and c["id"] in got:
             lines.append(f"\n{c['song']}: rated {got[c['id']]} ({c['reveal']['label']})")
     return "\n".join(lines)
