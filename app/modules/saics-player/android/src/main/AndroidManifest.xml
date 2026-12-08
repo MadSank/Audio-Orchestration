@@ -6,7 +6,6 @@
   <!-- New songs in Download get analysed for Forever on the phone (LiteAnalyzer). -->
   <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
-  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
   <application>
     <!-- Media3 session service: the target of the Cardo's Bluetooth media buttons (AVRCP).

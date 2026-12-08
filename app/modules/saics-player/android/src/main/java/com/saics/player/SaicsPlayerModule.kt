@@ -322,15 +322,20 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("speak") { text: String, promise: Promise -> onService(promise) { it.feedback.say(text); null } }
 
     // ── battery optimisation (OEM savers kill background audio) ──────────────
+    // Like Spotify: no exemption request (Play restricts REQUEST_IGNORE_BATTERY_OPTIMIZATIONS); the rider
+    // sets SAICS to Unrestricted on its own settings page. Reading the state needs no permission.
     Function("isIgnoringBatteryOptimizations") {
       val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
       pm.isIgnoringBatteryOptimizations(context.packageName)
     }
-    Function("requestIgnoreBatteryOptimizations") {
-      @Suppress("BatteryLife")
-      val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+    Function("openBatterySettings") {
+      val app = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      context.startActivity(intent)
+      try {
+        context.startActivity(app)
+      } catch (e: android.content.ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      }
     }
   }
 

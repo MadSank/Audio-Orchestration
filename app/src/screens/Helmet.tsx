@@ -137,7 +137,12 @@ export default function Helmet() {
           <Word label="Set aside" onPress={() => router.push("/aside")} />
           <Word label="Privacy" onPress={() => router.push("/privacy")} />
         </View>
-        {batteryOk ? <Mono>BACKGROUND PLAYBACK ALLOWED</Mono> : <Word label="Allow background playback" on onPress={() => SaicsPlayer.requestIgnoreBatteryOptimizations()} />}
+        {batteryOk ? <Mono>BATTERY: UNRESTRICTED</Mono> : (
+          <>
+            <Narrow c={color.paperDim}>Playback stops with the screen off? Set SAICS's battery use to Unrestricted.</Narrow>
+            <Word label="Battery settings" onPress={() => SaicsPlayer.openBatterySettings()} />
+          </>
+        )}
 
         <Mono style={{ marginTop: 14 }}>PRESS TIMING</Mono>
         <Stepper label="Double press" value={settings?.multiWindowMs} step={50} onChange={(v) => update({ multiWindowMs: v })} />

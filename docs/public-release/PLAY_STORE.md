@@ -70,14 +70,10 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
 
 Answer the questionnaire as a music player. There is no user content, no chat, no purchases and no location. The lyrics shown are the user's own songs' lyrics.
 
-## The two WARNs to decide
+## The two decisions (settled 2026-12-08)
 
-1. **`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`** (the "Allow background playback" button on the helmet screen). Play allows this permission only for some kinds of app, and a music player usually doesn't qualify, because its media service already keeps running while it plays. You added it for long rides. Your options:
-   - Keep it, and justify it in the Permissions declaration. The app might be rejected.
-   - Drop it from the store build: block the permission and have the button open Android's battery settings list instead.
-
-   I recommend dropping it for the store build. Tell me and I'll make that change.
-2. **Portrait lock**. On tablets and foldables, Android 16 and later ignore it. Look at the app on a large-screen emulator before the April 2027 deadline for foldable screenshots.
+1. **Battery: Spotify's way.** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is gone, so there's nothing to justify in the Permissions declaration. When SAICS isn't exempt, the helmet screen says "Playback stops with the screen off? Set SAICS's battery use to Unrestricted." Its "Battery settings" button opens SAICS's own page in Android's settings. `play-check` now fails if the permission comes back.
+2. **Portrait stays.** On phones the lock holds. On tablets and foldables, Android 16 and later ignore it for apps targeting SDK 36, so the app may still turn there. Look at it on a large-screen emulator before the April 2027 deadline for foldable screenshots. `play-check` keeps this as a warning.
 
 ## Not done yet
 

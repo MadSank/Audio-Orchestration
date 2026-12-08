@@ -219,7 +219,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   setSettings(values: Partial<PlayerSettings>): Promise<PlayerSettings>;
   speak(text: string): Promise<void>;
   isIgnoringBatteryOptimizations(): boolean;
-  requestIgnoreBatteryOptimizations(): void;
+  /** SAICS's page in Android's settings, where Battery → Unrestricted keeps playback alive with the screen off. */
+  openBatterySettings(): void;
 }
 
 const SaicsPlayer = requireNativeModule<SaicsPlayerModule>("SaicsPlayer");

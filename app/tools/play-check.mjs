@@ -29,7 +29,7 @@ const perms = new Set([...manifests.matchAll(/<uses-permission[^>]*android:name=
 const banned = ["MANAGE_EXTERNAL_STORAGE", "QUERY_ALL_PACKAGES", "SYSTEM_ALERT_WINDOW", "READ_SMS", "SEND_SMS", "RECEIVE_SMS", "READ_CALL_LOG", "WRITE_CALL_LOG", "READ_CONTACTS", "WRITE_CONTACTS", "GET_ACCOUNTS", "ACCESS_BACKGROUND_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "BIND_ACCESSIBILITY_SERVICE", "com.google.android.gms.permission.AD_ID"];
 for (const p of banned) if (perms.has(p)) fail("PERMISSION", `${p} is requested; Play restricts it and SAICS doesn't need it`);
 if (perms.has("WRITE_EXTERNAL_STORAGE")) fail("PERMISSION", "WRITE_EXTERNAL_STORAGE is requested; SAICS never writes the music");
-if (perms.has("REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")) warn("BATTERY", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: Play allows it only for listed use cases; be ready to justify it, or drop it (the mediaPlayback service is already exempt while playing)");
+if (perms.has("REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")) fail("BATTERY", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS is back: the owner chose Spotify's way (2026-12-08), the helmet screen opens SAICS's battery settings instead");
 
 // 2. Foreground service: typed, with its permission.
 const services = [...manifests.matchAll(/<service[\s\S]*?(?:\/>|<\/service>)/g)].map((m) => m[0]);
