@@ -5,7 +5,7 @@ Ticked items are settled. Each item says who does it: **you** (only the owner ca
 ## Settled
 
 - [x] **Website look:** back to Obi Night, like the phone (`3e4a195`).
-- [x] **Commit email:** the commits that exist only on this PC now use the GitHub no-reply address. The 115 on GitHub keep Gmail. The backup is the branch `backup/before-email-swap`.
+- [x] **Commit email:** the commits that exist only on this PC now use the GitHub no-reply address. The 115 on GitHub keep Gmail.
 - [x] **Song names: neutral.** The eval set, the eval reports and the rated jumps stay on your PC, out of git (`.gitignore`). Eval rounds 2 and 4 read their picks from `eval/local_songs.json`, which also stays on your PC. Tests, comments and docs use invented names of the same shape. Older commits, here and on GitHub, still contain the real names, because only a history rewrite removes them.
 - [x] **End on time leeway:** keeps the 6 % fallback.
 - [x] **Battery: Spotify's way.** No exemption request. The helmet screen says how to set SAICS to Unrestricted and opens its battery settings (`4956ff4`). Gradle can't run here, so build it on your PC.
@@ -15,7 +15,7 @@ Ticked items are settled. Each item says who does it: **you** (only the owner ca
 
 - [x] **Push `v6`** to GitHub: done 2026-12-08, up to `69692e9`.
 - [x] **Publish the website:** done 2026-12-08. `main` moved forward to `v6` (`5a21c05`). The first build failed because the tests ran before the beat model was copied in, and that is fixed. The site is live.
-- [ ] **Delete the backup branch** once the push looks right.
+- [x] **Delete the backup branch:** done 2026-12-08, along with the leftover copy from the email swap.
 
 ## Only you can do these
 
