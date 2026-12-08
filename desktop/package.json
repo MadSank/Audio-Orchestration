@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "predev": "node copy-ort.mjs",
-    "prebuild": "node copy-ort.mjs"
+    "prebuild": "node copy-ort.mjs",
+    "pretest": "node copy-ort.mjs"
   },
   "dependencies": {
     "onnxruntime-web": "^1.31.1",
