@@ -13,7 +13,7 @@ Ticked items are settled. Each item says who does it: **you** (only the owner ca
 
 ## Publishing (me, only on your go-ahead each time)
 
-- [ ] **Push `v6`** to GitHub (the commits that exist only on this PC).
+- [x] **Push `v6`** to GitHub: done 2026-12-08, up to `69692e9`.
 - [ ] **Publish the website:** merge `v6` into `main` and push. That starts the Pages build; watch its first run.
 - [ ] **Delete the backup branch** once the push looks right.
 
