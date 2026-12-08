@@ -1,6 +1,6 @@
-# Morning report: SAICS for everyone (2026-12-08)
+# Morning report: SAICS for everyone (2026-12-08, updated in the afternoon)
 
-The overnight plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. Every item, R0 to R8, is ticked there with notes. **Nothing has been pushed, merged, deployed or uploaded.** Everything is committed on `v6`, on this PC only.
+The plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. R0 to R17 are ticked there with notes, and R18 is open. **The website is live** at `madsank.github.io/Audio-Orchestration/app/`: `v6` and `main` were pushed on 2026-12-08 (`5a21c05`). Since then, small commits on this PC only. What still needs you is in `docs/public-release/APPROVALS.md`.
 
 ## What works now
 
@@ -24,42 +24,43 @@ The overnight plan is in `docs/superpowers/specs/2026-12-07-public-release-desig
 - `node tools/play-check.mjs` reports 0 FAIL and 2 WARN.
 - Everything for the Play Console forms, plus your steps, is in `docs/public-release/PLAY_STORE.md`.
 
-## What you need to do
+## What happened since the night (your decisions, 2026-12-08)
 
-1. **Decide the commit email before pushing.** Your Gmail address is the author of the earlier commits. The 80 commits on `v6` that aren't on GitHub yet can be re-authored with the no-reply email first (the command is in `docs/public-release/PRIVACY.md`). Commits already on GitHub need a history rewrite; that's your call.
-2. **Push `v6`** when you're happy (80 commits, from `5f356fe` to the last R8 commit). The R-commits are `d1fb96c`, `a329336`, `dc0b390`, `c3df0c0`, `e84828d`, `0b1189d`, `28ecf7e` and `dc43a29`, plus the two R8 commits.
-3. **Publish the website**: the site goes live from `main` (`.github/workflows/site.yml`). Merging `v6` into `main` and pushing it publishes it. These commits haven't been built by GitHub's runner yet, so watch the first run.
-4. **Play Store**: the Play Console account (USD 25, once), the package name, the upload key, the bundle build, the forms, and a closed test with 12 testers for 14 days. Step by step in `docs/public-release/PLAY_STORE.md`.
-5. **Google sign-in for Gemini** (optional): it needs an OAuth client that only you can create. Until then the button is shown, disabled; the visitor's own key works without it.
-6. **Two decisions** from the Play check:
-   - The "Allow background playback" battery permission: Play may refuse it. I recommend dropping it from the store build.
-   - The portrait lock: check the app on a tablet or foldable.
-7. **Clean-ups only you can do** (the sandbox couldn't delete them):
-   ```powershell
-   Remove-Item -Recurse -Force C:\saics-jukebox
-   ```
-   ```powershell
-   git -C C:\saics worktree prune
-   ```
-   An empty folder `C:\tmpcd` was made by a slip of mine and the safety check wouldn't let me remove it:
-   ```powershell
-   Remove-Item C:\tmpcd
-   ```
-8. **Song names from your library** are in tests and eval reports. My recommendation is to keep them (`docs/public-release/PRIVACY.md`, point 3).
+- **Website look:** back to Obi Night, like the phone. The listening room is gone (`3e4a195`).
+- **Commit email:** the commits that were only on this PC now carry the GitHub no-reply address. The older ones on GitHub keep Gmail. Commit ids from before the swap, quoted in older notes, changed.
+- **Song names:** out of the repo (`69692e9`). Your eval set, reports and rated jumps stay on your PC; eval rounds 2 and 4 read `eval/local_songs.json`; tests and docs use invented names. Older commits still contain the real ones.
+- **Battery:** Spotify's way (`4956ff4`): no exemption request; the helmet screen opens SAICS's battery settings. `play-check` now reports 0 FAIL and 1 WARN (orientation).
+- **Portrait:** kept. Android 16+ ignores it on tablets and foldables.
+- **End on time:** keeps the 6 % fallback.
+- **Published:** the first site build failed (the tests ran before the beat model was copied in); fixed in `5a21c05`, and the site is live.
+
+## Round 2, R9 to R17 (bug hunts and experiments)
+
+Ids after the email swap.
+- **R9** the review's deferred minors (`9d0bce5`, `62bd86a`): Gemini errors, export fade-in, analysis retries, End on time guards, build and signing checks.
+- **R10** website trust boundaries (`e41e2ba`, `eb55616`): odd online replies, cover hosts, broken saved values, library.json and bundles. 5 bugs.
+- **R11** website flows (`0dfaec0`): End on time falls back to 6 %, the Length note belongs to its song.
+- **R12** Android app (`b80f73c`): the bundle reader checks bars and gain like the website; the Kotlin engine tests run without Gradle (`app/tools/engine-tests.sh`).
+- **R13** experiments (`56e4f34`, `147c14d`, `48660ee`): 01 a station mix as one file, 02 Fit to length seams, 03 the website clipped on 10 % of songs.
+- **R14** the website gets the phone's soft limiter (`3824346`).
+- **R15** PC engine commands (`a587e06`): file moves refuse names that differ only in case.
+- **R16** first run and pickers (`a396b5d`): unreadable sub-folders, moved folders, a refused permission, re-picking the same folder.
+- **R17** lyrics (`fffd458`): old-Mac line endings, word-by-word stamps, Telugu short final a before punctuation.
+- **R18** open: an engine test that fails now and then.
 
 ## What isn't done or is weak
 
 - **The phone doesn't fetch covers or lyrics**, and has no rule-based romanisation yet. It shows them only when the music folder brings them from the PC.
-- **The Gradle release build** couldn't run here: the sandbox can't delete old build folders. Build the bundle on your PC (step 4 in `PLAY_STORE.md`) and run `node tools/play-check.mjs` again; it then reads the merged manifest.
+- **The Gradle release build** (and the battery change in Kotlin) couldn't run here: the sandbox can't delete old build folders. Build the bundle on your PC (step 4 in `PLAY_STORE.md`) and run `node tools/play-check.mjs` again; it then reads the merged manifest.
 - **Not tested on Android 17 (API 37)**, which tightens background audio.
 - **Analysis weak spots:** a tempo sometimes comes out halved (that song then gets no jumps); key agreement with the PC is 12 of 20 exact; the web finds fewer portals than the PC.
 - **Fit to length** reaches about 85 % of songs within 5 % of a target. Songs with no jump points can't be fitted. Nobody has listened to the seams in an exported file yet.
 - **End on time** isn't on the phone and has no helmet gesture.
-- **End on time** now accepts landing up to 6 % off when 3 % finds nothing (R11), so a 5-minute timer may end about 18 s late. Say if you'd rather it refused.
+- **End on time** accepts landing up to 6 % off when 3 % finds nothing (R11), so a 5-minute timer may end about 18 s late (you chose to keep it).
 - **Clipping on the website, fixed (R14):** each song is turned to -14 LUFS with up to +10 dB, and nothing caught the peaks: 15 of 150 songs went over full scale (worst 1.47, experiment 03). The website now has the phone's soft limiter, the same curve, so the two match; songs below 0.9 are untouched. The PC renderer (eval clips, experiment 01) still has none.
 - **A slip in my browser checks (R11):** once, after a code change reloaded the page, a song played out loud for a few seconds before I muted it again. Sorry if it woke you.
 
-## The final review
+## The final review (night, R1 to R7)
 
 A fresh reviewer read all the release commits (R1 to R7). It found **no Critical problems**: no personal data in committed or built files, the Gemini key goes only to Google in a header, lyrics go only after consent, and there's nowhere a page could inject script. It found **8 Important problems, all fixed** in the R8 commit:
 
