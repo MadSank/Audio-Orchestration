@@ -49,7 +49,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   const R = 300 * k;
 
   const stationIndex = state?.stationIndex ?? 0;
-  const stops = useMemo(() => STOPS.filter((x) => x.index !== ARC_STOP || !!state?.experiments), [state?.experiments]);
+  const stops = useMemo(() => STOPS.filter((x) => x.index !== ARC_STOP || !!state?.experiments || stationIndex === ARC_STOP), [state?.experiments, stationIndex]); // kept while it plays
   const SPAN = STEP * stops.length;
   const rotation = useRef(new Animated.Value(-stationIndex * STEP)).current;
   const [deg, setDeg] = useState(-stationIndex * STEP);

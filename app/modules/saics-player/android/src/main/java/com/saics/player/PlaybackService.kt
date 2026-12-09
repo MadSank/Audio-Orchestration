@@ -433,7 +433,7 @@ class PlaybackService : MediaLibraryService() {
   private fun notAgain(pool: List<Track>) = NotAgain.filter(pool, hidden) { NotAgain.key(it.uri, it.group) }
 
   private fun stationPoolAll(index: Int): List<Track> {
-    if (index == ARC) return arcPool()
+    if (index == ARC) return arcPool().let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } } // pickable, never walked
     if (index == VERSUS) { // side by side: an artist with no analysed song yet keeps every song
       return Versus.perSide(versusPool(), { versusSides[it.uri] }) { it.trackId.isNotEmpty() || !shuffle }
         .filterNot { "lofi vhs" in it.file.lowercase() }
