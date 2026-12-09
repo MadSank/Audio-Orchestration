@@ -168,6 +168,9 @@ export interface ButtonEvent {
   at: number;
 }
 
+/** Just played (experiment): a song heard, and when (epoch ms). */
+export type JustPlayedRow = { uri: string; title: string; version: string; at: number };
+
 export interface PlayerSettings {
   tts: boolean;
   earcons: boolean;
@@ -204,6 +207,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   toggleNotAgain(uri: string): Promise<void>;
   /** Tempo arc (experiment): calm, a peak, calm again over `minutes`; false without analysed tempos. */
   startArc(minutes: number): Promise<boolean>;
+  /** Just played (experiment): the last songs heard, newest first. */
+  getJustPlayed(): Promise<JustPlayedRow[]>;
   /** Switch to this version of the playing song on the next bar. */
   pickVersion(uri: string): Promise<void>;
   /** Skip the portal shown on Now Playing and keep the current song. */

@@ -22,6 +22,7 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.saics.player.engine.Engine
 import com.saics.player.engine.Arc
+import com.saics.player.engine.Heard
 import com.saics.player.engine.HelmetMap
 import com.saics.player.engine.NotAgain
 import com.saics.player.engine.Speed
@@ -139,6 +140,7 @@ class PlaybackService : MediaLibraryService() {
     }
     loadSettings()
     loadArc()
+    loadHeard()
     main.postDelayed(arcTick, ARC_TICK_MS)
     library = lite.merge(library)
     lite.start()
@@ -347,9 +349,49 @@ class PlaybackService : MediaLibraryService() {
     }
   }
 
+  // ── Just played (Round 4 experiment; desktop core/history.ts) ─────────────
+
+  var justPlayed: List<Heard.Entry> = emptyList()
+    private set
+  private var heardUri: String? = null
+  private var heardS = 0.0
+  private var heardDone = false
+
+  /** Called every tick: the song playing joins the list once it counts as heard (30 s, or half a short one). */
+  private fun countHeard() {
+    if (!player.isPlaying) return
+    val t = currentTrack() ?: return
+    if (t.uri != heardUri) {
+      heardUri = t.uri
+      heardS = 0.0
+      heardDone = false
+    }
+    heardS += ARC_TICK_MS / 1000.0 * Speed.ALL[speedIndex].rate
+    val dur = player.duration.takeIf { it > 0 }?.div(1000.0) ?: Double.MAX_VALUE
+    if (heardDone || !Heard.counts(heardS, dur)) return
+    heardDone = true
+    justPlayed = Heard.add(justPlayed, Heard.Entry(t.uri, System.currentTimeMillis()))
+    prefs.edit().putString("heard", JSONArray(justPlayed.map { JSONObject().put("uri", it.uri).put("at", it.at) }).toString()).apply()
+  }
+
+  /** The list for the app: the songs still in the library, with their names. */
+  fun justPlayedList(): List<Map<String, Any?>> = justPlayed.mapNotNull { e ->
+    library.firstOrNull { it.uri == e.uri }?.let { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version, "at" to e.at.toDouble()) }
+  }
+
+  private fun loadHeard() {
+    justPlayed = try {
+      val a = JSONArray(prefs.getString("heard", "[]") ?: "[]")
+      (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> o.optString("uri").takeIf { it.isNotEmpty() }?.let { Heard.Entry(it, o.optLong("at")) } } }
+    } catch (e: Exception) {
+      emptyList()
+    }
+  }
+
   /** Every few seconds while the arc plays: its clock (listening time) and, when the target has moved 2 BPM, the walk's pool. */
   private val arcTick = object : Runnable {
     override fun run() {
+      countHeard()
       val a = arc
       if (a != null && station == ARC && player.isPlaying) {
         a.played += ARC_TICK_MS / 1000.0
