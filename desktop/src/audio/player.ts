@@ -1,5 +1,5 @@
 import { barAt, barTimes, type Bundle } from "../core/bundle";
-import { nextPlays, PlayCounter } from "../core/plays";
+import { nextPlays, rarelyPlayed, PlayCounter } from "../core/plays";
 import { ForeverSetting } from "../core/forever";
 import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
@@ -29,8 +29,9 @@ const SEAM_S = 0.03; // render.py's 30 ms seam crossfade, centred on the downbea
 const SWITCH_S = 0.05; // a song picked by hand, a version, a cut
 const MAX_BOOST_DB = 10;
 const KEEP_DECODED = 4; // whole songs in memory (about 90 MB each as float audio)
-export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc"] as const;
+export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "Rarely played"] as const;
 export const JUKEBOX = 3; // the Planned Jukebox: pinned songs, bridges planned between them
+export const RARE = 6; // Rarely played (Round 4 experiment): the songs played least on this PC
 export const ARC = 5; // Tempo arc (Round 4 experiment): calm, a peak, calm again (core/arc.ts)
 export const VERSUS = 4; // Artist vs Artist: two artists' songs, never the same artist twice in a row (core/versus.ts)
 
@@ -768,6 +769,13 @@ export class Player {
 
   private stationPoolAll(i: number, analysedOnly = true): Track[] {
     const all = this.lib!.tracks;
+    if (i === RARE) {
+      const songs = analysedOnly && all.some((t) => t.id) ? all.filter((t) => t.id) : all;
+      const keys = [...new Set(songs.map((t) => t.group || t.file))];
+      for (let k = keys.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [keys[k], keys[j]] = [keys[j], keys[k]]; } // ties (most songs, never played) fall at random
+      const rare = rarelyPlayed(keys, this.playCounts, 0.34, 12);
+      return songs.filter((t) => rare.has(t.group || t.file));
+    }
     if (i === ARC) {
       if (!this.arc) return [];
       const target = this.arcTarget();

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { groupTracks, type Track } from "../audio/library";
-import { ARC, JUKEBOX, STATIONS, VERSUS, type Player } from "../audio/player";
+import { ARC, JUKEBOX, RARE, STATIONS, VERSUS, type Player } from "../audio/player";
 import type { PortalGraph } from "../core/mixWalk";
 import { Keys } from "./Keys";
 import { LENGTH_TOOLS, LengthPanel } from "./Length";
@@ -162,7 +162,7 @@ function Stations({ player, tracks, graph, experiments }: { player: Player; trac
   return (
     <div className="stations">
       <p className="mono">EVERY SONG, ONE LONG WALK THROUGH PORTALS · THE JUKEBOX PLAYS YOUR PINNED SONGS IN THEIR TURN</p>
-      {STATIONS.map((name, i) => i === ARC && !experiments ? null : (
+      {STATIONS.map((name, i) => (i === ARC || i === RARE) && !experiments ? null : (
         <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => (i === JUKEBOX ? setPlanning(true) : i === VERSUS ? setVersus(true) : i === ARC ? setArc(!arc) : player.startStation(i))}
           disabled={(i === JUKEBOX || i === ARC) && !graph}>
           {name}
