@@ -667,6 +667,11 @@ class PlaybackService : MediaLibraryService() {
   var hidden: Set<String> = emptySet()
     private set
 
+  /** Not again's list: the hidden songs still in the library, one row each (its original). */
+  fun hiddenList(): List<Map<String, Any?>> =
+    NotAgain.songs(library, hidden, { NotAgain.key(it.uri, it.group) }) { it.version == "original" }
+      .map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) }
+
   /** Hide this song (every version) from stations and the walk and move on; again: bring it back. */
   fun toggleNotAgain(uri: String) {
     val t = library.firstOrNull { it.uri == uri } ?: return

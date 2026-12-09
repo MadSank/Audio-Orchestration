@@ -29,6 +29,7 @@ export default function Crate() {
   const [portals, setPortals] = useState<PortalGroup[]>([]);
   const [recent, setRecent] = useState<JustPlayedRow[] | null>(null);
   const [most, setMost] = useState<MostPlayedRow[] | null>(null);
+  const [hidden, setHidden] = useState<{ uri: string; title: string; version: string }[] | null>(null);
   const a = state?.analysis;
   const left = a ? a.queue.length + (a.current ? 1 : 0) : 0;
   const reading = left ? `READING ON THE PHONE · ${left} LEFT${a?.current ? ` · ${Math.round(a.progress * 100)}% OF THIS ONE` : ""}` : null;
@@ -69,22 +70,23 @@ export default function Crate() {
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
         <View style={s.head}>
           <Serif size={44 * k}>The crate</Serif>
-          <View style={{ flexDirection: "row", gap: 18 }}>
-            {state?.experiments ? (
-              <Word label="Just played" size={17} on={!!recent} accessibilityHint="New: the last 20 songs you heard, newest first"
-                onPress={() => (recent ? setRecent(null) : SaicsPlayer.getJustPlayed().then((r) => { setMost(null); setRecent(r); }).catch(() => {}))} />
-            ) : null}
-            {state?.experiments ? (
-              <Word label="Most played" size={17} on={!!most} accessibilityHint="New: the 15 songs you played most"
-                onPress={() => (most ? setMost(null) : SaicsPlayer.getMostPlayed().then((r) => { setRecent(null); setMost(r); }).catch(() => {}))} />
-            ) : null}
-            <Word label="Groups" size={17} onPress={() => router.push("/groups")} />
-          </View>
+          <Word label="Groups" size={17} onPress={() => router.push("/groups")} />
         </View>
         <Mono>{loading ? "LOADING…" : `${groups.length} SONGS · ${tracks.length} VERSIONS`}</Mono>
         {reading ? <Mono c={color.vermilion}>{reading}</Mono> : null}
+        {state?.experiments ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 18, marginTop: 6 }}>
+            <Word label="Just played" size={17} on={!!recent} accessibilityHint="New: the last 20 songs you heard, newest first"
+              onPress={() => (recent ? setRecent(null) : SaicsPlayer.getJustPlayed().then((r) => { setMost(null); setHidden(null); setRecent(r); }).catch(() => {}))} />
+            <Word label="Most played" size={17} on={!!most} accessibilityHint="New: the 15 songs you played most"
+              onPress={() => (most ? setMost(null) : SaicsPlayer.getMostPlayed().then((r) => { setRecent(null); setHidden(null); setMost(r); }).catch(() => {}))} />
+            <Word label="Hidden" size={17} on={!!hidden} accessibilityHint="New: the songs you marked Not again; bring any back"
+              onPress={() => (hidden ? setHidden(null) : SaicsPlayer.getHidden().then((r) => { setRecent(null); setMost(null); setHidden(r); }).catch(() => {}))} />
+          </View>
+        ) : null}
         {recent ? <JustPlayed rows={recent} /> : null}
         {most ? <MostPlayed rows={most} /> : null}
+        {hidden ? <HiddenSongs rows={hidden} onBack={(uri) => SaicsPlayer.toggleNotAgain(uri).then(() => SaicsPlayer.getHidden()).then(setHidden).catch(() => {})} /> : null}
         <View style={s.search}>
           <Svg width={20} height={20} viewBox="0 0 20 20">
             <Circle cx={8.5} cy={8.5} r={6} fill="none" stroke={color.vermilion} strokeWidth={2} />
@@ -204,6 +206,25 @@ function MostPlayed({ rows }: { rows: MostPlayedRow[] }) {
             style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
             <Narrow numberOfLines={1}>{n.title}</Narrow>
             <Mono>{[n.artist, r.plays === 1 ? "1 play" : String(r.plays) + " plays"].filter(Boolean).join(", ")}</Mono>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Not again's list (Round 4 experiment): the hidden songs; a tap brings one back to stations and the walk. */
+function HiddenSongs({ rows, onBack }: { rows: { uri: string; title: string }[]; onBack: (uri: string) => void }) {
+  if (!rows.length) return <Mono style={{ marginTop: 10 }}>Nothing hidden. "Not again" on Now Playing hides a song.</Mono>;
+  return (
+    <View style={{ marginTop: 10 }}>
+      {rows.map((r) => {
+        const n = displayName(r.title);
+        return (
+          <Pressable key={r.uri} accessibilityRole="button" accessibilityHint="Let stations and the walk play this song again" onPress={() => onBack(r.uri)}
+            style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+            <Narrow numberOfLines={1}>{n.title}</Narrow>
+            <Mono>{[n.artist, "Bring back"].filter(Boolean).join(", ")}</Mono>
           </Pressable>
         );
       })}

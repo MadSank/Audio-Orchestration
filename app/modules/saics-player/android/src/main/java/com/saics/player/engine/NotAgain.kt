@@ -10,4 +10,16 @@ object NotAgain {
     if (hidden.isEmpty()) return pool
     return pool.filter { key(it) !in hidden }.ifEmpty { pool }
   }
+
+  /** The hidden songs, one track each (its original when it has one), in library order; songs gone left out. */
+  fun <T> songs(tracks: List<T>, hidden: Set<String>, key: (T) -> String, original: (T) -> Boolean): List<T> {
+    val pick = LinkedHashMap<String, T>()
+    for (t in tracks) {
+      val k = key(t)
+      if (k !in hidden) continue
+      val had = pick[k]
+      if (had == null || (original(t) && !original(had))) pick[k] = t
+    }
+    return pick.values.sortedBy { tracks.indexOf(it) }
+  }
 }

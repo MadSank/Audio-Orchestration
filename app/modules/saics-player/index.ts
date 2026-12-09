@@ -213,6 +213,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   getJustPlayed(): Promise<JustPlayedRow[]>;
   /** Most played (experiment): the 15 songs played most, with the count. */
   getMostPlayed(): Promise<MostPlayedRow[]>;
+  /** Not again's list (experiment): the hidden songs, one row each. */
+  getHidden(): Promise<{ uri: string; title: string; version: string }[]>;
   /** Switch to this version of the playing song on the next bar. */
   pickVersion(uri: string): Promise<void>;
   /** Skip the portal shown on Now Playing and keep the current song. */
