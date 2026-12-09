@@ -20,3 +20,13 @@ export function inOrder<T extends Version>(groups: readonly { versions: readonly
   const rest = songs.filter((x) => key(x) !== key(picked));
   return [picked, ...rest];
 }
+
+/** Where `item` comes next in a queue that loops, from `from` on (a queue may hold a song twice: Artist vs Artist). -1: not in it. */
+export function placeOf<T>(queue: readonly T[], from: number, item: T): number {
+  const n = queue.length;
+  for (let k = 0; k < n; k++) {
+    const i = (((from + k) % n) + n) % n;
+    if (queue[i] === item) return i;
+  }
+  return -1;
+}

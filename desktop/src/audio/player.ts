@@ -10,7 +10,7 @@ import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
 import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
 import { interleave, sides, versusBlocked } from "../core/versus";
-import { inOrder, pickedFirst } from "../core/picked";
+import { inOrder, pickedFirst, placeOf } from "../core/picked";
 import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
 import { readLiked } from "./saved";
@@ -228,8 +228,9 @@ export class Player {
   private walkBlocked = (id: string): boolean => {
     if (this.isBad(this.byId.get(id)?.file)) return true;
     if (!this.inVersus) return false;
-    const sideOf = (x: string) => this.versus!.side.get(this.byId.get(x)?.file ?? "") ?? null;
-    return versusBlocked(sideOf, () => this.live?.loaded.track.id ?? null)(id);
+    const side = this.versus!.side; // by file: a song not analysed yet still has its artist
+    const sideOf = (x: string) => side.get(this.byId.get(x)?.file ?? x) ?? null;
+    return versusBlocked(sideOf, () => this.live?.loaded.track.file ?? null)(id);
   };
 
   /** Each song's side, from the library as it is now (more songs come in as the website listens). */
@@ -586,7 +587,7 @@ export class Player {
     if (!next) return;
     void this.load(next).then((N) => {
       if (this.live?.loaded !== L || this.pending) return;
-      this.index = this.queue.indexOf(next);
+      this.index = placeOf(this.queue, this.index + 1, next);
       this.seam(N, Math.max(this.ctx.currentTime + 0.05, this.when(L.buffer.duration)), 0, 0, { why: "start" });
     });
   }
@@ -654,7 +655,7 @@ export class Player {
       this.songStartMs = performance.now();
       this.entered = false;
       L.walk?.newVisit();
-      const i = this.queue.indexOf(L.track);
+      const i = placeOf(this.queue, this.index, L.track); // its next turn: a queue may hold a song twice
       if (i >= 0) this.index = i;
       if (prev && (seg.why === "move" || seg.why === "skip")) {
         this.emit({ type: "portal", kind: seg.move?.kind ?? "cut", title: L.track.title, pair: seg.move?.kind === "portal" ? seg.move.pair : "" });
@@ -911,7 +912,8 @@ export class Player {
       return;
     }
     if (this.position() < 5 && this.index > 0 && !this.mixOn) {
-      void this.startNow(this.queue[this.index - 1], "skip");
+      this.index--; // the song before, not an earlier turn of the same song
+      void this.startNow(this.queue[this.index], "skip");
       return;
     }
     this.cancelPending();

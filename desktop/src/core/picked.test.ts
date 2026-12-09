@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { inOrder, pickedFirst } from "./picked";
+import { inOrder, pickedFirst, placeOf } from "./picked";
 
 const t = (file: string, group = "") => ({ file, group });
 
@@ -38,4 +38,12 @@ test("in order: a song with no original plays its first version", () => {
 
 test("in order: empty groups don't shift the start", () => {
   expect(inOrder([{ versions: [] }, { versions: [] }, A, B, C], A.versions[1]).map((x) => x.file)).toEqual(["a", "b", "c"]);
+});
+
+test("placeOf: a song in the queue twice is found at its next turn, not its first", () => {
+  const q = ["a1", "b1", "a2", "b1", "a3"];
+  expect(placeOf(q, 2, "b1")).toBe(3); // from a2, b1's next turn is 3, not 1
+  expect(placeOf(q, 4, "b1")).toBe(1); // round the end
+  expect(placeOf(q, 0, "a1")).toBe(0);
+  expect(placeOf(q, 3, "zz")).toBe(-1);
 });
