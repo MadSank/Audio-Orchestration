@@ -217,4 +217,17 @@ class MixWalkTest {
     assertEquals(false, a.walkable)
     assertNull(PortalGraph.parse("""{"schema":"saics.portals/1","tracks":{}}"""))
   }
+
+  /** Artist vs Artist (desktop core/versus.ts): with every allowed song heard lately, the last resort still keeps to blocked. */
+  @Test fun lastResortKeepsToBlocked() {
+    val g = graph(track("a1"), track("a2"), track("b1"))
+    val side = mapOf("a1" to 0, "a2" to 0, "b1" to 1)
+    val w = MixWalk(g, Random(1))
+    w.blocked = { id -> side[id] == side[w.cur?.id] }
+    w.go(g, "b1")
+    w.playUntilLeave()
+    w.left()
+    w.go(g, "a1") // b1, the only other-side song, is in the no-repeat window
+    assertEquals("b1", w.playUntilLeave()!!.to)
+  }
 }

@@ -238,7 +238,8 @@ The owner keeps many versions of the same song (originals, slowed, sped up, nigh
 | Previous ×1 | Restart the current song from its first downbeat (within 5 s of the start: go to the previous song) |
 | Previous ×2 within 700 ms | Toggle **Forever** (loop the current song seamlessly; the primary mode, and the default when a ride starts, configurable) |
 | Play/Pause ×2 within 700 ms | Toggle **Vinyl** |
-| Play/Pause ×3 within 1 s | Cycle station: Infinite Ride → Vinyl Ride → Late Night → Liked |
+| Play/Pause ×3 within 1 s | Cycle station: Infinite Ride → Vinyl Ride → Late Night → Liked → Jukebox → Artist vs Artist (once a pair has been picked on screen) |
+| Previous ×3 within 1 s | Toggle **Shuffle** (off: the station in library order, each song whole). Round 3, 2026-12-09: Previous ×2 now waits out the window for a third press |
 
 A single press waits for the multi-press window (≤ 700 ms), which is acceptable on a bike. The windows are configurable and defaulted from the Button test.
 

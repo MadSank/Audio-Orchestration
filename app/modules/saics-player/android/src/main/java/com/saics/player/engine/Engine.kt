@@ -129,6 +129,8 @@ class Engine(private val context: Context, private val listener: Listener) {
   private var mixOn = false // a station is walking the graph (plain queue otherwise)
   @Volatile private var pool: Set<String>? = null
   private var byTrack: Map<String, Song> = emptyMap()
+  /** Artist vs Artist: each song's side (song id → 0 or 1), or null (engine/Versus.kt). */
+  private var versus: Map<String, Int>? = null
   private var moveInFlight: Move? = null // issued, the song hasn't changed yet
   private var moveRetry: Move? = null // due at the song end, target still loading
   private var plan: Move? = null // the next move on offer (Now Playing)
@@ -163,7 +165,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       MixWalk(g).also { w ->
         w.forever = forever
         w.pool = pool
-        w.blocked = { tid -> byTrack[tid]?.id?.let { it in bad } == true }
+        w.blocked = { tid -> mixBlocked(tid) }
       }
     }
     loaded.forEach { it?.entered = false }
@@ -262,6 +264,16 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
   }
 
+  /** The station's walk may not go to a song that can't play, or (Artist vs Artist) by the artist playing now. */
+  private fun mixBlocked(tid: String): Boolean {
+    if (byTrack[tid]?.id?.let { it in bad } == true) return true
+    val v = versus ?: return false
+    return Versus.blocked({ t -> byTrack[t]?.id?.let { v[it] } }, { current?.trackId })(tid)
+  }
+
+  /** Artist vs Artist: each song's side (song id → 0 or 1); null: off. The queue sets the order. */
+  fun setVersus(sides: Map<String, Int>?) = post { versus = sides }
+
   /** A station walks the graph; [songs] is its pool. Off: the queue plays in order. */
   fun setMix(on: Boolean, songs: Set<String>?) = post {
     mixOn = on
@@ -324,6 +336,13 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
   }
 
+  /** A new order for what comes after the song playing (Shuffle on or off): nothing is cut. */
+  fun replaceQueue(songs: List<Song>) = post {
+    queue = songs
+    val c = current
+    index = if (c == null) -1 else Versus.placeOf(songs, 0) { it.id == c.id } // -1: the next song is the first
+  }
+
   fun play() {
     renderer.playing = true
     LockSupport.unpark(audioThread)
@@ -368,7 +387,9 @@ class Engine(private val context: Context, private val listener: Listener) {
         return@post
       }
       val c = current
-      val other = library.filter { it.id !in bad && (c == null || (it.id != c.id && (c.group.isEmpty() || it.group != c.group))) }.randomOrNull(rng)
+      val v = versus
+      val other = library.filter { it.id !in bad && (c == null || (it.id != c.id && (c.group.isEmpty() || it.group != c.group))) &&
+        (v == null || (v[it.id] != null && v[it.id] != c?.let { cur -> v[cur.id] })) }.randomOrNull(rng)
       if (other != null) {
         renderer.pending.get()?.let { if (it.tag == TAG_JUMP) renderer.pending.compareAndSet(it, null) }
         intent = Intent(Kind.HARD_NEXT, other)
@@ -402,7 +423,10 @@ class Engine(private val context: Context, private val listener: Listener) {
       intent = if (song != null && song.id != current?.id) Intent(Kind.PREVIOUS, song) else current?.let { Intent(Kind.RESTART, it) }
       return@post
     }
-    intent = if (sec < 5.0 && index > 0) Intent(Kind.PREVIOUS, queue[index - 1]) else current?.let { Intent(Kind.RESTART, it) }
+    intent = if (sec < 5.0 && index > 0) {
+      index -= 1 // the song before, not an earlier turn of the same song (a queue may repeat one)
+      Intent(Kind.PREVIOUS, queue[index])
+    } else current?.let { Intent(Kind.RESTART, it) }
   }
 
   fun setForever(on: Boolean) = post {
@@ -883,7 +907,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     if (it?.target?.id == song.id) {
       intent = null
       if (it.kind == Kind.TRACK || it.kind == Kind.NEXT || it.kind == Kind.HARD_NEXT) {
-        val at = queue.indexOfFirst { q -> q.id == song.id }
+        val at = Versus.placeOf(queue, maxOf(index, 0)) { q -> q.id == song.id } // its next turn
         val next = (1..queue.size).map { k -> queue[(maxOf(at, 0) + k) % queue.size] }.firstOrNull { q -> q.id !in bad }
         if (next != null) intent = Intent(it.kind, next)
       }
@@ -932,7 +956,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       }
       skipTo = null
       l.walk?.newVisit() // back in a song it played before: every jump is new again
-      index = queue.indexOfFirst { it.id == l.song.id }.let { if (it >= 0) it else index }
+      index = Versus.placeOf(queue, maxOf(index, 0)) { it.id == l.song.id }.let { if (it >= 0) it else index }
       log("playing ${l.song.title} [${l.song.version}] bundle=${l.bundle != null} decoded=${l.pcm.complete}")
       l.landBar = landBar // a version switch landed mid-song: the walk starts there
       landBar = -1

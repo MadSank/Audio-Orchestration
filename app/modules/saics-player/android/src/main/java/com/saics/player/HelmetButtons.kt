@@ -12,7 +12,7 @@ import android.view.KeyEvent
  * so the mapping works whichever key the helmet's firmware sends. Presses of one button that
  * follow each other within [multiWindowMs] are counted; the action fires when the window
  * closes (a single press therefore waits up to the window: acceptable on a bike), or at once
- * when the maximum count is reached (3 for play/pause, 2 for next/previous).
+ * when the maximum count is reached (engine/HelmetMap.kt: 3 for play/pause and previous, 2 for next).
  */
 class HelmetButtons(
   private val onAction: (button: Button, count: Int) -> Unit,
@@ -59,7 +59,7 @@ class HelmetButtons(
       "count" to count, "sinceLastMs" to sinceLast, "at" to System.currentTimeMillis(),
     ))
     handler.removeCallbacks(fire)
-    val max = if (button == Button.PLAY_PAUSE) 3 else 2
+    val max = com.saics.player.engine.HelmetMap.maxPresses(button.name)
     if (count >= max) {
       flush()
     } else {
@@ -71,7 +71,7 @@ class HelmetButtons(
     handler.removeCallbacks(fire)
     val b = pending ?: return
     var n = count
-    if (b == Button.PLAY_PAUSE && n == 3 && lastAt - firstAt > tripleWindowMs) n = 2
+    if (n == 3 && lastAt - firstAt > tripleWindowMs) n = 2 // a slow triple counts as a double
     pending = null
     count = 0
     onEvent(mapOf("type" to "action", "button" to b.name, "count" to n, "at" to System.currentTimeMillis()))

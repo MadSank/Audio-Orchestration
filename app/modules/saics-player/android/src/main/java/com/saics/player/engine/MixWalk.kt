@@ -309,7 +309,9 @@ class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(S
     val here = cur ?: return null
     val ids = graph.tracks.keys.filter { allowed(it) }.sorted()
     if (ids.isEmpty()) {
-      val others = graph.tracks.keys.filter { it != here.id && graph.tracks[it]?.walkable == true && graph.tracks[it]?.key != here.key && pool?.contains(it) != false }.sorted()
+      val others = graph.tracks.keys.filter { it != here.id && graph.tracks[it]?.walkable == true && graph.tracks[it]?.key != here.key && pool?.contains(it) != false &&
+        it !in bad && !blocked(it) // heard lately is let go here; unplayable or ruled out (Artist vs Artist) never is
+      }.sorted()
       val last = history.toMap()
       return others.minByOrNull { last[graph.tracks[it]?.key] ?: -1.0 }
     }

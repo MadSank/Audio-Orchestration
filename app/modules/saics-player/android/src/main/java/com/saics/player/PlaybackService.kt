@@ -21,6 +21,8 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.saics.player.engine.Engine
+import com.saics.player.engine.HelmetMap
+import com.saics.player.engine.Versus
 import com.saics.player.engine.SaicsPlayer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -210,14 +212,15 @@ class PlaybackService : MediaLibraryService() {
   // ── helmet actions (PLAN.md button mapping) ──────────────────────────────────
 
   private fun onButton(button: HelmetButtons.Button, count: Int) {
-    when (button) {
-      HelmetButtons.Button.PLAY_PAUSE -> when (count) {
-        1 -> togglePlay()
-        2 -> toggleVinyl()
-        else -> cycleStation()
-      }
-      HelmetButtons.Button.NEXT -> if (count >= 2) next(hardCut = true) else next(hardCut = false)
-      HelmetButtons.Button.PREVIOUS -> if (count >= 2) toggleForever() else previous()
+    when (HelmetMap.action(button.name, count)) {
+      HelmetMap.Action.PLAY_PAUSE -> togglePlay()
+      HelmetMap.Action.VINYL -> toggleVinyl()
+      HelmetMap.Action.STATION -> cycleStation()
+      HelmetMap.Action.NEXT -> next(hardCut = false)
+      HelmetMap.Action.CUT -> next(hardCut = true)
+      HelmetMap.Action.PREVIOUS -> previous()
+      HelmetMap.Action.FOREVER -> toggleForever()
+      HelmetMap.Action.SHUFFLE -> toggleShuffle()
     }
   }
 
@@ -278,8 +281,74 @@ class PlaybackService : MediaLibraryService() {
   }
 
   fun cycleStation() {
-    station = (station + 1) % STATIONS.size
+    station = HelmetMap.nextStation(station, STATIONS.size, if (versusPool().isEmpty()) setOf(VERSUS) else emptySet())
     startStation(station, announce = true)
+  }
+
+  // ── Shuffle and Artist vs Artist (Round 3) ──────────────────────────────────
+
+  /** Shuffle on: the two-stage shuffle and the portal walk. Off: library order, each song whole. */
+  var shuffle = true
+    private set
+  /** The last pair picked on the Stations screen, and each song's side (uri -> 0 or 1). */
+  private var versusNames: Pair<String, String>? = null
+  private var versusSides: Map<String, Int> = emptyMap()
+
+  /** The pair's songs still in the library (empty: none picked, or one side has gone). */
+  private fun versusPool(): List<Track> {
+    val pool = library.filter { it.uri in versusSides }
+    return if (pool.any { versusSides[it.uri] == 0 } && pool.any { versusSides[it.uri] == 1 }) pool else emptyList()
+  }
+
+  /** Artist vs Artist with these sides (the app works them out from the songs' names). */
+  fun startVersus(a: String, b: String, sideA: List<String>, sideB: List<String>) {
+    versusNames = a to b
+    versusSides = sideA.associateWith { 0 } + sideB.associateWith { 1 }
+    prefs.edit().putString("versusA", a).putString("versusB", b)
+      .putString("versusSides", JSONObject(versusSides.mapValues { it.value }).toString()).apply()
+    startStation(VERSUS, announce = false)
+  }
+
+  fun toggleShuffle() {
+    shuffle = !shuffle
+    feedback.confirm(if (shuffle) "on" else "off", if (shuffle) "Shuffle on" else "Shuffle off")
+    saveSettings()
+    val here = currentTrack()
+    if (station != JUKEBOX && here != null && player.mediaItemCount > 0) {
+      // The song playing carries on; what comes after it is the other mode's.
+      val pool = stationPool(station)
+      val queue = stationQueue(station, pool, library.firstOrNull { it.uri == here.uri } ?: here)
+      player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet())
+      player.replaceUpcoming(queue.map { it.toMediaItem() })
+    }
+    emitState()
+  }
+
+  /** The station's songs (analysed ones when there are any; never the lofi pick-only ones). */
+  private fun stationPool(index: Int): List<Track> = when (index) {
+    2 -> library.filter { "slowed" in it.version }.ifEmpty { library } // Late Night
+    3 -> library.filter { it.uri in liked }.ifEmpty { library } // Liked
+    VERSUS -> versusPool()
+    else -> library
+  }.let { songs -> songs.filter { it.trackId.isNotEmpty() || !shuffle }.ifEmpty { songs } } // in order: every song
+    .let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } } // pickable, never walked
+
+  /** The station's queue: shuffled (one version per song group) or in library order; Artist vs Artist takes turns. */
+  private fun stationQueue(index: Int, pool: List<Track>, picked: Track?): List<Track> {
+    val key = { t: Track -> t.group.ifEmpty { t.uri } }
+    val main = { vs: List<Track> -> vs.firstOrNull { it.version == "original" } ?: vs.first() }
+    fun order(songs: List<Track>, first: Track?): List<Track> = if (shuffle) {
+      val shuffled = songs.groupBy(key).values.shuffled().map { versions ->
+        versions.firstOrNull { it.version == "original" && index != 2 }.takeIf { Math.random() < 0.5 } ?: versions.random()
+      }
+      first?.let { pickedFirst(shuffled, it) } ?: shuffled
+    } else Versus.inOrder(songs, first, key, main)
+    if (index != VERSUS) return order(pool, picked)
+    val side = { t: Track -> versusSides[t.uri] }
+    val pickedSide = picked?.let(side)
+    val a = order(pool.filter { side(it) == 0 }, picked?.takeIf { pickedSide == 0 })
+    val b = order(pool.filter { side(it) == 1 }, picked?.takeIf { pickedSide == 1 })
+    return if (pickedSide == 1) Versus.interleave(b, a) else Versus.interleave(a, b)
   }
 
   // ── Planned Jukebox (docs/superpowers/specs/2026-12-03-planned-jukebox-design.md) ─────────
@@ -318,6 +387,7 @@ class PlaybackService : MediaLibraryService() {
       return
     }
     station = JUKEBOX
+    player.engine.setVersus(null)
     foreverSetting.enterJukebox() // a new ride: the saved Forever doesn't hold its songs
     player.engine.setForever(forever)
     prefs.edit().putInt("jukeboxSlot", 1).apply()
@@ -360,6 +430,7 @@ class PlaybackService : MediaLibraryService() {
       return
     }
     player.engine.setJukebox(false)
+    player.engine.setVersus(if (index == VERSUS) versusSides else null)
     foreverSetting.leaveJukebox()
     player.engine.setForever(forever)
     station = index
@@ -367,22 +438,13 @@ class PlaybackService : MediaLibraryService() {
       vinyl = true
       player.engine.setVinyl(true)
     }
-    val pool = when (index) {
-      2 -> library.filter { "slowed" in it.version }.ifEmpty { library } // Late Night
-      3 -> library.filter { it.uri in liked }.ifEmpty { library } // Liked
-      else -> library
-    }.let { songs -> songs.filter { it.trackId.isNotEmpty() }.ifEmpty { songs } } // analysed songs only
-      .let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } } // pickable, never walked
-    val byGroup = pool.groupBy { it.group.ifEmpty { it.uri } }
-    val shuffled = byGroup.values.shuffled().map { versions ->
-      versions.firstOrNull { it.version == "original" && index != 2 }.takeIf { Math.random() < 0.5 } ?: versions.random()
-    }
-    val queue = picked?.let { pickedFirst(shuffled, it) } ?: shuffled
+    val pool = stationPool(index)
+    val queue = stationQueue(index, pool, picked)
     if (queue.isEmpty()) {
-      feedback.confirm("error", "No songs. Pick your music folder in the app.")
+      feedback.confirm("error", if (index == VERSUS) "Pick two artists in the app." else "No songs. Pick your music folder in the app.")
       return
     }
-    player.engine.setMix(true, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet())
+    player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet())
     player.setMediaItems(queue.map { it.toMediaItem() })
     player.prepare()
     player.play()
@@ -409,6 +471,7 @@ class PlaybackService : MediaLibraryService() {
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
+      "shuffle" to shuffle, "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
     ) + player.engine.status()
   }
 
@@ -499,7 +562,7 @@ class PlaybackService : MediaLibraryService() {
 
   private fun saveSettings() {
     prefs.edit()
-      .putBoolean("forever", foreverSetting.saved).putBoolean("vinyl", vinyl).putInt("station", station)
+      .putBoolean("forever", foreverSetting.saved).putBoolean("vinyl", vinyl).putInt("station", station).putBoolean("shuffle", shuffle)
       .putBoolean("tts", feedback.speech).putBoolean("earcons", feedback.earcons)
       .putBoolean("announceTitles", announceTitles)
       .putLong("multiWindowMs", buttons.multiWindowMs).putLong("tripleWindowMs", buttons.tripleWindowMs)
@@ -523,7 +586,15 @@ class PlaybackService : MediaLibraryService() {
   private fun loadSettings() {
     foreverSetting.saved = prefs.getBoolean("forever", false)
     vinyl = prefs.getBoolean("vinyl", false)
-    station = prefs.getInt("station", 0)
+    station = prefs.getInt("station", 0).coerceIn(0, STATIONS.size - 1)
+    shuffle = prefs.getBoolean("shuffle", true)
+    versusNames = prefs.getString("versusA", null)?.let { a -> prefs.getString("versusB", null)?.let { b -> a to b } }
+    versusSides = try {
+      val o = JSONObject(prefs.getString("versusSides", "{}") ?: "{}")
+      o.keys().asSequence().associateWith { o.getInt(it) }
+    } catch (e: Exception) {
+      emptyMap()
+    }
     feedback.speech = prefs.getBoolean("tts", true)
     feedback.earcons = prefs.getBoolean("earcons", true)
     announceTitles = prefs.getBoolean("announceTitles", false)
@@ -654,8 +725,9 @@ class PlaybackService : MediaLibraryService() {
       AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
       AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
     )
-    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox")
+    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist")
     const val JUKEBOX = 4 // STATIONS index of the Planned Jukebox
+    const val VERSUS = 5 // Artist vs Artist
 
     @Volatile
     var instance: PlaybackService? = null

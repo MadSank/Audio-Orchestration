@@ -10,13 +10,15 @@ import { useLibrary, usePlayerState } from "../usePlayer";
 import { color } from "../theme/tokens";
 
 type Stop = { name: string; line: string; index: number };
-/** index -1 is the Forever switch, which rides the rim with the stations. */
+/** index -1 is the Forever switch and -2 Shuffle; they ride the rim with the stations. */
 const STOPS: Stop[] = [
   { name: "Infinite Ride", line: "Your whole library, one long walk through portals", index: 0 },
   { name: "Vinyl Ride", line: "The same walk, on a turntable", index: 1 },
   { name: "Late Night", line: "Slowed and reverb", index: 2 },
   { name: "Liked", line: "Only the songs you hearted", index: 3 },
   { name: "Jukebox", line: "Pin songs to their turn; bridges flow into them", index: 4 },
+  { name: "Artist vs Artist", line: "Two artists, their songs taking turns", index: 5 },
+  { name: "Shuffle", line: "On: a walk through portals. Off: in order, each song whole", index: -2 },
   { name: "Forever", line: "Stay in this song, and loop it seamlessly", index: -1 },
 ];
 const STEP = 26; // degrees between names on the rim
@@ -112,8 +114,12 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   const spin = rotation.interpolate({ inputRange: [0, 360], outputRange: ["0deg", "360deg"] });
 
   function choose(stop: Stop) {
-    if (stop.index < 0) {
+    if (stop.index === -1) {
       SaicsPlayer.toggleForever();
+    } else if (stop.index === -2) {
+      SaicsPlayer.toggleShuffle().catch(() => {});
+    } else if (stop.index === 5 && !(stop.index === stationIndex && state?.title)) {
+      router.push("/versus"); // the picker has its own Play
     } else if (stop.index === stationIndex && state?.title) {
       router.push(stop.index === 4 ? "/plan" : "/now-playing");
     } else if (stop.index === 4) {
@@ -158,7 +164,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
         const x = Math.round(CX + (R + 30 * k) * Math.cos(a));
         const y = Math.round(CY + (R + 30 * k) * Math.sin(a));
         const tuned = closeness > 0.5;
-        const lit = stop.index < 0 ? !!state?.forever : tuned;
+        const lit = stop.index === -1 ? !!state?.forever : stop.index === -2 ? state?.shuffle !== false : tuned;
         return (
           <Pressable key={stop.name} accessibilityRole="button" accessibilityState={{ selected: lit }} onPress={() => (tuned ? choose(stop) : Animated.spring(rotation, { toValue: at.current - angle, useNativeDriver: false, friction: 8 }).start())}
             style={[s.stop, { left: x, top: y - 24 - (tuned ? 20 : 0), width: Math.max(0, 390 * k - x - 12), opacity: fade }]}>

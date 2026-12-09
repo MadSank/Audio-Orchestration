@@ -1,0 +1,31 @@
+package com.saics.player.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** PLAN.md's helmet map plus Round 3's free gesture (Previous x3: Shuffle). */
+class HelmetMapTest {
+  @Test fun everyGestureHasItsAction() {
+    assertEquals(HelmetMap.Action.PLAY_PAUSE, HelmetMap.action("PLAY_PAUSE", 1))
+    assertEquals(HelmetMap.Action.VINYL, HelmetMap.action("PLAY_PAUSE", 2))
+    assertEquals(HelmetMap.Action.STATION, HelmetMap.action("PLAY_PAUSE", 3))
+    assertEquals(HelmetMap.Action.NEXT, HelmetMap.action("NEXT", 1))
+    assertEquals(HelmetMap.Action.CUT, HelmetMap.action("NEXT", 2))
+    assertEquals(HelmetMap.Action.PREVIOUS, HelmetMap.action("PREVIOUS", 1))
+    assertEquals(HelmetMap.Action.FOREVER, HelmetMap.action("PREVIOUS", 2))
+    assertEquals(HelmetMap.Action.SHUFFLE, HelmetMap.action("PREVIOUS", 3))
+  }
+
+  @Test fun previousWaitsForAThirdPress() {
+    assertEquals(3, HelmetMap.maxPresses("PLAY_PAUSE"))
+    assertEquals(3, HelmetMap.maxPresses("PREVIOUS"))
+    assertEquals(2, HelmetMap.maxPresses("NEXT"))
+  }
+
+  @Test fun theStationRingSkipsArtistVsArtistUntilAPairIsPicked() {
+    assertEquals(1, HelmetMap.nextStation(0, 6, setOf(5)))
+    assertEquals(0, HelmetMap.nextStation(4, 6, setOf(5))) // Jukebox -> round to Infinite Ride
+    assertEquals(5, HelmetMap.nextStation(4, 6, emptySet()))
+    assertEquals(0, HelmetMap.nextStation(5, 6, emptySet()))
+  }
+}

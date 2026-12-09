@@ -161,6 +161,13 @@ class SaicsPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMai
     return Futures.immediateVoidFuture()
   }
 
+  /** A new order for what comes after the song playing (Shuffle on or off): it carries on playing. */
+  fun replaceUpcoming(mediaItems: List<MediaItem>) {
+    items = mediaItems
+    engine.replaceQueue(items.map(resolve))
+    invalidateState()
+  }
+
   override fun handleAddMediaItems(index: Int, mediaItems: MutableList<MediaItem>): ListenableFuture<*> {
     items = items.toMutableList().apply { addAll(index.coerceIn(0, size), mediaItems) }
     return Futures.immediateVoidFuture()

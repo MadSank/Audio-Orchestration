@@ -126,3 +126,9 @@ test("songsOf: one name's songs, versions counted once", () => {
   expect(songsOf(tracks, "kazene")).toBe(2);
   expect(songsOf(tracks, " ")).toBe(0);
 });
+
+test("the phone's copy (app/src/versus.ts) is this file", async () => {
+  const { readFileSync } = await import("node:fs");
+  const body = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("import ") && !l.startsWith("// A copy of")).join("\n");
+  expect(body("../../../app/src/versus.ts")).toBe(body("./versus.ts"));
+});
