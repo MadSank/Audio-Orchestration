@@ -895,12 +895,19 @@ playNext(t: Track): boolean {
   /**
    * More like this (Round 4 experiment): from the song playing, a walk through songs in a
    * compatible key near its tempo. The song carries on; what follows is like it. False without
-   * an analysed song playing, or in the Jukebox.
+   * an analysed song playing, or in the Jukebox. `from` (a song picked in the Crate): starts with that song instead.
    */
-  startLike(): boolean {
+  startLike(from?: Track): boolean {
     const L = this.live?.loaded;
-    const g = L && this.lib?.graph?.get(L.track.id);
-    if (!L || !g || g.bpm <= 0 || this.jukeOn) return false;
+    const t = from ?? L?.track;
+    const g = t?.id ? this.lib?.graph?.get(t.id) : undefined;
+    if (!t || !g || g.bpm <= 0) return false;
+    if (!L || t.file !== L.track.file) { // another song: the station starts with it
+      this.like = { id: t.id, camelot: g.camelot, bpm: g.bpm, title: t.title };
+      this.startStation(LIKE, t);
+      return this.stationIndex === LIKE;
+    }
+    if (this.jukeOn) return false; // the Jukebox's song: pick it in the Crate to start from it
     this.letGoOfUpNext();
     this.like = { id: L.track.id, camelot: g.camelot, bpm: g.bpm, title: L.track.title };
     if (this.pending && this.pending.why !== "jump") this.cancelPending(); // a song change on its way was the old station's
