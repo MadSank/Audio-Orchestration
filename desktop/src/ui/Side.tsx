@@ -84,6 +84,12 @@ function Crate({ player, tracks, current }: { player: Player; tracks: Track[]; c
   return (
     <>
       <p className="mono">{groups.length} SONGS · {tracks.length} VERSIONS</p>
+      <div className="crate-modes">
+        <button className={`word${player.shuffle ? " on" : ""}`} onClick={() => player.toggleShuffle()} aria-pressed={player.shuffle}
+          title={player.shuffle ? "Shuffle on: songs follow each other through portals, in a random order (S)" : "In order: the crate's order, each song played whole (S)"}>
+          {player.shuffle ? "Shuffle" : "In order"}
+        </button>
+      </div>
       <label className="search">
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="6" fill="none" stroke="var(--vermilion)" strokeWidth="2" />

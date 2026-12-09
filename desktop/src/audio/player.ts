@@ -8,8 +8,8 @@ import { Rng } from "../core/rng";
 import { LIMIT_RANGE, limitCurve } from "./limiter";
 import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
-import { pickedFirst } from "../core/picked";
-import type { Library, Track } from "./library";
+import { inOrder, pickedFirst } from "../core/picked";
+import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
 import { readLiked } from "./saved";
 
@@ -76,6 +76,7 @@ export interface PlayerState {
   next: { kind: string; title: string; inBars: number; atBar: number } | null;
   jukebox: { slot: number; done: number; completions: number; plan: JukeboxPlan | null } | null;
   endsAt: number | null; // End on time: when the song will reach its real ending (epoch ms)
+  shuffle: boolean; // off: the crate's order, each song whole
 }
 
 const dbToGain = (db: number) => 10 ** (Math.max(-30, Math.min(MAX_BOOST_DB, db)) / 20);
@@ -114,6 +115,8 @@ export class Player {
     return this.foreverSetting.now;
   }
   liked = readLiked();
+  /** On: a station walks through portals in a shuffled order. Off ("In order"): the crate's order, each song whole. */
+  shuffle = localStorage.getItem("saics.shuffle") !== "false";
   private playCounts: Record<string, number> = readPlays();
   private counter = new PlayCounter();
   private heardAt = 0; // the audio clock at the last tick, for counting plays
@@ -242,6 +245,7 @@ export class Player {
       camelot: L?.bundle?.camelot ?? "",
       next: p && (this.mixOn || this.jukeOn) ? { kind: p.kind, title: this.byId.get(p.to)?.title ?? "", inBars: Math.max(0, p.at - bar), atBar: p.at } : null,
       endsAt: this.endsAt,
+      shuffle: this.shuffle,
       jukebox: this.jukeOn && this.juke ? { slot: this.juke.slot, done: this.juke.done, completions: this.juke.completions, plan: this.juke.plan } : null,
     };
   }
@@ -649,33 +653,54 @@ export class Player {
     this.startStation(0, t);
   }
 
-  /** A station: one version per song, shuffled, walked as an Infinite Ride (a picked song first). */
   /** A station's songs: Slowed, Liked or all, analysed ones only when there are any. */
-  private stationPool(i: number): Track[] {
+  private stationPool(i: number, analysedOnly = true): Track[] {
     const all = this.lib!.tracks;
     let pool = i === 1 ? all.filter((t) => t.version.includes("slowed")) : i === 2 ? all.filter((t) => this.liked.has(t.file)) : all;
     if (!pool.length) pool = all;
-    const analysed = pool.filter((t) => t.id);
+    const analysed = analysedOnly ? pool.filter((t) => t.id) : [];
     return analysed.length ? analysed : pool;
   }
 
   startStation(i: number, picked?: Track): void {
     if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
     const pool = this.stationPool(i);
+    const queue = this.stationQueue(i, pool, picked);
+    if (!queue.length) return;
+    this.queue = queue;
+    this.index = 0;
+    this.stationIndex = i;
+    this.mixOn = this.shuffle;
+    this.leaveJukebox();
+    if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
+    void this.startNow(queue[0]);
+  }
+
+  /** Shuffled: one version per song in random order (Late Night: any slowed one). In order: the crate's order. */
+  private stationQueue(i: number, pool: Track[], picked?: Track): Track[] {
+    if (!this.shuffle) return inOrder(groupTracks(this.stationPool(i, false)), picked); // whole songs: analysed or not
     const groups = new Map<string, Track[]>();
     for (const t of pool) groups.set(t.group || t.file, [...(groups.get(t.group || t.file) ?? []), t]);
     const shuffled = [...groups.values()]
       .map((vs) => (Math.random() < 0.5 && i !== 1 ? vs.find((v) => v.version === "original") : undefined) ?? vs[Math.floor(Math.random() * vs.length)])
       .sort(() => Math.random() - 0.5);
-    const queue = picked ? pickedFirst(shuffled, picked) : shuffled;
-    if (!queue.length) return;
-    this.queue = queue;
-    this.index = 0;
-    this.stationIndex = i;
-    this.mixOn = true;
-    this.leaveJukebox();
-    if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
-    void this.startNow(queue[0]);
+    return picked ? pickedFirst(shuffled, picked) : shuffled;
+  }
+
+  /** Shuffle on or off, from the song playing: it keeps playing, and what follows it changes. Saved. */
+  toggleShuffle(): void {
+    this.shuffle = !this.shuffle;
+    localStorage.setItem("saics.shuffle", String(this.shuffle));
+    const L = this.live?.loaded;
+    if (L && !this.jukeOn && this.stationIndex >= 0 && this.stationIndex !== JUKEBOX) {
+      if (this.pending && this.pending.why !== "jump") this.cancelPending(); // a song change on its way was the other mode's
+      this.queue = this.stationQueue(this.stationIndex, this.stationPool(this.stationIndex), L.track);
+      this.index = 0;
+      this.mixOn = this.shuffle;
+      this.plan = null;
+      this.reenter(L.barT ? Math.max(0, barAt(L.barT, this.position())) : 0);
+    }
+    this.emit();
   }
 
   async togglePlay(): Promise<void> {
@@ -715,6 +740,12 @@ export class Player {
       // Into the next slot's song; before the song has started, once it does.
       if (this.entered && this.juke.current === L.track.id) this.jukeNext(hard);
       else this.jukeSkip = hard;
+      return;
+    }
+    if (!this.mixOn && this.stationIndex >= 0) {
+      // In order (shuffle off): the next song in the crate's order, Forever on or off.
+      const nxt = this.nextInQueue();
+      if (nxt) void this.startNow(nxt, "skip");
       return;
     }
     if (!(hard && this.forever) && this.mixActive && this.entered && this.mix) {

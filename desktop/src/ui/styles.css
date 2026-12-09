@@ -173,3 +173,5 @@ button { font: inherit; color: inherit; }
 }
 .gemini-key input:focus-visible { border-bottom-color: var(--vermilion); }
 .lyric-lock { margin: 0; font-size: 14px; align-self: flex-start; }
+.crate-modes { display: flex; gap: 22px; margin: 4px 0 10px; }
+.crate-modes .word { font-size: 18px; }

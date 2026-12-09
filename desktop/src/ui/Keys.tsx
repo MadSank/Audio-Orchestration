@@ -7,6 +7,7 @@ export function Keys() {
     ["←  or  Prev key", "From the top, or the song before"],
     ["← ←", "Forever on or off"],
     ["F", "Forever on or off"],
+    ["S", "Shuffle on or off (off: the crate's order)"],
   ];
   return (
     <div className="keys">
