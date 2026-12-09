@@ -84,7 +84,7 @@ export function LengthPanel({ player }: { player: Player }) {
 
   const endIn = (min: number | null) => {
     const p = player.endOnTime(min == null ? null : min * 60);
-    setNote(min == null ? "End on time is off." : p ? "" : `${src.title} can't end near then. Try another time or another song.`);
+    setNote(min == null ? "End on time is off." : p ? "" : player.state().jukebox ? "End on time works in the other stations." : `${src.title} can't end near then. Try another time or another song.`);
   };
 
   return (

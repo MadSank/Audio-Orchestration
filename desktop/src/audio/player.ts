@@ -565,7 +565,7 @@ export class Player {
   endOnTime(seconds: number | null): LengthPlan | null {
     this.letGoOfEnding();
     const L = this.live?.loaded;
-    if (seconds == null || !L?.barT || !L.bundle || (this.pending && this.pending.why !== "jump")) return null;
+    if (seconds == null || !L?.barT || !L.bundle || this.jukeOn || (this.pending && this.pending.why !== "jump")) return null; // the Jukebox: the plan would take over from its walk
     const pos = this.position();
     const boundary = barAt(L.barT, pos) + 1;
     const n = L.barT.length - 1;
