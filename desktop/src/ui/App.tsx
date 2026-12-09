@@ -1,3 +1,4 @@
+import { songKey } from "../core/hidden";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { analyseFile } from "../analysis/client";
 import { LocalSource, type SizedSource } from "../web/local";
@@ -359,6 +360,12 @@ export function App() {
               title="Speed: Normal, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3, made from the song itself (V)">
               {speedLabel(s.speed)}
             </button>
+            {lengthTools && t ? (
+              <button className="word" onClick={() => player.toggleNotAgain(t)}
+                title={player.notAgainSongs.has(songKey(t)) ? "Let stations and the walk play this song again" : "New: keep this song out of stations and the walk (it stays in the Crate), and move on"}>
+                {player.notAgainSongs.has(songKey(t)) ? "Bring back" : "Not again"}
+              </button>
+            ) : null}
             <button className={`word${lyricMode !== "off" ? " on" : ""}`} aria-pressed={lyricMode !== "off"} onClick={cycleLyrics}>
               {modeLabel(lyricMode)}
             </button>

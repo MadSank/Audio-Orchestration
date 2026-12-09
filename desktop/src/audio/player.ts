@@ -11,6 +11,7 @@ import type { LengthPlan } from "../core/fit";
 import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
 import { perSide, sides, versusBlocked, versusQueue } from "../core/versus";
 import { arcBpm, arcPool } from "../core/arc";
+import { notAgain, readHidden, saveHidden, songKey } from "../core/hidden";
 import { inOrder, pickedFirst, placeOf } from "../core/picked";
 import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
@@ -124,6 +125,8 @@ export class Player {
     return this.foreverSetting.now;
   }
   liked = readLiked();
+  /** Not again (Round 4 experiment): songs (by group) kept out of every station and the walk. */
+  notAgainSongs = readHidden();
   /** On: a station walks through portals in a shuffled order. Off ("In order"): the crate's order, each song whole. */
   shuffle = localStorage.getItem("saics.shuffle") !== "false";
   /** Speed (core/speed.ts): not saved, every visit starts at Normal. A change waits for a seam already on its way. */
@@ -262,6 +265,8 @@ export class Player {
   /** Songs the station's walk may not go to: unplayable now, or (Artist vs Artist) the wrong artist. */
   private walkBlocked = (id: string): boolean => {
     if (this.isBad(this.byId.get(id)?.file)) return true;
+    const t = this.byId.get(id);
+    if (t && this.notAgainSongs.has(songKey(t))) return true;
     if (!this.inVersus) return false;
     const side = this.versus!.side; // by file: a song not analysed yet still has its artist
     const sideOf = (x: string) => side.get(this.byId.get(x)?.file ?? x) ?? null;
@@ -631,7 +636,7 @@ export class Player {
   private nextInQueue(): Track | null {
     for (let k = 1; k <= this.queue.length; k++) {
       const t = this.queue[(this.index + k) % this.queue.length];
-      if (!this.isBad(t.file)) return t;
+      if (!this.isBad(t.file) && !this.notAgainSongs.has(songKey(t))) return t;
     }
     return null;
   }
@@ -742,7 +747,12 @@ export class Player {
   }
 
   /** A station's songs: Slowed, Liked or all, analysed ones only when there are any. */
+  /** A station's songs, without the ones marked Not again (unless that leaves none). */
   private stationPool(i: number, analysedOnly = true): Track[] {
+    return i === VERSUS ? this.stationPoolAll(i, analysedOnly) : notAgain(this.stationPoolAll(i, analysedOnly), this.notAgainSongs);
+  }
+
+  private stationPoolAll(i: number, analysedOnly = true): Track[] {
     const all = this.lib!.tracks;
     if (i === ARC) {
       if (!this.arc) return [];
@@ -755,7 +765,8 @@ export class Player {
     if (i === VERSUS) {
       const v = this.versusSides();
       if (!v) return [];
-      const p = analysedOnly ? perSide(v.a, v.b, (t) => !!t.id) : v; // side by side: an artist with none analysed yet keeps every song
+      const ok = { a: notAgain(v.a, this.notAgainSongs), b: notAgain(v.b, this.notAgainSongs) }; // side by side, so neither artist vanishes
+      const p = analysedOnly ? perSide(ok.a, ok.b, (t) => !!t.id) : ok; // side by side: an artist with none analysed yet keeps every song
       return [...p.a, ...p.b];
     }
     let pool = i === 1 ? all.filter((t) => t.version.includes("slowed")) : i === 2 ? all.filter((t) => this.liked.has(t.file)) : all;
@@ -918,7 +929,7 @@ export class Player {
         return;
       }
       const v = this.inVersus ? this.versus!.side : null;
-      const others = this.lib.tracks.filter((t) => t.file !== L.track.file && (!L.track.group || t.group !== L.track.group) && !this.isBad(t.file)
+      const others = this.lib.tracks.filter((t) => t.file !== L.track.file && (!L.track.group || t.group !== L.track.group) && !this.isBad(t.file) && !this.notAgainSongs.has(songKey(t))
         && (!v || (v.has(t.file) && v.get(t.file) !== v.get(L.track.file))));
       const pick = others[Math.floor(Math.random() * others.length)];
       if (pick) void this.startNow(pick, "skip");
@@ -1160,6 +1171,19 @@ export class Player {
     if (!key) return;
     this.playCounts = nextPlays(this.playCounts, key);
     localStorage.setItem("saics.plays", JSON.stringify(this.playCounts));
+  }
+
+  /** Not again: keep this song (every version) out of stations and the walk, and move on; again: bring it back. */
+  toggleNotAgain(t: Track | null): void {
+    if (!t || !this.lib) return;
+    const k = songKey(t);
+    const hiding = !this.notAgainSongs.has(k);
+    if (hiding) this.notAgainSongs.add(k);
+    else this.notAgainSongs.delete(k);
+    saveHidden(this.notAgainSongs);
+    if (this.mix && this.stationIndex >= 0) this.mix.pool = new Set(this.stationPool(this.stationIndex).map((x) => x.id).filter(Boolean));
+    if (hiding && this.live?.loaded.track && songKey(this.live.loaded.track) === k && !this.jukeOn) this.next(true);
+    this.emit();
   }
 
   toggleLike(t: Track | null): void {
