@@ -418,8 +418,10 @@ class PlaybackService : MediaLibraryService() {
    */
   fun playNext(uri: String): Boolean {
     val t = library.firstOrNull { it.uri == uri } ?: return false
-    val here = currentTrack()?.let { h -> library.firstOrNull { it.uri == h.uri } } ?: return false
+    val hereUri = currentTrack()?.uri ?: player.currentMediaItem?.mediaId // the song playing, or the one loading
+    val here = library.firstOrNull { it.uri == hereUri }
     val why = when {
+      here == null -> "Play next works once a song is playing."
       station == JUKEBOX || station == VERSUS || station < 0 -> "Play next works in the other stations."
       t.uri == here.uri -> "That song is playing."
       NotAgain.key(t.uri, t.group) in hidden -> "That song is hidden. Bring it back first."

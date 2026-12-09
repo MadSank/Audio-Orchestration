@@ -26,7 +26,7 @@ The plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. R0 
 
 ## Round 4, morning of 2026-12-09: experiments
 
-You asked for more useful features, built as experiments. All are committed on `v6` on this PC only, **nothing is pushed**, and every one is hidden until you switch experiments on. R28 to R64 are ticked in the plan, with notes. R41, keeping the website's arc across a reload, was dropped: the website resumes no station after a reload.
+You asked for more useful features, built as experiments. All are committed on `v6` on this PC only, **nothing is pushed**, and every one is hidden until you switch experiments on. R28 to R66 are ticked in the plan, with notes. R41, keeping the website's arc across a reload, was dropped: the website resumes no station after a reload.
 
 **Where to switch them on:**
 - **Website:** the "New: experiments" toggle (it used to say "New: song length"). Off by default.
@@ -57,7 +57,7 @@ You asked for more useful features, built as experiments. All are committed on `
 - **Website:** with Forever on (the default), Play next waited for the walk while Next followed the queue. Fixed and checked in the browser.
 - **Both apps:** Play next on a hidden song, or hiding a song while it waited as Play next, left the walk nowhere to go. Fixed.
 - **Phone:** Android Auto and voice listed the experiment stations even with experiments off, and starting the Tempo arc from there said "No songs" (since R31). Fixed: listed only when switched on, and started as the helmet starts them.
-- **One open item:** in one browser run, two in-order picks didn't arrive. It never happened again in four more tries, including deliberate quick picks right after starting a station. Details in the plan (R46).
+- **Both apps:** Play next refused, silently, a pick made in the moment after a page load (or app start) before the first song had loaded. This was the one in-order run that failed in R46; reproduced on purpose and fixed.
 
 **Please try on the phone first:** Play ×3 round to Tempo arc with experiments on, and whether a ride's tempo rise is noticeable on the bike.
 

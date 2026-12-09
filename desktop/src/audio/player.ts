@@ -821,8 +821,8 @@ export class Player {
    * or Artist vs Artist, whose order is their point. False when it can't.
    */
 playNext(t: Track): boolean {
-    const L = this.live?.loaded;
-    if (!L || this.jukeOn || this.inVersus || t.file === L.track.file || this.notAgainSongs.has(songKey(t)) || this.isBad(t.file)) return false; // a hidden or failed song: the walk would refuse it
+    const here = this.live?.loaded?.track.file ?? this.queue[this.index]?.file; // the song playing, or the one loading (just after a page load)
+    if (!this.lib || this.stationIndex < 0 || !here || this.jukeOn || this.inVersus || t.file === here || this.notAgainSongs.has(songKey(t)) || this.isBad(t.file)) return false; // a hidden or failed song: the walk would refuse it
     if (this.upNext?.picks.some((p) => p.file === t.file)) return false; // already waiting
     const walk = this.mixOn && !!this.mix; // the walk picks the songs (in order, Next follows the queue even with Forever on)
     if (walk && (!t.id || !this.lib?.graph?.get(t.id)?.walkable)) return false; // the walk can only go to an analysed song
