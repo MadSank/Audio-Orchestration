@@ -22,6 +22,7 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.saics.player.engine.Engine
 import com.saics.player.engine.HelmetMap
+import com.saics.player.engine.NotAgain
 import com.saics.player.engine.Speed
 import com.saics.player.engine.Versus
 import com.saics.player.engine.SaicsPlayer
@@ -102,6 +103,8 @@ class PlaybackService : MediaLibraryService() {
   var vinyl = false
   var station = 0
   var announceTitles = false
+  /** Round 4 experiments (Not again, Tempo arc): off until switched on in the app. */
+  var experiments = false
   val buttonLog = ArrayDeque<Map<String, Any?>>()
   var listener: ((String, Map<String, Any?>) -> Unit)? = null
 
@@ -342,7 +345,18 @@ class PlaybackService : MediaLibraryService() {
   }
 
   /** The station's songs (analysed ones when there are any; never the lofi pick-only ones). */
+  /** A station's songs without the ones marked Not again (unless that leaves none); Artist vs Artist side by side. */
   private fun stationPool(index: Int): List<Track> {
+    if (index == VERSUS) {
+      val sides = stationPoolAll(index).groupBy { versusSides[it.uri] }
+      return sides.values.flatMap { notAgain(it) }
+    }
+    return notAgain(stationPoolAll(index))
+  }
+
+  private fun notAgain(pool: List<Track>) = NotAgain.filter(pool, hidden) { NotAgain.key(it.uri, it.group) }
+
+  private fun stationPoolAll(index: Int): List<Track> {
     if (index == VERSUS) { // side by side: an artist with no analysed song yet keeps every song
       return Versus.perSide(versusPool(), { versusSides[it.uri] }) { it.trackId.isNotEmpty() || !shuffle }
         .filterNot { "lofi vhs" in it.file.lowercase() }
@@ -491,6 +505,7 @@ class PlaybackService : MediaLibraryService() {
       "libraryCount" to library.size, "analysing" to lite.pending, "analysingTitle" to lite.current,
       "analysis" to lite.status(),
       "liked" to (t != null && t.uri in liked),
+      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments,
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
@@ -509,6 +524,23 @@ class PlaybackService : MediaLibraryService() {
 
   var liked: Set<String> = emptySet()
     private set
+
+  /** Not again (Round 4 experiment): song keys (NotAgain.key) kept out of every station and the walk. */
+  var hidden: Set<String> = emptySet()
+    private set
+
+  /** Hide this song (every version) from stations and the walk and move on; again: bring it back. */
+  fun toggleNotAgain(uri: String) {
+    val t = library.firstOrNull { it.uri == uri } ?: return
+    val k = NotAgain.key(t.uri, t.group)
+    val hiding = k !in hidden
+    hidden = if (hiding) hidden + k else hidden - k
+    prefs.edit().putStringSet("notAgain", hidden).apply()
+    player.engine.setHidden(hidden)
+    if (station >= 0 && station != JUKEBOX) player.engine.setMix(shuffle, stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !shuffle)
+    if (hiding && station != JUKEBOX && player.currentMediaItem?.mediaId?.let { id -> library.firstOrNull { it.uri == id } }?.let { NotAgain.key(it.uri, it.group) } == k) next(true)
+    emitState()
+  }
 
   fun toggleLike(uri: String) {
     liked = if (uri in liked) liked - uri else liked + uri
@@ -594,7 +626,7 @@ class PlaybackService : MediaLibraryService() {
     prefs.edit()
       .putBoolean("forever", foreverSetting.saved).putBoolean("vinyl", vinyl).putInt("station", station).putBoolean("shuffle", shuffle)
       .putBoolean("tts", feedback.speech).putBoolean("earcons", feedback.earcons)
-      .putBoolean("announceTitles", announceTitles)
+      .putBoolean("announceTitles", announceTitles).putBoolean("experiments", experiments)
       .putLong("multiWindowMs", buttons.multiWindowMs).putLong("tripleWindowMs", buttons.tripleWindowMs)
       .apply()
   }
@@ -603,13 +635,14 @@ class PlaybackService : MediaLibraryService() {
     (map["tts"] as? Boolean)?.let { feedback.speech = it }
     (map["earcons"] as? Boolean)?.let { feedback.earcons = it }
     (map["announceTitles"] as? Boolean)?.let { announceTitles = it }
+    (map["experiments"] as? Boolean)?.let { experiments = it; emitState() }
     (map["multiWindowMs"] as? Number)?.let { buttons.multiWindowMs = it.toLong().coerceIn(200, 2000) }
     (map["tripleWindowMs"] as? Number)?.let { buttons.tripleWindowMs = it.toLong().coerceIn(300, 3000) }
     saveSettings()
   }
 
   fun settings(): Map<String, Any?> = mapOf(
-    "tts" to feedback.speech, "earcons" to feedback.earcons, "announceTitles" to announceTitles,
+    "tts" to feedback.speech, "earcons" to feedback.earcons, "announceTitles" to announceTitles, "experiments" to experiments,
     "multiWindowMs" to buttons.multiWindowMs, "tripleWindowMs" to buttons.tripleWindowMs,
   )
 
@@ -628,9 +661,12 @@ class PlaybackService : MediaLibraryService() {
     feedback.speech = prefs.getBoolean("tts", true)
     feedback.earcons = prefs.getBoolean("earcons", true)
     announceTitles = prefs.getBoolean("announceTitles", false)
+    experiments = prefs.getBoolean("experiments", false)
     buttons.multiWindowMs = prefs.getLong("multiWindowMs", 700)
     buttons.tripleWindowMs = prefs.getLong("tripleWindowMs", 1000)
     liked = prefs.getStringSet("liked", emptySet())?.toSet() ?: emptySet()
+    hidden = prefs.getStringSet("notAgain", emptySet())?.toSet() ?: emptySet()
+    player.engine.setHidden(hidden)
     jukeboxCompletions = prefs.getInt("jukeboxCompletions", 2)
     jukeboxPins = try {
       val o = JSONObject(prefs.getString("jukeboxPins", "{}") ?: "{}")

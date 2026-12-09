@@ -135,6 +135,9 @@ class Engine(private val context: Context, private val listener: Listener) {
   private var byTrack: Map<String, Song> = emptyMap()
   /** Artist vs Artist: each song's side (song id → 0 or 1), or null (engine/Versus.kt). */
   private var versus: Map<String, Int>? = null
+  /** Not again: song keys (NotAgain.key) kept out of the walk, Next's fallback and the queue. */
+  @Volatile private var hidden: Set<String> = emptySet()
+  private fun isHidden(s: Song) = hidden.isNotEmpty() && NotAgain.key(s.id, s.group) in hidden
   private var moveInFlight: Move? = null // issued, the song hasn't changed yet
   private var moveRetry: Move? = null // due at the song end, target still loading
   private var plan: Move? = null // the next move on offer (Now Playing)
@@ -271,12 +274,18 @@ class Engine(private val context: Context, private val listener: Listener) {
   /** The station's walk may not go to a song that can't play, or (Artist vs Artist) by the artist playing now. */
   private fun mixBlocked(tid: String): Boolean {
     if (byTrack[tid]?.id?.let { it in bad } == true) return true
+    if (byTrack[tid]?.let { isHidden(it) } == true) return true
     val v = versus ?: return false
     return Versus.blocked({ t -> byTrack[t]?.id?.let { v[it] } }, { current?.trackId })(tid)
   }
 
   /** Artist vs Artist: each song's side (song id → 0 or 1); null: off. The queue sets the order. */
   fun setVersus(sides: Map<String, Int>?) = post { versus = sides }
+
+  /** Not again: the hidden song keys (NotAgain.key). */
+  fun setHidden(keys: Set<String>) {
+    hidden = keys
+  }
 
   /** A station walks the graph; [songs] is its pool. Off: the queue plays in order. */
   fun setMix(on: Boolean, songs: Set<String>?, ordered: Boolean = false) = post {
@@ -400,7 +409,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       }
       val c = current
       val v = versus
-      val other = library.filter { it.id !in bad && (c == null || (it.id != c.id && (c.group.isEmpty() || it.group != c.group))) &&
+      val other = library.filter { it.id !in bad && !isHidden(it) && (c == null || (it.id != c.id && (c.group.isEmpty() || it.group != c.group))) &&
         (v == null || (v[it.id] != null && v[it.id] != c?.let { cur -> v[cur.id] })) }.randomOrNull(rng)
       if (other != null) {
         renderer.pending.get()?.let { if (it.tag == TAG_JUMP) renderer.pending.compareAndSet(it, null) }
@@ -935,7 +944,7 @@ class Engine(private val context: Context, private val listener: Listener) {
   private fun nextInQueue(): Song? {
     for (k in 1..queue.size) {
       val s = queue[(index + k) % queue.size]
-      if (s.id !in bad) return s
+      if (s.id !in bad && !isHidden(s)) return s
     }
     return null
   }

@@ -490,6 +490,10 @@ export default function NowPlaying() {
           <Word label="Vinyl" size={17} on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
           <Word label={speedLabel(state?.speed)} size={17} on={!!state?.speed && state.speed.rate !== 1} onPress={() => SaicsPlayer.cycleSpeed()}
             accessibilityHint="Normal, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3: made from the song itself" />
+          {state?.experiments && uri ? (
+            <Word label={state.notAgain ? "Bring back" : "Not again"} size={17} onPress={() => SaicsPlayer.toggleNotAgain(uri)}
+              accessibilityHint={state.notAgain ? "Let stations and the walk play this song again" : "Keep this song out of stations and the walk, and move on"} />
+          ) : null}
           <Word label={modeLabel(lyrics)} size={17} on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
         </View>
         <View style={s.transport}>

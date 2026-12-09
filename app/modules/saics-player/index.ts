@@ -99,6 +99,9 @@ export interface PlayerState {
   duration: number;
   libraryCount: number;
   liked: boolean;
+  /** Not again (experiment): this song is kept out of stations and the walk. */
+  notAgain?: boolean;
+  experiments?: boolean;
   versionIndex: number;
   versionCount: number;
   versions: { uri: string; title: string; version: string }[];
@@ -167,6 +170,8 @@ export interface PlayerSettings {
   tts: boolean;
   earcons: boolean;
   announceTitles: boolean;
+  /** Round 4 experiments (Not again, Tempo arc). */
+  experiments: boolean;
   multiWindowMs: number;
   tripleWindowMs: number;
 }
@@ -193,6 +198,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   mergeGroups(from: string, into: string): Promise<boolean>;
   splitTrack(uri: string): Promise<boolean>;
   toggleLike(uri: string): Promise<void>;
+  /** Not again (experiment): keep this song (every version) out of stations and the walk, and move on; again: bring it back. */
+  toggleNotAgain(uri: string): Promise<void>;
   /** Switch to this version of the playing song on the next bar. */
   pickVersion(uri: string): Promise<void>;
   /** Skip the portal shown on Now Playing and keep the current song. */
