@@ -24,6 +24,32 @@ The plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. R0 
 - `node tools/play-check.mjs` reports 0 FAIL and 2 WARN.
 - Everything for the Play Console forms, plus your steps, is in `docs/public-release/PLAY_STORE.md`.
 
+## Round 4, morning of 2026-12-09: experiments
+
+You asked for more useful features, built as experiments. All are committed on `v6` on this PC only, **nothing is pushed**, and every one is hidden until you switch experiments on. R28 to R36 are ticked in the plan, with notes.
+
+**Where to switch them on:**
+- **Website:** the "New: experiments" toggle (it used to say "New: song length"). Off by default.
+- **Phone:** "New: experiments" on the Helmet screen, under What you hear. Off by default.
+
+**The experiments:**
+- **Tempo arc** (both). A station that starts calm, builds to a peak and winds down again, still moving between songs through portals. Its range is your library's own calm and lively ends.
+  - Website: the Stations tab, with a choice of 30, 60 or 90 minutes. The status line reads like "Tempo arc · 136 BPM · 12 of 30 min".
+  - Phone: on the station dial and on the helmet's Play ×3 ring (60 minutes). It's kept across a restart.
+  - In a muted browser check on your library it ran from 94 to 136 BPM, and every Next ×2 at the peak landed on a song near 136.
+- **Not again** (both). A word on Now Playing that keeps a song you're tired of, every version of it, out of all stations and the song walk, and moves on. It stays playable from the Crate, where the same word reads "Bring back". Not on the helmet: every gesture is taken.
+- **Just played** (both). The last 20 songs you heard, newest first, with how long ago; a tap plays one again. For "what was that song?" after a ride. Website: the Crate tab. Phone: the Crate screen.
+- **Most played** (website). Your 15 most played songs on this PC, in the Crate.
+
+**Bugs found on the way:**
+- **Both apps:** after the song walk's allowed songs changed mid-song, a skip could go to a song outside them. Fixed.
+- **Phone:** the Tempo arc could walk into the lofi VHS files, which are meant to be picked by hand only. Fixed.
+- **Phone:** switching experiments off mid-arc made the station dial point at the wrong stop. Fixed.
+
+**Please try on the phone first:** Play ×3 round to Tempo arc with experiments on, and whether a ride's tempo rise is noticeable on the bike.
+
+**Checks:** 205 website tests, 118 engine tests, the build check and `tsc` all pass, and the phone module compiles. None of the phone experiments has run on a device.
+
 ## Round 3, night of 2026-12-09: Shuffle, Speed, Artist vs Artist
 
 Everything is committed on `v6` on this PC only. **Nothing is pushed** (the site is unchanged until you say so). R19 to R27 are ticked in the plan, with notes.
