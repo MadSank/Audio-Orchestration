@@ -108,6 +108,8 @@ export interface PlayerState {
   upNextMore?: number;
   /** Tempo arc, while it plays: the tempo it aims at now. */
   arc?: { bpm: number; minutes: number; played: number } | null;
+  /** More like this (experiment): the title of the song it started from. */
+  like?: string | null;
   versionIndex: number;
   versionCount: number;
   versions: { uri: string; title: string; version: string }[];
@@ -215,6 +217,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   playNext(uri: string): Promise<boolean>;
   /** Tempo arc (experiment): calm, a peak, calm again over `minutes`; false without analysed tempos. */
   startArc(minutes: number): Promise<boolean>;
+  /** More like this (experiment): from the song playing; false without an analysed one. */
+  startLike(): Promise<boolean>;
   /** Just played (experiment): the last songs heard, newest first. */
   getJustPlayed(): Promise<JustPlayedRow[]>;
   /** Most played (experiment): the 15 songs played most, with the count. */

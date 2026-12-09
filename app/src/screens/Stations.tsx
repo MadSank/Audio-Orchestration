@@ -19,11 +19,13 @@ const STOPS: Stop[] = [
   { name: "Jukebox", line: "Pin songs to their turn; bridges flow into them", index: 4 },
   { name: "Artist vs Artist", line: "Two artists, their songs taking turns", index: 5 },
   { name: "Tempo arc", line: "New: calm, a peak, calm again over an hour", index: 6 },
+  { name: "More like this", line: "New: songs like the one playing, in key and tempo", index: 7 },
   { name: "Shuffle", line: "On: a walk through portals. Off: in order, each song whole", index: -2 },
   { name: "Forever", line: "Stay in this song, and loop it seamlessly", index: -1 },
 ];
 const STEP = 26; // degrees between names on the rim
 const ARC_STOP = 6; // Tempo arc: on the rim only with the experiments setting on
+const LIKE_STOP = 7; // More like this: the same
 
 /** A stop's angle on the rim for this rotation, wrapped so that the names go round for ever. */
 const wrap = (deg: number, span: number) => ((((deg + span / 2) % span) + span) % span) - span / 2;
@@ -49,10 +51,11 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   const R = 300 * k;
 
   const stationIndex = state?.stationIndex ?? 0;
-  const stops = useMemo(() => STOPS.filter((x) => x.index !== ARC_STOP || !!state?.experiments || stationIndex === ARC_STOP), [state?.experiments, stationIndex]); // kept while it plays
+  const stops = useMemo(() => STOPS.filter((x) => (x.index !== ARC_STOP && x.index !== LIKE_STOP) || !!state?.experiments || stationIndex === x.index), [state?.experiments, stationIndex]); // kept while it plays
   const SPAN = STEP * stops.length;
-  const rotation = useRef(new Animated.Value(-stationIndex * STEP)).current;
-  const [deg, setDeg] = useState(-stationIndex * STEP);
+  const pos = Math.max(0, stops.findIndex((x) => x.index === stationIndex)); // where the station sits on the rim (stops can be hidden)
+  const rotation = useRef(new Animated.Value(-pos * STEP)).current;
+  const [deg, setDeg] = useState(-pos * STEP);
   const at = useRef(deg);
   const dragging = useRef(false);
   const lastTick = useRef(Math.round(deg / STEP));
@@ -68,9 +71,9 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   // The helmet's triple press turns the dial too.
   useEffect(() => {
     if (dragging.current) return;
-    const nearest = Math.round((at.current + stationIndex * STEP) / SPAN) * SPAN - stationIndex * STEP;
+    const nearest = Math.round((at.current + pos * STEP) / SPAN) * SPAN - pos * STEP;
     Animated.spring(rotation, { toValue: nearest, useNativeDriver: false, friction: 8 }).start();
-  }, [stationIndex, rotation, SPAN]);
+  }, [pos, rotation, SPAN]);
 
   const start = useRef({ angle: 0, deg: 0 });
   const angleOf = (x: number, y: number) => (Math.atan2(y - CY, x - CX) * 180) / Math.PI;
@@ -125,6 +128,8 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
       router.push("/versus"); // the picker has its own Play
     } else if (stop.index === stationIndex && state?.title) {
       router.push(stop.index === 4 ? "/plan" : "/now-playing");
+    } else if (stop.index === LIKE_STOP) {
+      SaicsPlayer.startLike().then((ok) => ok && router.push("/now-playing")).catch(() => {});
     } else if (stop.index === ARC_STOP) {
       SaicsPlayer.startArc(60).then((ok) => ok && router.push("/now-playing")).catch(() => {});
     } else if (stop.index === 4) {

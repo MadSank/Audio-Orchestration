@@ -26,6 +26,7 @@ import com.saics.player.engine.Heard
 import com.saics.player.engine.HelmetMap
 import com.saics.player.engine.NotAgain
 import com.saics.player.engine.UpNext
+import com.saics.player.engine.LikeThis
 import com.saics.player.engine.Speed
 import com.saics.player.engine.Versus
 import com.saics.player.engine.SaicsPlayer
@@ -297,9 +298,14 @@ class PlaybackService : MediaLibraryService() {
     val off = buildSet {
       if (versusPool().isEmpty()) add(VERSUS)
       if (!experiments || arcRange() == null) add(ARC) // Tempo arc: an experiment, and it needs analysed tempos
+      if (!experiments || likeSeedHere() == null) add(LIKE) // More like this: an experiment, from an analysed song playing
     }
     val next = HelmetMap.nextStation(station, STATIONS.size, off)
-    if (next == ARC) startArc(ARC_RING_MINUTES, announce = true) else startStation(next, announce = true)
+    when (next) {
+      ARC -> startArc(ARC_RING_MINUTES, announce = true)
+      LIKE -> startLike(announce = true)
+      else -> startStation(next, announce = true)
+    }
   }
 
   // ── Tempo arc (Round 4 experiment; desktop core/arc.ts) ────────────────────
@@ -311,7 +317,49 @@ class PlaybackService : MediaLibraryService() {
   private var arc: ArcRun? = null
 
   /** The Tempo arc always walks: an arc has no order. */
-  private fun walks(index: Int) = shuffle || index == ARC
+  private fun walks(index: Int) = shuffle || index == ARC || index == LIKE // More like this walks too
+
+  // ── More like this (Round 4 experiment; desktop core/likeThis.ts) ─────────
+
+  /** The song More like this started from (its key and tempo). */
+  private var likeSeed: Track? = null
+
+  /** The song playing, when it is analysed (a key and a tempo) and not in the Jukebox. */
+  private fun likeSeedHere(): Track? {
+    if (station == JUKEBOX) return null
+    val here = currentTrack()?.let { h -> library.firstOrNull { it.uri == h.uri } } ?: return null
+    return here.takeIf { it.trackId.isNotEmpty() && it.bpm > 0 }
+  }
+
+  /**
+   * From the song playing, a walk through songs in a compatible key near its tempo. The song
+   * carries on; what follows is like it. False without an analysed song playing, or in the Jukebox.
+   */
+  fun startLike(announce: Boolean): Boolean {
+    val seed = likeSeedHere() ?: run {
+      feedback.confirm("error", "More like this needs an analysed song playing.")
+      return false
+    }
+    upNext = null
+    likeSeed = seed
+    station = LIKE
+    player.engine.setVersus(null)
+    val pool = stationPool(LIKE)
+    player.engine.setMix(true, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = false)
+    player.replaceUpcoming(stationQueue(LIKE, pool, seed).map { it.toMediaItem() })
+    if (announce) feedback.confirm("step", "More like ${seed.title}")
+    saveSettings()
+    saveState()
+    emitState()
+    return true
+  }
+
+  private fun likePool(): List<Track> {
+    val seed = likeSeed ?: return emptyList()
+    val songs = library.filter { it.trackId.isNotEmpty() && it.bpm > 0 }
+    val ids = LikeThis.pool(LikeThis.Song(seed.trackId, seed.camelot, seed.bpm), songs.map { LikeThis.Song(it.trackId, it.camelot, it.bpm) }, LIKE_POOL)
+    return songs.filter { it.trackId in ids }
+  }
 
   private fun arcRange() = Arc.range(library.filter { it.trackId.isNotEmpty() }.map { it.bpm })
 
@@ -569,6 +617,7 @@ class PlaybackService : MediaLibraryService() {
   private fun notAgain(pool: List<Track>) = NotAgain.filter(pool, hidden) { NotAgain.key(it.uri, it.group) }
 
   private fun stationPoolAll(index: Int): List<Track> {
+    if (index == LIKE) return likePool().let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } }
     if (index == ARC) return arcPool().let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } } // pickable, never walked
     if (index == VERSUS) { // side by side: an artist with no analysed song yet keeps every song
       return Versus.perSide(versusPool(), { versusSides[it.uri] }) { it.trackId.isNotEmpty() || !shuffle }
@@ -586,7 +635,7 @@ class PlaybackService : MediaLibraryService() {
   private fun stationQueue(index: Int, pool: List<Track>, picked: Track?): List<Track> {
     val key = { t: Track -> t.group.ifEmpty { t.uri } }
     val main = { vs: List<Track> -> vs.firstOrNull { it.version == "original" } ?: vs.first() }
-    fun order(songs: List<Track>, first: Track?): List<Track> = if (shuffle || index == ARC) {
+    fun order(songs: List<Track>, first: Track?): List<Track> = if (shuffle || index == ARC || index == LIKE) {
       val shuffled = songs.groupBy(key).values.shuffled().map { versions ->
         versions.firstOrNull { it.version == "original" && index != 2 }.takeIf { Math.random() < 0.5 } ?: versions.random()
       }
@@ -720,7 +769,7 @@ class PlaybackService : MediaLibraryService() {
       "libraryCount" to library.size, "analysing" to lite.pending, "analysingTitle" to lite.current,
       "analysis" to lite.status(),
       "liked" to (t != null && t.uri in liked),
-      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.firstOrNull()?.let { u -> library.firstOrNull { it.uri == u }?.title }, "upNextMore" to ((upNext?.first?.size ?: 1) - 1).coerceAtLeast(0),
+      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.firstOrNull()?.let { u -> library.firstOrNull { it.uri == u }?.title }, "like" to likeSeed?.takeIf { station == LIKE }?.title, "upNextMore" to ((upNext?.first?.size ?: 1) - 1).coerceAtLeast(0),
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
@@ -774,6 +823,7 @@ class PlaybackService : MediaLibraryService() {
   private fun resumeStation() {
     if (station == VERSUS && versusPool().isEmpty()) station = 0 // a side has left the library
     if (station == ARC && (arc == null || !experiments)) station = 0 // no arc to resume, or experiments switched off
+    if (station == LIKE && (likeSeed == null || !experiments)) station = 0 // its song isn't kept across a restart
     player.engine.setVersus(if (station == VERSUS) versusSides else null)
     player.engine.setMix(walks(station), stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
   }
@@ -1014,12 +1064,14 @@ class PlaybackService : MediaLibraryService() {
       AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
       AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
     )
-    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc")
+    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "More like this")
     const val JUKEBOX = 4 // STATIONS index of the Planned Jukebox
     const val VERSUS = 5 // Artist vs Artist
     const val ARC = 6 // Tempo arc (Round 4 experiment)
     const val ARC_POOL = 12 // the walk's pool: at least this many songs near the target
     const val ARC_TICK_MS = 5_000L
+    const val LIKE = 7 // More like this (Round 4 experiment)
+    const val LIKE_POOL = 12 // More like this: at least this many songs in the walk's pool
     const val ARC_RING_MINUTES = 60 // from the helmet's station ring
 
     @Volatile

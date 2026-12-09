@@ -392,6 +392,7 @@ export default function NowPlaying() {
     : state?.title && state.jumpPoints == null ? `${readingNote(state.path, state.analysis)} · plays straight through`
     : state?.forever && state.jumpPoints === 0 ? "Forever · no loop points in this song"
     : state?.forever ? `Forever · ${state.jumps ?? 0} ${state.jumps === 1 ? "jump" : "jumps"}` : state?.upNext ? "Up next: " + displayName(state.upNext).title + (state.upNextMore ? " (and " + state.upNextMore + " more)" : "")
+      : state?.like ? "More like " + displayName(state.like).title
     : state?.arc ? `Tempo arc · ${state.arc.bpm} BPM · ${Math.floor(state.arc.played / 60)} of ${state.arc.minutes} min` : state?.station ?? "");
 
   return (

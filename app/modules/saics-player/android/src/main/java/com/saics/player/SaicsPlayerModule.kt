@@ -274,6 +274,7 @@ class SaicsPlayerModule : Module() {
     }
     AsyncFunction("toggleLike") { uri: String, promise: Promise -> onService(promise) { it.toggleLike(uri); null } }
     AsyncFunction("startArc") { minutes: Int, promise: Promise -> onService(promise) { it.startArc(minutes, announce = false) } }
+    AsyncFunction("startLike") { promise: Promise -> onService(promise) { it.startLike(announce = false) } }
     AsyncFunction("getJustPlayed") { promise: Promise -> onService(promise) { it.justPlayedList() } }
     AsyncFunction("getMostPlayed") { promise: Promise -> onService(promise) { it.mostPlayedList() } }
     AsyncFunction("getHidden") { promise: Promise -> onService(promise) { it.hiddenList() } }
