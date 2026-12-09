@@ -277,6 +277,7 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("getJustPlayed") { promise: Promise -> onService(promise) { it.justPlayedList() } }
     AsyncFunction("getMostPlayed") { promise: Promise -> onService(promise) { it.mostPlayedList() } }
     AsyncFunction("getHidden") { promise: Promise -> onService(promise) { it.hiddenList() } }
+    AsyncFunction("playNext") { uri: String, promise: Promise -> onService(promise) { it.playNext(uri) } }
     AsyncFunction("toggleNotAgain") { uri: String, promise: Promise -> onService(promise) { it.toggleNotAgain(uri); null } }
     AsyncFunction("pickVersion") { uri: String, promise: Promise -> onUiAction(promise) { it.pickVersion(uri); null } }
 

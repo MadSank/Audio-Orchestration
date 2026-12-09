@@ -795,7 +795,7 @@ export class Player {
    */
   playNext(t: Track): boolean {
     const L = this.live?.loaded;
-    if (!L || this.jukeOn || this.inVersus || t.file === L.track.file) return false;
+    if (!L || this.jukeOn || this.inVersus || t.file === L.track.file || this.notAgainSongs.has(songKey(t)) || this.isBad(t.file)) return false; // a hidden or failed song: the walk would refuse it
     if (this.mixOn && this.mix) { // the walk picks the songs (in order, Next follows the queue even with Forever on)
       if (!t.id || !this.lib?.graph?.get(t.id)?.walkable) return false; // the walk can only go to an analysed song
       const pool = this.upNext ? this.upNext.pool : this.mix.pool;

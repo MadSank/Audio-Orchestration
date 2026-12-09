@@ -102,6 +102,8 @@ export interface PlayerState {
   /** Not again (experiment): this song is kept out of stations and the walk. */
   notAgain?: boolean;
   experiments?: boolean;
+  /** Play next (experiment): the title of the song picked to come next. */
+  upNext?: string | null;
   /** Tempo arc, while it plays: the tempo it aims at now. */
   arc?: { bpm: number; minutes: number; played: number } | null;
   versionIndex: number;
@@ -207,6 +209,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   toggleLike(uri: string): Promise<void>;
   /** Not again (experiment): keep this song (every version) out of stations and the walk, and move on; again: bring it back. */
   toggleNotAgain(uri: string): Promise<void>;
+  /** Play next (experiment): this song comes right after the one playing; false when it can't (Jukebox, Artist vs Artist). */
+  playNext(uri: string): Promise<boolean>;
   /** Tempo arc (experiment): calm, a peak, calm again over `minutes`; false without analysed tempos. */
   startArc(minutes: number): Promise<boolean>;
   /** Just played (experiment): the last songs heard, newest first. */

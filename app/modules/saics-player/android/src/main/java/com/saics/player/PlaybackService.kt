@@ -25,6 +25,7 @@ import com.saics.player.engine.Arc
 import com.saics.player.engine.Heard
 import com.saics.player.engine.HelmetMap
 import com.saics.player.engine.NotAgain
+import com.saics.player.engine.UpNext
 import com.saics.player.engine.Speed
 import com.saics.player.engine.Versus
 import com.saics.player.engine.SaicsPlayer
@@ -349,6 +350,53 @@ class PlaybackService : MediaLibraryService() {
     }
   }
 
+  // ── Play next (Round 4 experiment; desktop Player.playNext) ────────────────
+
+  /** The song picked to come next, and whether the walk's pool was narrowed to it (else it was queued). */
+  private var upNext: Pair<String, Boolean>? = null
+
+  /**
+   * `uri` comes right after the song playing. In a walk the walk's pool narrows to that one song
+   * (a portal when there is one, else a cut, at the walk's usual time); in order it is queued next.
+   * Not in the Jukebox or Artist vs Artist. False when it can't.
+   */
+  fun playNext(uri: String): Boolean {
+    val t = library.firstOrNull { it.uri == uri } ?: return false
+    val here = currentTrack()?.let { h -> library.firstOrNull { it.uri == h.uri } } ?: return false
+    val why = when {
+      station == JUKEBOX || station == VERSUS || station < 0 -> "Play next works in the other stations."
+      t.uri == here.uri -> "That song is playing."
+      NotAgain.key(t.uri, t.group) in hidden -> "That song is hidden. Bring it back first."
+      walks(station) && t.trackId.isEmpty() -> "Only an analysed song can come next in a walk." // the walk can't reach others
+      else -> null
+    }
+    if (why != null) {
+      feedback.confirm("error", why)
+      return false
+    }
+    if (walks(station)) {
+      player.engine.setMix(true, setOf(t.trackId), ordered = false)
+      upNext = t.uri to true
+    } else {
+      val queue = UpNext.insert(stationQueue(station, stationPool(station), here), 0, t) { it.uri }
+      player.replaceUpcoming(queue.map { it.toMediaItem() })
+      upNext = t.uri to false
+    }
+    feedback.confirm("step", "Next: ${t.title}")
+    emitState()
+    return true
+  }
+
+  /** The picked song has come, or the station changed: the walk gets its station's pool back. */
+  private fun letGoOfUpNext() {
+    val u = upNext ?: return
+    upNext = null
+    if (u.second && station >= 0 && station != JUKEBOX) {
+      player.engine.setMix(walks(station), stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
+    }
+    emitState()
+  }
+
   // ── Just played (Round 4 experiment; desktop core/history.ts) ─────────────
 
   var justPlayed: List<Heard.Entry> = emptyList()
@@ -362,6 +410,7 @@ class PlaybackService : MediaLibraryService() {
     if (!player.isPlaying) return
     val t = currentTrack() ?: return
     if (t.uri != heardUri) {
+      if (upNext?.first == t.uri) letGoOfUpNext() // Play next: it has come
       heardUri = t.uri
       heardS = 0.0
       heardDone = false
@@ -413,7 +462,7 @@ class PlaybackService : MediaLibraryService() {
       val a = arc
       if (a != null && station == ARC && player.isPlaying) {
         a.played += ARC_TICK_MS / 1000.0
-        if (Math.abs(a.target() - a.poolAt) >= 2) {
+        if (Math.abs(a.target() - a.poolAt) >= 2 && upNext?.second != true) {
           val pool = stationPool(ARC) // Not again applies here too
           player.engine.setMix(true, pool.map { it.trackId }.toSet(), ordered = false)
           val here = currentTrack()?.let { h -> library.firstOrNull { it.uri == h.uri } }
@@ -466,6 +515,7 @@ class PlaybackService : MediaLibraryService() {
   }
 
   fun toggleShuffle() {
+    upNext = null // the queue is rebuilt below
     shuffle = !shuffle
     feedback.confirm(if (shuffle) "on" else "off", if (shuffle) "Shuffle on" else "Shuffle off")
     saveSettings()
@@ -548,6 +598,7 @@ class PlaybackService : MediaLibraryService() {
   fun startJukebox(pins: Map<Int, String>, completions: Int, announce: Boolean) {
     val tp = trackPins(pins)
     if (tp.isNotEmpty()) player.engine.validateJukebox(tp) // refuse bad pins before anything changes
+    upNext = null
     // Playing or paused, the ride carries on: re-plan after the song in hand (with any new completions).
     val replan = station == JUKEBOX && player.engine.current != null
     jukeboxPins = pins
@@ -594,6 +645,7 @@ class PlaybackService : MediaLibraryService() {
 
   /** Builds the station's queue (two-stage shuffle: one version per song group) and plays. */
   fun startStation(index: Int, announce: Boolean, picked: Track? = null) {
+    upNext = null
     if (index == JUKEBOX) {
       try {
         startJukebox(jukeboxPins, jukeboxCompletions, announce)
@@ -642,7 +694,7 @@ class PlaybackService : MediaLibraryService() {
       "libraryCount" to library.size, "analysing" to lite.pending, "analysingTitle" to lite.current,
       "analysis" to lite.status(),
       "liked" to (t != null && t.uri in liked),
-      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments,
+      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.let { u -> library.firstOrNull { it.uri == u }?.title },
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
@@ -680,7 +732,7 @@ class PlaybackService : MediaLibraryService() {
     hidden = if (hiding) hidden + k else hidden - k
     prefs.edit().putStringSet("notAgain", hidden).apply()
     player.engine.setHidden(hidden)
-    if (station >= 0 && station != JUKEBOX) player.engine.setMix(walks(station), stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
+    if (station >= 0 && station != JUKEBOX && upNext?.second != true) player.engine.setMix(walks(station), stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
     if (hiding && station != JUKEBOX && player.currentMediaItem?.mediaId?.let { id -> library.firstOrNull { it.uri == id } }?.let { NotAgain.key(it.uri, it.group) } == k) next(true)
     emitState()
   }

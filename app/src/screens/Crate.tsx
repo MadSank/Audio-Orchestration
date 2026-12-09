@@ -111,7 +111,7 @@ export default function Crate() {
         initialNumToRender={10}
         windowSize={7}
         renderItem={({ item, index }) => (
-          <Row group={item} index={index} analysis={state?.analysis} open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)} />
+          <Row group={item} index={index} analysis={state?.analysis} open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)} next={!!state?.experiments} />
         )}
       />
       <MiniRecord state={state} />
@@ -119,7 +119,7 @@ export default function Crate() {
   );
 }
 
-function Row({ group, index, analysis, open, onToggle }: { group: SongGroup; index: number; analysis?: Analysis; open: boolean; onToggle: () => void }) {
+function Row({ group, index, analysis, open, onToggle, next }: { group: SongGroup; index: number; analysis?: Analysis; open: boolean; onToggle: () => void; next: boolean }) {
   const m = main(group);
   const n = group.versions.length;
   const analysed = group.versions.some((v) => v.trackId);
@@ -131,6 +131,7 @@ function Row({ group, index, analysis, open, onToggle }: { group: SongGroup; ind
   return (
     <View>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => (n > 1 ? onToggle() : SaicsPlayer.playTrack(m.uri))}
+        onLongPress={next ? () => SaicsPlayer.playNext(m.uri).catch(() => {}) : undefined} accessibilityHint={next ? "Hold: play this song next" : undefined}
         style={({ pressed }) => [{ height: ROW, opacity: pressed ? 0.65 : 1 }]}>
         <Svg width={112} height={112} viewBox="0 0 120 120" style={{ position: "absolute", left: dx, top: -13 }}>
           <Circle cx={60} cy={60} r={58} fill={color.vinyl} stroke={color.groove} />
@@ -144,14 +145,15 @@ function Row({ group, index, analysis, open, onToggle }: { group: SongGroup; ind
           <Mono c={analysed ? color.paperDim : color.vermilion} style={{ marginTop: 3 }}>{note}</Mono>
         </View>
       </Pressable>
-      {open ? group.versions.map((v) => <Pressing key={v.uri} track={v} analysis={analysis} left={dx + 124} />) : null}
+      {open ? group.versions.map((v) => <Pressing key={v.uri} track={v} analysis={analysis} left={dx + 124} next={next} />) : null}
     </View>
   );
 }
 
-function Pressing({ track, analysis, left }: { track: Track; analysis?: Analysis; left: number }) {
+function Pressing({ track, analysis, left, next }: { track: Track; analysis?: Analysis; left: number; next: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={() => SaicsPlayer.playTrack(track.uri)} style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", paddingLeft: left, paddingRight: 16, opacity: pressed ? 0.6 : 1 })}>
+    <Pressable accessibilityRole="button" onPress={() => SaicsPlayer.playTrack(track.uri)}
+      onLongPress={next ? () => SaicsPlayer.playNext(track.uri).catch(() => {}) : undefined} accessibilityHint={next ? "Hold: play this version next" : undefined} style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", paddingLeft: left, paddingRight: 16, opacity: pressed ? 0.6 : 1 })}>
       <Serif size={17} numberOfLines={1}>{versionLabel(track.version)}</Serif>
       <Mono>{track.trackId ? `${Math.round(track.bpm)} BPM · ${track.camelot || "phone"}` : readingNote(track.path, analysis)}</Mono>
     </Pressable>
