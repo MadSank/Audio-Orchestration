@@ -492,16 +492,21 @@ export default function NowPlaying() {
           <Word label="Vinyl" size={17} on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
           <Word label={speedLabel(state?.speed)} size={17} on={!!state?.speed && state.speed.rate !== 1} onPress={() => SaicsPlayer.cycleSpeed()}
             accessibilityHint="Normal, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3: made from the song itself" />
-          {state?.experiments && uri ? (
-            <Word label={state.notAgain ? "Bring back" : "Not again"} size={17} onPress={() => SaicsPlayer.toggleNotAgain(uri)}
-              accessibilityHint={state.notAgain ? "Let stations and the walk play this song again" : "Keep this song out of stations and the walk, and move on"} />
-          ) : null}
-          {state?.experiments ? (
-            <Word label={state.endsAt ? "Ends " + new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "End on time"} size={17} on={!!state.endsAt}
-              onPress={() => SaicsPlayer.cycleEndOnTime()} accessibilityHint="5, 10, 20 or 30 minutes: the song reaches its real ending then, and pauses" />
-          ) : null}
           <Word label={modeLabel(lyrics)} size={17} on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
         </View>
+        {state?.experiments ? ( // the experiments' own row, so the words above keep to one line
+          <View style={[s.words, s.wrap]}>
+            {uri ? (
+              <Word label={state.notAgain ? "Bring back" : "Not again"} size={17} onPress={() => SaicsPlayer.toggleNotAgain(uri)}
+                accessibilityHint={state.notAgain ? "Let stations and the walk play this song again" : "Keep this song out of stations and the walk, and move on"} />
+            ) : null}
+            <Word label={state.endsAt ? "Ends " + new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "End on time"} size={17} on={!!state.endsAt}
+              onPress={() => SaicsPlayer.cycleEndOnTime()} accessibilityHint="5, 10, 20 or 30 minutes: the song reaches its real ending then, and pauses" />
+            {(state.bpm ?? 0) > 0 && state.like !== state.title ? (
+              <Word label="More like this" size={17} onPress={() => SaicsPlayer.startLike()} accessibilityHint="A station of songs like this one, in key and tempo; this song carries on" />
+            ) : null}
+          </View>
+        ) : null}
         <View style={s.transport}>
           <SkipButton dir="prev" label="Previous" onPress={() => SaicsPlayer.previous()} />
           <PlayButton state={state} />
@@ -547,6 +552,7 @@ const s = StyleSheet.create({
   body: { position: "absolute", gap: 2 },
   statusRow: { flexDirection: "row", alignItems: "center", minHeight: 28, gap: 8 },
   words: { flexDirection: "row", gap: 28 },
+  wrap: { flexWrap: "wrap", rowGap: 8 },
   transport: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
   crossCopy: { position: "absolute", gap: 6, paddingTop: 12, paddingBottom: 120 },
 });
