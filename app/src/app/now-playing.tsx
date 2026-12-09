@@ -7,7 +7,7 @@ import Svg, { Circle, ClipPath, Defs, Path } from "react-native-svg";
 import SaicsPlayer, { addListener, readingNote, type Timeline } from "../../modules/saics-player";
 import { Lyrics, lyricMode, setLyricMode } from "../Lyrics";
 import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../lrc";
-import { displayName, versionLabel } from "../names";
+import { displayName, speedLabel, versionLabel } from "../names";
 import { Mono, Narrow, ObiTitle, PlayButton, Record, Serif, SkipButton, useK, useSpin, Word } from "../obi";
 import { usePlayerState } from "../usePlayer";
 import { color, OBI_WIDTH } from "../theme/tokens";
@@ -476,7 +476,7 @@ export default function NowPlaying() {
       <Animated.View style={[s.body, { left: 24 * k, right: (OBI_WIDTH + 24) * k, bottom: bottom + 20 * k, opacity: lerp([0, 0.14, 0.26, 0.8, 0.92, 1], [1, 1, 0, 0, 1, 1]) }]}>
         <Serif size={32 * k} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{name.title || "Nothing playing"}</Serif>
         <Pressable accessibilityRole="button" accessibilityLabel="Open versions" onPress={() => router.push("/versions")} style={{ minHeight: 28, justifyContent: "center" }}>
-          <Narrow numberOfLines={1}>{[name.artist, state?.version ? versionLabel(state.version) : ""].filter(Boolean).join(" · ")}</Narrow>
+          <Narrow numberOfLines={1}>{[name.artist, state?.version ? versionLabel(state.version) : "", state?.speed && state.speed.rate !== 1 ? speedLabel(state.speed) : ""].filter(Boolean).join(" · ")}</Narrow>
         </Pressable>
         {lyrics !== "off" && !crossing ? (
           <Lyrics trackId={state?.trackId} positionMs={state?.position ?? 0} playing={!!state?.isPlaying} k={k} mode={lyrics} onKinds={setLyricKinds} />
@@ -488,6 +488,8 @@ export default function NowPlaying() {
         <View style={s.words}>
           <Word label="Forever" size={17} on={state?.forever} onPress={() => SaicsPlayer.toggleForever()} />
           <Word label="Vinyl" size={17} on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
+          <Word label={speedLabel(state?.speed)} size={17} on={!!state?.speed && state.speed.rate !== 1} onPress={() => SaicsPlayer.cycleSpeed()}
+            accessibilityHint="Normal, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3: made from the song itself" />
           <Word label={modeLabel(lyrics)} size={17} on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
         </View>
         <View style={s.transport}>

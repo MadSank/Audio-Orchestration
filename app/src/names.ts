@@ -30,3 +30,8 @@ export function artistLine(name: string, artist: string): string {
   const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   return artist && !norm(name).startsWith(norm(artist).slice(0, 10)) ? artist : "";
 }
+
+/** The Speed button: "Speed" at normal speed, else "Nightcore ×1.3" (desktop ui/names.ts). */
+export function speedLabel(s: { name: string; rate: number } | undefined): string {
+  return !s || s.rate === 1 ? "Speed" : `${s.name} ×${s.rate}`;
+}

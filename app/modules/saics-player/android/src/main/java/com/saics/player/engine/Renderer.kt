@@ -65,6 +65,8 @@ class Renderer(val slots: Array<Slot>) {
   @Volatile var hold = 1f // 0 while a hand is on the record (Now Playing)
   @Volatile var vinylOn = false
   @Volatile var vinylComp = 1f
+  /** Speed (Round 3): song frames per output frame; plain varispeed, pitch and tempo together. */
+  @Volatile var rate = 1f
 
   /** Effective output level after the pause/resume ramp (the play thread parks at 0). */
   var fade = 0f
@@ -94,64 +96,36 @@ class Renderer(val slots: Array<Slot>) {
 
   /** Fills [out] (interleaved stereo) with [frames] frames. */
   fun render(out: FloatArray, frames: Int) {
-    arm(frames)
+    val speed = rate.toDouble().coerceIn(MIN_RATE, MAX_RATE)
+    arm((frames * speed).toInt() + 2) // the song frames this block can read, and the read-head's one ahead
     val fadeStep = 1f / (FADE_S * ENGINE_RATE)
     val wetStep = 1f / (VINYL_XFADE_S * ENGINE_RATE)
     val target = if (playing) 1f else 0f
     val vinylTarget = if (vinylOn) 1f else 0f
     for (i in 0 until frames) {
-      // 1. An armed instruction starts exactly half a crossfade before its seam.
-      if (xf == null && gapLeft == 0) {
-        val ins = armed
-        if (ins != null && (ins.at < 0 || pos >= ins.at - ins.half)) start(ins)
+      // Speed: the read-head moves [speed] song frames per output frame, between song frames
+      // headL/R (heard last) and aheadL/R (read when needed). At 1 it reads each frame once.
+      frac += speed
+      while (frac >= 1.0) {
+        if (!aheadRead) source()
+        headL = srcL
+        headR = srcR
+        aheadRead = false
+        frac -= 1.0
       }
-      // 2. Produce one frame: gap silence, a crossfade, or the current song.
-      var l = 0f
-      var r = 0f
-      val x = xf
-      if (gapLeft > 0) {
-        if (--gapLeft == 0) finishGap()
-      } else if (x != null) {
-        val n = 2 * x.half
-        val th = (xfK + 0.5) / n * (PI / 2)
-        val norm = sqrt(1.0 + x.rho * sin(2 * th))
-        val fo = (cos(th) / norm).toFloat()
-        val fi = (sin(th) / norm).toFloat()
-        val a = slots[x.from]
-        val b = slots[x.toSlot]
-        l = sampleL(a, xfFromPos) * a.gain * fo + sampleL(b, xfToPos) * b.gain * fi
-        r = sampleR(a, xfFromPos) * a.gain * fo + sampleR(b, xfToPos) * b.gain * fi
-        xfFromPos++
-        xfToPos++
-        if (++xfK >= n) {
-          cur = x.toSlot
-          pos = xfToPos
-          xf = null
-          finished()
+      var l = headL
+      var r = headR
+      if (frac > 0.0) {
+        if (!aheadRead) {
+          source()
+          aheadL = srcL
+          aheadR = srcR
+          aheadRead = true
         }
-      } else if (cur >= 0) {
-        val s = slots[cur]
-        val p = s.pcm
-        if (p != null && pos < p.frames) {
-          l = p.left(pos) * s.gain
-          r = p.right(pos) * s.gain
-          pos++
-        } else {
-          atEnd = p != null && p.complete
-          if (p != null && !p.complete) starvedFrames++
-        }
+        val t = frac.toFloat()
+        l += (aheadL - headL) * t
+        r += (aheadR - headR) * t
       }
-      // Landing trim: to its level across the crossfade, then home to the song's own level.
-      if (trimK > 0) {
-        trimNow += trimDelta
-        if (--trimK == 0) trimNow = trimTarget
-      } else if (glideLeft > 0) {
-        trimNow *= glideMul
-        if (--glideLeft == 0) trimNow = 1.0
-      }
-      val trimGain = trimNow.toFloat()
-      l *= trimGain
-      r *= trimGain
       // Vinyl (versions.py chain) with a 200 ms dry/wet crossfade.
       if (wet != vinylTarget) {
         wet = if (wet < vinylTarget) minOf(vinylTarget, wet + wetStep) else maxOf(vinylTarget, wet - wetStep)
@@ -175,6 +149,72 @@ class Renderer(val slots: Array<Slot>) {
     slot = cur
     frame = pos
     starved = starvedFrames
+  }
+
+  // The read-head (Speed). srcL/R: the song frame [source] produced last.
+  private var frac = 0.0
+  private var headL = 0f
+  private var headR = 0f
+  private var aheadL = 0f
+  private var aheadR = 0f
+  private var aheadRead = false
+  private var srcL = 0f
+  private var srcR = 0f
+
+  /** The next song frame into srcL/R: gap silence, a crossfade, or the current song, with the landing trim. */
+  private fun source() {
+    // 1. An armed instruction starts exactly half a crossfade before its seam.
+    if (xf == null && gapLeft == 0) {
+      val ins = armed
+      if (ins != null && (ins.at < 0 || pos >= ins.at - ins.half)) start(ins)
+    }
+    // 2. Produce one frame.
+    var l = 0f
+    var r = 0f
+    val x = xf
+    if (gapLeft > 0) {
+      if (--gapLeft == 0) finishGap()
+    } else if (x != null) {
+      val n = 2 * x.half
+      val th = (xfK + 0.5) / n * (PI / 2)
+      val norm = sqrt(1.0 + x.rho * sin(2 * th))
+      val fo = (cos(th) / norm).toFloat()
+      val fi = (sin(th) / norm).toFloat()
+      val a = slots[x.from]
+      val b = slots[x.toSlot]
+      l = sampleL(a, xfFromPos) * a.gain * fo + sampleL(b, xfToPos) * b.gain * fi
+      r = sampleR(a, xfFromPos) * a.gain * fo + sampleR(b, xfToPos) * b.gain * fi
+      xfFromPos++
+      xfToPos++
+      if (++xfK >= n) {
+        cur = x.toSlot
+        pos = xfToPos
+        xf = null
+        finished()
+      }
+    } else if (cur >= 0) {
+      val s = slots[cur]
+      val p = s.pcm
+      if (p != null && pos < p.frames) {
+        l = p.left(pos) * s.gain
+        r = p.right(pos) * s.gain
+        pos++
+      } else {
+        atEnd = p != null && p.complete
+        if (p != null && !p.complete) starvedFrames++
+      }
+    }
+    // Landing trim: to its level across the crossfade, then home to the song's own level.
+    if (trimK > 0) {
+      trimNow += trimDelta
+      if (--trimK == 0) trimNow = trimTarget
+    } else if (glideLeft > 0) {
+      trimNow *= glideMul
+      if (--glideLeft == 0) trimNow = 1.0
+    }
+    val trimGain = trimNow.toFloat()
+    srcL = l * trimGain
+    srcR = r * trimGain
   }
 
   /** An instruction has taken effect. The scheduler reads these from another thread: it must
@@ -266,6 +306,8 @@ class Renderer(val slots: Array<Slot>) {
     const val FADE_S = 0.1f
     const val VINYL_XFADE_S = 0.2f
     const val ARM_AHEAD = 512
+    const val MIN_RATE = 0.5
+    const val MAX_RATE = 2.0
     private const val KNEE = 0.9f
   }
 }

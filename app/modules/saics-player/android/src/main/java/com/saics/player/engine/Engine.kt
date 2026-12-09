@@ -483,6 +483,11 @@ class Engine(private val context: Context, private val listener: Listener) {
     )
   }
 
+  /** Speed (Round 3): song frames per output frame, pitch and tempo together. Positions stay in song time. */
+  fun setRate(rate: Float) {
+    renderer.rate = rate.coerceIn(Renderer.MIN_RATE.toFloat(), Renderer.MAX_RATE.toFloat())
+  }
+
   fun positionMs(): Long = renderer.frame * 1000L / ENGINE_RATE
   fun durationMs(): Long = loaded.getOrNull(renderer.slot)?.pcm?.let { if (it.complete) it.frames * 1000L / ENGINE_RATE else null } ?: 0L
 
@@ -654,7 +659,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     jumpPending = "${j.label} ($why)" // reported when it executes (see tick)
     // A bar ahead: the hand on Now Playing reaches for the record. "label|dir|ms": back (-1) or on
     // (1) in the song, and how long until the seam, so its push lands with the sound.
-    event("jump-soon", "${j.label}|${if (j.toBar < boundary) -1 else 1}|${maxOf(0, at - renderer.frame) * 1000L / ENGINE_RATE}")
+    event("jump-soon", "${j.label}|${if (j.toBar < boundary) -1 else 1}|${(maxOf(0, at - renderer.frame) * 1000.0 / ENGINE_RATE / renderer.rate).toLong()}") // wall ms: Speed reads song frames faster or slower
     jumps++
   }
 

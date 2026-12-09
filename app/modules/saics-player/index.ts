@@ -127,6 +127,8 @@ export interface PlayerState {
   jukeboxCompletions?: number;
   /** Shuffle on: the two-stage shuffle and the portal walk; off: library order, each song whole. */
   shuffle?: boolean;
+  /** Speed: plain varispeed, made from the song itself (Normal ×1, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3). */
+  speed?: { name: string; rate: number };
   /** The last Artist vs Artist pair picked (null: none yet). */
   versus?: { a: string; b: string } | null;
 }
@@ -209,6 +211,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   /** Artist vs Artist: two artists, their songs (uris) taking turns. */
   startVersus(a: string, b: string, sideA: string[], sideB: string[]): Promise<void>;
   toggleShuffle(): Promise<void>;
+  /** Speed: Normal → Slowed → Sped up → Nightcore → Normal. */
+  cycleSpeed(): Promise<void>;
   /** The plan these pins give, one row per slot (rejects with a reason for pins that can't be planned). */
   planJukebox(pins: JukeboxPin[], completions: number): Promise<JukeboxRow[]>;
   /** Start the Jukebox (no pins: Blind); while it plays, re-plan after the song playing. */

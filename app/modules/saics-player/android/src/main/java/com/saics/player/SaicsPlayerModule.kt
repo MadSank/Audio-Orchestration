@@ -294,6 +294,7 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("startVersus") { a: String, b: String, sideA: List<String>, sideB: List<String>, promise: Promise ->
       onUiAction(promise) { it.startVersus(a, b, sideA, sideB); null }
     }
+    AsyncFunction("cycleSpeed") { promise: Promise -> onService(promise) { it.cycleSpeed(); null } }
     AsyncFunction("toggleShuffle") { promise: Promise -> onService(promise) { it.toggleShuffle(); null } }
     AsyncFunction("playTrack") { uri: String, promise: Promise ->
       onUiAction(promise) { it.playPicked(uri); null }

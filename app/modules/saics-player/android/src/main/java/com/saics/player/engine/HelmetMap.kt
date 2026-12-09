@@ -2,17 +2,17 @@ package com.saics.player.engine
 
 /**
  * The helmet's button map (PLAN.md "Helmet / Bluetooth control spec"), kept free of Android so it
- * can be tested. Round 3 adds Previous x3 for Shuffle: the one gesture left free.
+ * can be tested. Round 3 adds Previous x3 for Shuffle and Next x3 for Speed, the two triples left free.
  */
 object HelmetMap {
-  enum class Action { PLAY_PAUSE, VINYL, STATION, NEXT, CUT, PREVIOUS, FOREVER, SHUFFLE }
+  enum class Action { PLAY_PAUSE, VINYL, STATION, NEXT, CUT, SPEED, PREVIOUS, FOREVER, SHUFFLE }
 
   /** Presses after which the action fires at once, without waiting for the window to close. */
-  fun maxPresses(button: String): Int = if (button == "NEXT") 2 else 3
+  fun maxPresses(@Suppress("UNUSED_PARAMETER") button: String): Int = 3
 
   fun action(button: String, count: Int): Action = when (button) {
     "PLAY_PAUSE" -> when (count) { 1 -> Action.PLAY_PAUSE; 2 -> Action.VINYL; else -> Action.STATION }
-    "NEXT" -> if (count >= 2) Action.CUT else Action.NEXT
+    "NEXT" -> when (count) { 1 -> Action.NEXT; 2 -> Action.CUT; else -> Action.SPEED }
     else -> when (count) { 1 -> Action.PREVIOUS; 2 -> Action.FOREVER; else -> Action.SHUFFLE }
   }
 

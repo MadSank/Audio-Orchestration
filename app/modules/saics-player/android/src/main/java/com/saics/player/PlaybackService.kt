@@ -22,6 +22,7 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.saics.player.engine.Engine
 import com.saics.player.engine.HelmetMap
+import com.saics.player.engine.Speed
 import com.saics.player.engine.Versus
 import com.saics.player.engine.SaicsPlayer
 import com.google.common.util.concurrent.Futures
@@ -218,6 +219,7 @@ class PlaybackService : MediaLibraryService() {
       HelmetMap.Action.STATION -> cycleStation()
       HelmetMap.Action.NEXT -> next(hardCut = false)
       HelmetMap.Action.CUT -> next(hardCut = true)
+      HelmetMap.Action.SPEED -> cycleSpeed()
       HelmetMap.Action.PREVIOUS -> previous()
       HelmetMap.Action.FOREVER -> toggleForever()
       HelmetMap.Action.SHUFFLE -> toggleShuffle()
@@ -285,7 +287,22 @@ class PlaybackService : MediaLibraryService() {
     startStation(station, announce = true)
   }
 
-  // ── Shuffle and Artist vs Artist (Round 3) ──────────────────────────────────
+  // ── Speed, Shuffle and Artist vs Artist (Round 3) ──────────────────────────
+
+  /** Speed: Normal, Slowed, Sped up or Nightcore for every song from now on. Not saved: a ride starts at Normal. */
+  var speedIndex = 0
+    private set
+
+  fun setSpeed(i: Int) {
+    if (i !in Speed.ALL.indices) return
+    speedIndex = i
+    player.engine.setRate(Speed.ALL[i].rate)
+    feedback.confirm("step", Speed.ALL[i].name)
+    emitState()
+  }
+
+  fun cycleSpeed() = setSpeed(Speed.next(speedIndex))
+
 
   /** Shuffle on: the two-stage shuffle and the portal walk. Off: library order, each song whole. */
   var shuffle = true
@@ -471,7 +488,7 @@ class PlaybackService : MediaLibraryService() {
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
-      "shuffle" to shuffle, "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
+      "shuffle" to shuffle, "speed" to mapOf("name" to Speed.ALL[speedIndex].name, "rate" to Speed.ALL[speedIndex].rate.toDouble()), "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
     ) + player.engine.status()
   }
 

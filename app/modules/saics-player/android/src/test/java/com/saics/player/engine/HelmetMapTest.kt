@@ -11,15 +11,16 @@ class HelmetMapTest {
     assertEquals(HelmetMap.Action.STATION, HelmetMap.action("PLAY_PAUSE", 3))
     assertEquals(HelmetMap.Action.NEXT, HelmetMap.action("NEXT", 1))
     assertEquals(HelmetMap.Action.CUT, HelmetMap.action("NEXT", 2))
+    assertEquals(HelmetMap.Action.SPEED, HelmetMap.action("NEXT", 3))
     assertEquals(HelmetMap.Action.PREVIOUS, HelmetMap.action("PREVIOUS", 1))
     assertEquals(HelmetMap.Action.FOREVER, HelmetMap.action("PREVIOUS", 2))
     assertEquals(HelmetMap.Action.SHUFFLE, HelmetMap.action("PREVIOUS", 3))
   }
 
-  @Test fun previousWaitsForAThirdPress() {
+  @Test fun everyButtonWaitsForAThirdPress() {
     assertEquals(3, HelmetMap.maxPresses("PLAY_PAUSE"))
     assertEquals(3, HelmetMap.maxPresses("PREVIOUS"))
-    assertEquals(2, HelmetMap.maxPresses("NEXT"))
+    assertEquals(3, HelmetMap.maxPresses("NEXT"))
   }
 
   @Test fun theStationRingSkipsArtistVsArtistUntilAPairIsPicked() {
@@ -27,5 +28,13 @@ class HelmetMapTest {
     assertEquals(0, HelmetMap.nextStation(4, 6, setOf(5))) // Jukebox -> round to Infinite Ride
     assertEquals(5, HelmetMap.nextStation(4, 6, emptySet()))
     assertEquals(0, HelmetMap.nextStation(5, 6, emptySet()))
+  }
+
+  /** Speed (desktop core/speed.ts): the factors versions.py uses, round and round. */
+  @Test fun speedsGoRoundFromNormal() {
+    assertEquals(listOf("Normal", "Slowed", "Sped up", "Nightcore"), Speed.ALL.map { it.name })
+    assertEquals(listOf(1f, 0.8f, 1.25f, 1.3f), Speed.ALL.map { it.rate })
+    assertEquals(1, Speed.next(0))
+    assertEquals(0, Speed.next(3))
   }
 }

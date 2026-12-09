@@ -55,6 +55,56 @@ class RendererTest {
     assertEquals(0.25f, after.last(), 1e-3f) // a plain switch ends it
   }
 
+  /** Speed (Round 3): plain varispeed, read off the song at [Renderer.rate] song frames per output frame. */
+  /** Two steps of a 16-bit sample: a stored ramp is truncated, so a step between frames can be 0 or 2. */
+  private val LSB = 2.02f / 32767
+
+  /** The ramp as Pcm stores it (16 bits, truncated), read at song position [t] with linear interpolation. */
+  private fun rampAt(t: Double): Float {
+    val q = { f: Int -> ((((f % 20000) - 10000) / 32768f) * 32767f).toInt() / 32768f }
+    val f = kotlin.math.floor(t).toInt()
+    return q(f) + (q(f + 1) - q(f)) * (t - f).toFloat()
+  }
+
+  @Test fun aFasterRateReadsTheSongFasterAndInterpolates() {
+    val r = renderer(ramp(200000))
+    run(r, 6000) // past the fade-in, at frame 6000
+    r.rate = 1.25f
+    val out = run(r, 8000)
+    // Output frame i is the song at 5999 + 1.25 * (i + 1): a ramp interpolates exactly.
+    for (i in listOf(0, 1, 2, 3, 100, 3333, 7999)) {
+      val at = 5999 + 1.25 * (i + 1) // 5999: the last frame heard at normal speed
+      assertEquals("frame $i", rampAt(at), out[i], 1e-6f)
+    }
+    assertEquals("the song's clock is the song's", 16000, r.frame)
+  }
+
+  @Test fun aSlowerRateAndBackToNormalStaySmooth() {
+    val r = renderer(ramp(200000))
+    run(r, 6000)
+    r.rate = 0.8f
+    val slow = run(r, 5000)
+    assertTrue("at ${r.frame}", r.frame in 10000..10001) // +1: the read-head reads one frame ahead
+    r.rate = 1f
+    val back = run(r, 1000)
+    assertTrue("at ${r.frame}", r.frame in 11000..11001)
+    val step = 1f / 32768
+    for (i in 1 until slow.size) assertEquals("slow step $i", 0.8f * step, slow[i] - slow[i - 1], LSB)
+    for (i in 1 until back.size) assertEquals("normal step $i", step, back[i] - back[i - 1], LSB)
+    assertEquals("no jump at the change", step, back[0] - slow.last(), LSB)
+  }
+
+  @Test fun aSeamLandsOnTheSameSongFrameAtAnySpeed() {
+    val r = renderer(ramp(100000), ramp(100000, offset = 5000))
+    run(r, 6000)
+    r.rate = 1.3f
+    r.pending.set(Instruction(0, 20000, 1, 0, 0)) // a cut at song frame 20000 of slot 0 to frame 0 of slot 1
+    run(r, 20000)
+    assertEquals(1, r.slot)
+    // 20000 output frames read 26000 song frames: 14000 to the seam, then 12000 in slot 1.
+    assertTrue("at ${r.frame}", kotlin.math.abs(r.frame - 12000) <= 2)
+  }
+
   /** Renders [frames] frames in blocks; returns the left channel. */
   private fun run(r: Renderer, frames: Int, block: Int = 512, onBlock: (Int) -> Unit = {}): FloatArray {
     val out = FloatArray(frames)

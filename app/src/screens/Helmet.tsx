@@ -11,7 +11,7 @@ import { color } from "../theme/tokens";
 
 const MAP: { button: HelmetButton; label: string; icon: (y: number) => string; acts: [string, string][] }[] = [
   { button: "PLAY_PAUSE", label: "Play or pause", icon: (y) => `M57 ${y - 11}l20 11-20 11z`, acts: [["×1", "Pause or resume"], ["×2", "Vinyl on or off"], ["×3", "Next station"]] },
-  { button: "NEXT", label: "Next", icon: (y) => `M56 ${y - 11}l15 11-15 11zM72 ${y - 11}h4v22h-4z`, acts: [["×1", "Next portal"], ["×2", "A new song now"]] },
+  { button: "NEXT", label: "Next", icon: (y) => `M56 ${y - 11}l15 11-15 11zM72 ${y - 11}h4v22h-4z`, acts: [["×1", "Next portal"], ["×2", "A new song now"], ["×3", "Speed: Normal, Slowed, Sped up, Nightcore"]] },
   { button: "PREVIOUS", label: "Previous", icon: (y) => `M76 ${y - 11}l-15 11 15 11zM56 ${y - 11}h4v22h-4z`, acts: [["×1", "Restart, or the song before"], ["×2", "Forever on or off"], ["×3", "Shuffle on or off"]] },
 ];
 const SPACE = 62;
