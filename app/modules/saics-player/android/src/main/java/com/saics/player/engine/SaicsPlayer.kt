@@ -100,7 +100,8 @@ class SaicsPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMai
 
   override fun getState(): State {
     val cur = engine.current
-    var idx = items.indexOfFirst { it.mediaId == cur?.id }
+    // The engine's own place: a queue may hold a song twice (Artist vs Artist), and the first turn isn't this one.
+    var idx = engine.place.takeIf { it in items.indices && items[it].mediaId == cur?.id } ?: items.indexOfFirst { it.mediaId == cur?.id }
     val list = items.toMutableList()
     if (idx < 0 && cur != null) { // another version of a queue item: show it in place
       val item = itemFor(cur)

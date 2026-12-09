@@ -9,7 +9,7 @@ import { LIMIT_RANGE, limitCurve } from "./limiter";
 import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
 import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
-import { interleave, sides, versusBlocked } from "../core/versus";
+import { perSide, sides, versusBlocked, versusQueue } from "../core/versus";
 import { inOrder, pickedFirst, placeOf } from "../core/picked";
 import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
@@ -710,9 +710,9 @@ export class Player {
     const all = this.lib!.tracks;
     if (i === VERSUS) {
       const v = this.versusSides();
-      const both = v ? [...v.a, ...v.b] : [];
-      const analysed = analysedOnly ? both.filter((t) => t.id) : [];
-      return analysed.length ? analysed : both;
+      if (!v) return [];
+      const p = analysedOnly ? perSide(v.a, v.b, (t) => !!t.id) : v; // side by side: an artist with none analysed yet keeps every song
+      return [...p.a, ...p.b];
     }
     let pool = i === 1 ? all.filter((t) => t.version.includes("slowed")) : i === 2 ? all.filter((t) => this.liked.has(t.file)) : all;
     if (!pool.length) pool = all;
@@ -740,8 +740,12 @@ export class Player {
     if (i === VERSUS) {
       const v = this.versusSides();
       if (!v) return [];
-      const by = (side: Track[]) => (this.shuffle ? this.oneEach(i, side) : inOrder(groupTracks(side)));
-      return interleave(by(v.a), by(v.b));
+      const inPool = new Set(pool);
+      const a = v.a.filter((t) => inPool.has(t));
+      const b = v.b.filter((t) => inPool.has(t));
+      const order = (side: Track[], first?: Track) =>
+        this.shuffle ? (first ? pickedFirst(this.oneEach(i, side), first) : this.oneEach(i, side)) : inOrder(groupTracks(side), first);
+      return versusQueue(a, b, order, picked && (a.includes(picked) || b.includes(picked)) ? picked : undefined); // the playing song's side leads
     }
     if (!this.shuffle) return inOrder(groupTracks(this.stationPool(i, false)), picked); // whole songs: analysed or not
     const shuffled = this.oneEach(i, pool);

@@ -71,17 +71,31 @@ export function sides<T extends Named>(tracks: readonly T[], a: string, b: strin
   return out.a.length && out.b.length ? out : null;
 }
 
-/** A, B, A, B…, the shorter side going round again until both have played every song once. */
+/**
+ * A, B, A, B…, the shorter side going round again until both have played every song once. It
+ * always ends on B, so that going round the end of the queue never plays A twice in a row.
+ */
 export function interleave<T>(a: readonly T[], b: readonly T[]): T[] {
   const out: T[] = [];
   if (!a.length || !b.length) return [...a, ...b];
-  for (let i = 0; ; i++) {
-    out.push(a[i % a.length]);
-    if (i >= a.length - 1 && i >= b.length - 1 && i >= b.length) break;
-    out.push(b[i % b.length]);
-    if (i >= a.length - 1 && i >= b.length - 1) break;
-  }
+  const turns = Math.max(a.length, b.length);
+  for (let i = 0; i < turns; i++) out.push(a[i % a.length], b[i % b.length]);
   return out;
+}
+
+/** Each side's songs that pass `keep` (analysed ones); a side with none keeps all its songs. */
+export function perSide<T>(a: readonly T[], b: readonly T[], keep: (t: T) => boolean): { a: T[]; b: T[] } {
+  const one = (side: readonly T[]) => {
+    const kept = side.filter(keep);
+    return kept.length ? kept : [...side];
+  };
+  return { a: one(a), b: one(b) };
+}
+
+/** The turns, led by the side of the song playing (`picked`), with it first; `order` orders one side. */
+export function versusQueue<T>(a: readonly T[], b: readonly T[], order: (side: T[], first?: T) => T[], picked?: T): T[] {
+  if (picked !== undefined && b.includes(picked)) return interleave(order([...b], picked), order([...a]));
+  return interleave(order([...a], picked !== undefined && a.includes(picked) ? picked : undefined), order([...b]));
 }
 
 /** For MixWalk.blocked: songs on neither side, and songs by the artist playing now. */

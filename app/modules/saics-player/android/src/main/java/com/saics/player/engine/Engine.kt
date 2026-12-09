@@ -100,7 +100,11 @@ class Engine(private val context: Context, private val listener: Listener) {
   // Scheduler-thread state.
   private var queue: List<Song> = emptyList()
   private var library: List<Song> = emptyList()
-  private var index = 0
+  @Volatile private var index = 0
+  /** The queue's place now (a queue may hold a song twice: Artist vs Artist), for the session and the saved queue. */
+  val place get() = index
+  /** Shuffle off: Next goes to the next song in the station's order, Forever or not. */
+  private var ordered = false
   private var forever = false
   private var vinylWanted = false
   private var intent: Intent? = null
@@ -275,8 +279,9 @@ class Engine(private val context: Context, private val listener: Listener) {
   fun setVersus(sides: Map<String, Int>?) = post { versus = sides }
 
   /** A station walks the graph; [songs] is its pool. Off: the queue plays in order. */
-  fun setMix(on: Boolean, songs: Set<String>?) = post {
+  fun setMix(on: Boolean, songs: Set<String>?, ordered: Boolean = false) = post {
     mixOn = on
+    this.ordered = ordered
     pool = songs
     mix?.pool = songs
     juke?.pool = songs
@@ -363,6 +368,13 @@ class Engine(private val context: Context, private val listener: Listener) {
       else { // still decoding (no bar grid yet): skip as soon as the song is entered
         jukeSkipQueued = hard
         log("next queued: the song is still loading")
+      }
+      return@post
+    }
+    if (ordered && queue.isNotEmpty()) { // Shuffle off: the next song in order, also in Forever (which then loops it)
+      nextInQueue()?.let {
+        renderer.pending.get()?.let { p -> if (p.tag == TAG_JUMP) renderer.pending.compareAndSet(p, null) }
+        intent = Intent(if (hard) Kind.HARD_NEXT else Kind.NEXT, it)
       }
       return@post
     }

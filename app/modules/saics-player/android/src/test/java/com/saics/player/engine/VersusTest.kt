@@ -8,7 +8,7 @@ import org.junit.Test
 /** Artist vs Artist's engine side; desktop/src/core/versus.ts and picked.ts hold the same rules. */
 class VersusTest {
   @Test fun interleaveTakesTurnsUntilBothSidesHavePlayed() {
-    assertEquals(listOf("a1", "b1", "a2", "b1", "a3"), Versus.interleave(listOf("a1", "a2", "a3"), listOf("b1")))
+    assertEquals(listOf("a1", "b1", "a2", "b1", "a3", "b1"), Versus.interleave(listOf("a1", "a2", "a3"), listOf("b1"))) // ends on B
     assertEquals(listOf("a1", "b1", "a1", "b2"), Versus.interleave(listOf("a1"), listOf("b1", "b2")))
     assertEquals(listOf("a1"), Versus.interleave(listOf("a1"), emptyList()))
   }
@@ -40,5 +40,19 @@ class VersusTest {
     assertEquals(listOf("a", "b", "c"), Versus.inOrder(lib, null, key, main).map { it.id })
     assertEquals(listOf("b", "c", "a"), Versus.inOrder(lib, lib[2], key, main).map { it.id })
     assertEquals(listOf("a-s", "b", "c"), Versus.inOrder(lib, lib[0], key, main).map { it.id }) // the picked version itself
+  }
+
+  @Test fun goingRoundTheEndNeverRepeatsAnArtist() {
+    for ((na, nb) in listOf(2 to 1, 3 to 1, 1 to 3, 4 to 2, 3 to 3, 5 to 2)) {
+      val q = Versus.interleave(List(na) { "a$it" }, List(nb) { "b$it" })
+      for (i in q.indices) assertTrue("$na/$nb at $i", q[i][0] != q[(i + 1) % q.size][0])
+    }
+  }
+
+  /** Shuffle on keeps analysed songs, side by side: an artist with none analysed yet keeps every song. */
+  @Test fun perSideKeepsBothArtists() {
+    val side = mapOf("a1+" to 0, "a2" to 0, "b1" to 1, "b2" to 1)
+    val keep = { x: String -> x.endsWith("+") }
+    assertEquals(listOf("a1+", "b1", "b2"), Versus.perSide(side.keys.toList(), { side[it] }, keep))
   }
 }

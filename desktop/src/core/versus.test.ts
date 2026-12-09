@@ -2,7 +2,7 @@ import { describe, expect, it, test } from "vitest";
 import { makeTrack, MixWalk, type Edge, type GraphTrack, type Move, type PortalGraph } from "./mixWalk";
 import { Rng } from "./rng";
 import type { Section } from "./bundle";
-import { artistOf, interleave, sides, songsOf, suggestions, versusBlocked } from "./versus";
+import { artistOf, interleave, perSide, sides, songsOf, suggestions, versusBlocked, versusQueue } from "./versus";
 
 const t = (file: string, group = file, id = file) => ({ file, group, id, title: file.replace(/\.mp3$/, ""), groupName: "" });
 
@@ -47,7 +47,7 @@ test("sides: punctuation and accents don't stop a match", () => {
 });
 
 test("interleave: A, B, A, B; the longer side's rest wraps round the shorter one", () => {
-  expect(interleave(["a1", "a2", "a3"], ["b1"])).toEqual(["a1", "b1", "a2", "b1", "a3"]);
+  expect(interleave(["a1", "a2", "a3"], ["b1"])).toEqual(["a1", "b1", "a2", "b1", "a3", "b1"]); // ends on B: the queue wraps to A
   expect(interleave(["a1"], ["b1", "b2"])).toEqual(["a1", "b1", "a1", "b2"]);
 });
 
@@ -131,4 +131,25 @@ test("the phone's copy (app/src/versus.ts) is this file", async () => {
   const { readFileSync } = await import("node:fs");
   const body = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("import ") && !l.startsWith("// A copy of")).join("\n");
   expect(body("../../../app/src/versus.ts")).toBe(body("./versus.ts"));
+});
+
+test("interleave: going round the end never puts one artist twice in a row", () => {
+  for (const [na, nb] of [[2, 1], [3, 1], [1, 3], [4, 2], [3, 3], [5, 2]]) {
+    const q = interleave(Array.from({ length: na }, (_, i) => "a" + i), Array.from({ length: nb }, (_, i) => "b" + i));
+    for (let i = 0; i < q.length; i++) expect(q[i][0], `${na}/${nb} at ${i}`).not.toBe(q[(i + 1) % q.length][0]);
+  }
+});
+
+test("perSide: analysed songs only, side by side: a side with none keeps all its songs", () => {
+  const ok = (x: string) => x.endsWith("+");
+  expect(perSide(["a1+", "a2"], ["b1", "b2"], ok)).toEqual({ a: ["a1+"], b: ["b1", "b2"] });
+  expect(perSide(["a1+"], ["b1+", "b2"], ok)).toEqual({ a: ["a1+"], b: ["b1+"] });
+});
+
+test("versusQueue: the playing song's side leads, with it first", () => {
+  const order = (side: string[], first?: string) => (first ? [first, ...side.filter((x) => x !== first)] : side);
+  expect(versusQueue(["a1", "a2"], ["b1", "b2"], order)).toEqual(["a1", "b1", "a2", "b2"]);
+  expect(versusQueue(["a1", "a2"], ["b1", "b2"], order, "b2")).toEqual(["b2", "a1", "b1", "a2"]);
+  expect(versusQueue(["a1", "a2"], ["b1", "b2"], order, "a2")).toEqual(["a2", "b1", "a1", "b2"]);
+  expect(versusQueue(["a1"], ["b1"], order, "zz")).toEqual(["a1", "b1"]); // not on a side: A leads
 });

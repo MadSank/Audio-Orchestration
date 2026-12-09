@@ -6,19 +6,23 @@ package com.saics.player.engine
  * takes turns, finds its place in a queue that repeats songs, and keeps the walk to the rule.
  */
 object Versus {
-  /** A, B, A, B…, the shorter side going round again until both have played every song once. */
+  /** A, B, A, B…, the shorter side going round again until both have played every song once. It
+   *  always ends on B, so that going round the end of the queue never plays A twice in a row. */
   fun <T> interleave(a: List<T>, b: List<T>): List<T> {
     if (a.isEmpty() || b.isEmpty()) return a + b
     val out = ArrayList<T>()
-    var i = 0
-    while (true) {
+    for (i in 0 until maxOf(a.size, b.size)) {
       out.add(a[i % a.size])
-      if (i >= a.size - 1 && i >= b.size) break
       out.add(b[i % b.size])
-      if (i >= a.size - 1 && i >= b.size - 1) break
-      i++
     }
     return out
+  }
+
+  /** The songs of both sides that pass [keep] (analysed ones), side by side: a side with none keeps all its songs. */
+  fun <T> perSide(songs: List<T>, sideOf: (T) -> Int?, keep: (T) -> Boolean): List<T> {
+    val a = songs.filter { sideOf(it) == 0 }
+    val b = songs.filter { sideOf(it) == 1 }
+    return a.filter(keep).ifEmpty { a } + b.filter(keep).ifEmpty { b }
   }
 
   /** Where [match] comes next in a queue that loops, from [from] on (-1: nowhere). */

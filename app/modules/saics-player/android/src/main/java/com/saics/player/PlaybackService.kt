@@ -335,20 +335,25 @@ class PlaybackService : MediaLibraryService() {
       // The song playing carries on; what comes after it is the other mode's.
       val pool = stationPool(station)
       val queue = stationQueue(station, pool, library.firstOrNull { it.uri == here.uri } ?: here)
-      player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet())
+      player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !shuffle)
       player.replaceUpcoming(queue.map { it.toMediaItem() })
     }
     emitState()
   }
 
   /** The station's songs (analysed ones when there are any; never the lofi pick-only ones). */
-  private fun stationPool(index: Int): List<Track> = when (index) {
-    2 -> library.filter { "slowed" in it.version }.ifEmpty { library } // Late Night
-    3 -> library.filter { it.uri in liked }.ifEmpty { library } // Liked
-    VERSUS -> versusPool()
-    else -> library
-  }.let { songs -> songs.filter { it.trackId.isNotEmpty() || !shuffle }.ifEmpty { songs } } // in order: every song
-    .let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } } // pickable, never walked
+  private fun stationPool(index: Int): List<Track> {
+    if (index == VERSUS) { // side by side: an artist with no analysed song yet keeps every song
+      return Versus.perSide(versusPool(), { versusSides[it.uri] }) { it.trackId.isNotEmpty() || !shuffle }
+        .filterNot { "lofi vhs" in it.file.lowercase() }
+    }
+    return when (index) {
+      2 -> library.filter { "slowed" in it.version }.ifEmpty { library } // Late Night
+      3 -> library.filter { it.uri in liked }.ifEmpty { library } // Liked
+      else -> library
+    }.let { songs -> songs.filter { it.trackId.isNotEmpty() || !shuffle }.ifEmpty { songs } } // in order: every song
+      .let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } } // pickable, never walked
+  }
 
   /** The station's queue: shuffled (one version per song group) or in library order; Artist vs Artist takes turns. */
   private fun stationQueue(index: Int, pool: List<Track>, picked: Track?): List<Track> {
@@ -462,7 +467,7 @@ class PlaybackService : MediaLibraryService() {
       vinyl = true
       player.engine.setVinyl(true)
     }
-    player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet())
+    player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !shuffle)
     player.setMediaItems(queue.map { it.toMediaItem() })
     player.prepare()
     player.play()
@@ -515,7 +520,7 @@ class PlaybackService : MediaLibraryService() {
   private fun resumeStation() {
     if (station == VERSUS && versusPool().isEmpty()) station = 0 // a side has left the library
     player.engine.setVersus(if (station == VERSUS) versusSides else null)
-    player.engine.setMix(shuffle, stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet())
+    player.engine.setMix(shuffle, stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !shuffle)
   }
 
   /** After a restart: the saved plan, from the slot that was playing (playback resumption). */
