@@ -26,7 +26,7 @@ The plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. R0 
 
 ## Round 4, morning of 2026-12-09: experiments
 
-You asked for more useful features, built as experiments. All are committed on `v6` on this PC only, **nothing is pushed**, and every one is hidden until you switch experiments on. R28 to R66 are ticked in the plan, with notes. R41, keeping the website's arc across a reload, was dropped: the website resumes no station after a reload.
+You asked for more useful features, built as experiments. All are committed on `v6` on this PC only, **nothing is pushed**, and every one is hidden until you switch experiments on. R28 to R67 are ticked in the plan, with notes. R41, keeping the website's arc across a reload, was dropped: the website resumes no station after a reload.
 
 **Where to switch them on:**
 - **Website:** the "New: experiments" toggle (it used to say "New: song length"). Off by default.
@@ -43,7 +43,7 @@ You asked for more useful features, built as experiments. All are committed on `
 - **Hidden** (both). The songs you marked Not again, in the Crate, so you can bring one back without playing it.
 - **The X key** (website). Not again from the keyboard.
 - **Play next** (both). Pick a song to come right after this one. In a walk it arrives through a portal when there is one, else a cut; in order it's queued next. The status line shows "Up next: …". Website: the "Next" word on a Crate row (on hover). Phone: hold a Crate row. You can line up several, and they come in the order picked ("Up next: … (and 2 more)"). Not in the Jukebox or Artist vs Artist.
-- **More like this** (both). From the song playing, a station of songs in a compatible key near its tempo; the song carries on and the walk goes through songs like it. Website: the Stations tab. Phone: the station dial, and the helmet's Play ×3 ring when the song playing is analysed. In a muted browser check, from a song in 11B at 91 BPM: 19 songs, all in 10B, 11A, 11B or 12B and within 6.4 % of its tempo.
+- **More like this** (both). From the song playing, a station of songs in a compatible key near its tempo; the song carries on and the walk goes through songs like it. Website: the Stations tab. Phone: the station dial, a word on Now Playing, and the helmet's Play ×3 ring when the song playing is analysed. In a muted browser check, from a song in 11B at 91 BPM: 19 songs, all in 10B, 11A, 11B or 12B and within 6.4 % of its tempo.
 - **Rarely played** (both). A station of the third of your songs played least (on this PC, or on this phone). Each start draws a different third among the many never played. Website: the Stations tab. Phone: the dial and the helmet ring.
 - **Like this** (website). A word beside "Next" on a Crate row: More like this starting from that song.
 - **End on time on the phone** (it was website-only). An "End on time" word on Now Playing: 5, 10, 20 or 30 minutes, then off. The song uses its own jumps to reach its real ending then, and the player pauses; Play goes on to the next song. It reads "Ends 10:42" while set. Not on the helmet (no gesture left). This one touches the phone's playback engine (the part that chooses jumps a bar ahead, not the real-time audio loop), so it most needs a check on the phone: that its jumps land on downbeats, the loudness holds, and the pause comes on the ending. It changes no jump finding or transitions, so no eval report applies; it only picks among the song's existing jumps. Not in the Jukebox (on either app). In a Shuffle walk it can say "can't end on time from here" when the walk has already queued the next song; try again a little later.
@@ -60,6 +60,7 @@ You asked for more useful features, built as experiments. All are committed on `
 - **Both apps:** Rarely played re-drew its songs at random whenever the walk's list was rebuilt (Not again, a Play next arriving, Shuffle), so it changed under you mid-station. Now drawn once per start.
 - **Phone:** with a stop hidden on the station dial, it pointed one stop too far. It now turns by the stop's place on the rim.
 - **Website:** the Crate row's words were drawn over the song title. Fixed.
+- **Phone:** with experiments on, Now Playing's row of words was wider than the screen, so the last were cut off. The experiment words now have a row of their own.
 - **Phone:** End on time's first version would have played silence after you pressed Play at the ending. Fixed before commit.
 - **Both apps:** Play next refused, silently, a pick made in the moment after a page load (or app start) before the first song had loaded. This was the one in-order run that failed in R46; reproduced on purpose and fixed.
 
