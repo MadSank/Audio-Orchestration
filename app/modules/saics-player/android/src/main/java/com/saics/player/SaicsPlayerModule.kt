@@ -273,6 +273,7 @@ class SaicsPlayerModule : Module() {
       onService(promise) { it.player.engine.portalsFrom(trackId) }
     }
     AsyncFunction("toggleLike") { uri: String, promise: Promise -> onService(promise) { it.toggleLike(uri); null } }
+    AsyncFunction("startArc") { minutes: Int, promise: Promise -> onService(promise) { it.startArc(minutes, announce = false) } }
     AsyncFunction("toggleNotAgain") { uri: String, promise: Promise -> onService(promise) { it.toggleNotAgain(uri); null } }
     AsyncFunction("pickVersion") { uri: String, promise: Promise -> onUiAction(promise) { it.pickVersion(uri); null } }
 

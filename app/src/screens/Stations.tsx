@@ -18,14 +18,15 @@ const STOPS: Stop[] = [
   { name: "Liked", line: "Only the songs you hearted", index: 3 },
   { name: "Jukebox", line: "Pin songs to their turn; bridges flow into them", index: 4 },
   { name: "Artist vs Artist", line: "Two artists, their songs taking turns", index: 5 },
+  { name: "Tempo arc", line: "New: calm, a peak, calm again over an hour", index: 6 },
   { name: "Shuffle", line: "On: a walk through portals. Off: in order, each song whole", index: -2 },
   { name: "Forever", line: "Stay in this song, and loop it seamlessly", index: -1 },
 ];
 const STEP = 26; // degrees between names on the rim
-const SPAN = STEP * STOPS.length;
+const ARC_STOP = 6; // Tempo arc: on the rim only with the experiments setting on
 
 /** A stop's angle on the rim for this rotation, wrapped so that the names go round for ever. */
-const wrap = (deg: number) => ((((deg + SPAN / 2) % SPAN) + SPAN) % SPAN) - SPAN / 2;
+const wrap = (deg: number, span: number) => ((((deg + span / 2) % span) + span) % span) - span / 2;
 
 /** A slice of light across the record, from the centre to the rim. */
 function wedge(c: number, r: number, from: number, to: number): string {
@@ -48,6 +49,8 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   const R = 300 * k;
 
   const stationIndex = state?.stationIndex ?? 0;
+  const stops = useMemo(() => STOPS.filter((x) => x.index !== ARC_STOP || !!state?.experiments), [state?.experiments]);
+  const SPAN = STEP * stops.length;
   const rotation = useRef(new Animated.Value(-stationIndex * STEP)).current;
   const [deg, setDeg] = useState(-stationIndex * STEP);
   const at = useRef(deg);
@@ -67,7 +70,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
     if (dragging.current) return;
     const nearest = Math.round((at.current + stationIndex * STEP) / SPAN) * SPAN - stationIndex * STEP;
     Animated.spring(rotation, { toValue: nearest, useNativeDriver: false, friction: 8 }).start();
-  }, [stationIndex, rotation]);
+  }, [stationIndex, rotation, SPAN]);
 
   const start = useRef({ angle: 0, deg: 0 });
   const angleOf = (x: number, y: number) => (Math.atan2(y - CY, x - CX) * 180) / Math.PI;
@@ -122,6 +125,8 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
       router.push("/versus"); // the picker has its own Play
     } else if (stop.index === stationIndex && state?.title) {
       router.push(stop.index === 4 ? "/plan" : "/now-playing");
+    } else if (stop.index === ARC_STOP) {
+      SaicsPlayer.startArc(60).then((ok) => ok && router.push("/now-playing")).catch(() => {});
     } else if (stop.index === 4) {
       router.push("/plan"); // the Plan screen has its own "Go in blind"
     } else {
@@ -156,8 +161,8 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
         {!hasFolder ? <Word label="Choose your music folder" size={19} on onPress={onOpenHelmet} /> : null}
       </View>
 
-      {STOPS.map((stop, i) => {
-        const angle = wrap(i * STEP + deg);
+      {stops.map((stop, i) => {
+        const angle = wrap(i * STEP + deg, SPAN);
         const closeness = Math.max(0, 1 - Math.abs(angle) / (STEP / 2));
         const fade = Math.max(0, Math.min(1, (SPAN / 2 - Math.abs(angle)) / 12));
         const a = (angle * Math.PI) / 180;

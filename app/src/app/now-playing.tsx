@@ -391,7 +391,7 @@ export default function NowPlaying() {
     ? `${portal.kind === "cut" ? "Cut" : portal.kind === "back" ? "Back" : "Portal"} in ${portal.inBars} ${portal.inBars === 1 ? "bar" : "bars"}: ${displayName(portal.title).title}`
     : state?.title && state.jumpPoints == null ? `${readingNote(state.path, state.analysis)} · plays straight through`
     : state?.forever && state.jumpPoints === 0 ? "Forever · no loop points in this song"
-    : state?.forever ? `Forever · ${state.jumps ?? 0} ${state.jumps === 1 ? "jump" : "jumps"}` : state?.station ?? "");
+    : state?.forever ? `Forever · ${state.jumps ?? 0} ${state.jumps === 1 ? "jump" : "jumps"}` : state?.arc ? `Tempo arc · ${state.arc.bpm} BPM · ${Math.floor(state.arc.played / 60)} of ${state.arc.minutes} min` : state?.station ?? "");
 
   return (
     <View style={{ flex: 1, backgroundColor: color.night, overflow: "hidden" }}>

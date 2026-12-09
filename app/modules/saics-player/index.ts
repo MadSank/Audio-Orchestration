@@ -102,6 +102,8 @@ export interface PlayerState {
   /** Not again (experiment): this song is kept out of stations and the walk. */
   notAgain?: boolean;
   experiments?: boolean;
+  /** Tempo arc, while it plays: the tempo it aims at now. */
+  arc?: { bpm: number; minutes: number; played: number } | null;
   versionIndex: number;
   versionCount: number;
   versions: { uri: string; title: string; version: string }[];
@@ -200,6 +202,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   toggleLike(uri: string): Promise<void>;
   /** Not again (experiment): keep this song (every version) out of stations and the walk, and move on; again: bring it back. */
   toggleNotAgain(uri: string): Promise<void>;
+  /** Tempo arc (experiment): calm, a peak, calm again over `minutes`; false without analysed tempos. */
+  startArc(minutes: number): Promise<boolean>;
   /** Switch to this version of the playing song on the next bar. */
   pickVersion(uri: string): Promise<void>;
   /** Skip the portal shown on Now Playing and keep the current song. */

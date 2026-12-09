@@ -21,6 +21,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.saics.player.engine.Engine
+import com.saics.player.engine.Arc
 import com.saics.player.engine.HelmetMap
 import com.saics.player.engine.NotAgain
 import com.saics.player.engine.Speed
@@ -137,6 +138,8 @@ class PlaybackService : MediaLibraryService() {
       emit("onButton", ev)
     }
     loadSettings()
+    loadArc()
+    main.postDelayed(arcTick, ARC_TICK_MS)
     library = lite.merge(library)
     lite.start()
     player.engine.setLibrary(library.map { it.toSong() })
@@ -199,6 +202,8 @@ class PlaybackService : MediaLibraryService() {
   }
 
   override fun onDestroy() {
+    main.removeCallbacks(arcTick)
+    saveArc()
     saveState()
     audio.unregisterAudioDeviceCallback(deviceCallback)
     session?.run {
@@ -286,8 +291,79 @@ class PlaybackService : MediaLibraryService() {
   }
 
   fun cycleStation() {
-    station = HelmetMap.nextStation(station, STATIONS.size, if (versusPool().isEmpty()) setOf(VERSUS) else emptySet())
-    startStation(station, announce = true)
+    val off = buildSet {
+      if (versusPool().isEmpty()) add(VERSUS)
+      if (!experiments || arcRange() == null) add(ARC) // Tempo arc: an experiment, and it needs analysed tempos
+    }
+    val next = HelmetMap.nextStation(station, STATIONS.size, off)
+    if (next == ARC) startArc(ARC_RING_MINUTES, announce = true) else startStation(next, announce = true)
+  }
+
+  // ── Tempo arc (Round 4 experiment; desktop core/arc.ts) ────────────────────
+
+  /** The arc being ridden: its length, the seconds heard, its tempo range and the target its pool was made for. */
+  private class ArcRun(val minutes: Int, var played: Double, val lo: Double, val hi: Double, var poolAt: Double = 0.0) {
+    fun target() = Arc.bpm(played, minutes * 60.0, lo, hi)
+  }
+  private var arc: ArcRun? = null
+
+  /** The Tempo arc always walks: an arc has no order. */
+  private fun walks(index: Int) = shuffle || index == ARC
+
+  private fun arcRange() = Arc.range(library.filter { it.trackId.isNotEmpty() }.map { it.bpm })
+
+  /** Over `minutes`, from the library's calm end to its lively end and back. False without analysed tempos. */
+  fun startArc(minutes: Int, announce: Boolean): Boolean {
+    val (lo, hi) = arcRange() ?: run {
+      feedback.confirm("error", "Tempo arc needs analysed songs.")
+      return false
+    }
+    arc = ArcRun(minutes.coerceIn(10, 240), 0.0, lo, hi)
+    saveArc()
+    startStation(ARC, announce)
+    return station == ARC
+  }
+
+  private fun arcPool(): List<Track> {
+    val a = arc ?: return emptyList()
+    val analysed = library.filter { it.trackId.isNotEmpty() && it.bpm > 0 }
+    a.poolAt = a.target()
+    val ids = Arc.pool(analysed.map { it.trackId to it.bpm }, a.poolAt, ARC_POOL)
+    return analysed.filter { it.trackId in ids }.ifEmpty { analysed }
+  }
+
+  private fun saveArc() {
+    val a = arc
+    prefs.edit().apply {
+      if (a == null) remove("arc") else putString("arc", JSONObject().put("minutes", a.minutes).put("played", a.played).put("lo", a.lo).put("hi", a.hi).toString())
+    }.apply()
+  }
+
+  private fun loadArc() {
+    arc = try {
+      prefs.getString("arc", null)?.let { JSONObject(it) }?.let { ArcRun(it.getInt("minutes"), it.getDouble("played"), it.getDouble("lo"), it.getDouble("hi")) }
+    } catch (e: Exception) {
+      null
+    }
+  }
+
+  /** Every few seconds while the arc plays: its clock (listening time) and, when the target has moved 2 BPM, the walk's pool. */
+  private val arcTick = object : Runnable {
+    override fun run() {
+      val a = arc
+      if (a != null && station == ARC && player.isPlaying) {
+        a.played += ARC_TICK_MS / 1000.0
+        if (Math.abs(a.target() - a.poolAt) >= 2) {
+          val pool = stationPool(ARC) // Not again applies here too
+          player.engine.setMix(true, pool.map { it.trackId }.toSet(), ordered = false)
+          val here = currentTrack()?.let { h -> library.firstOrNull { it.uri == h.uri } }
+          if (here != null) player.replaceUpcoming(stationQueue(ARC, pool, here).map { it.toMediaItem() }) // a song that ends unwalked stays on the arc
+        }
+        if ((a.played * 1000).toLong() % 30_000 < ARC_TICK_MS) saveArc() // about every 30 s
+        emitState()
+      }
+      main.postDelayed(this, ARC_TICK_MS)
+    }
   }
 
   // ── Speed, Shuffle and Artist vs Artist (Round 3) ──────────────────────────
@@ -338,7 +414,7 @@ class PlaybackService : MediaLibraryService() {
       // The song playing carries on; what comes after it is the other mode's.
       val pool = stationPool(station)
       val queue = stationQueue(station, pool, library.firstOrNull { it.uri == here.uri } ?: here)
-      player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !shuffle)
+      player.engine.setMix(walks(station), pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
       player.replaceUpcoming(queue.map { it.toMediaItem() })
     }
     emitState()
@@ -357,6 +433,7 @@ class PlaybackService : MediaLibraryService() {
   private fun notAgain(pool: List<Track>) = NotAgain.filter(pool, hidden) { NotAgain.key(it.uri, it.group) }
 
   private fun stationPoolAll(index: Int): List<Track> {
+    if (index == ARC) return arcPool()
     if (index == VERSUS) { // side by side: an artist with no analysed song yet keeps every song
       return Versus.perSide(versusPool(), { versusSides[it.uri] }) { it.trackId.isNotEmpty() || !shuffle }
         .filterNot { "lofi vhs" in it.file.lowercase() }
@@ -373,7 +450,7 @@ class PlaybackService : MediaLibraryService() {
   private fun stationQueue(index: Int, pool: List<Track>, picked: Track?): List<Track> {
     val key = { t: Track -> t.group.ifEmpty { t.uri } }
     val main = { vs: List<Track> -> vs.firstOrNull { it.version == "original" } ?: vs.first() }
-    fun order(songs: List<Track>, first: Track?): List<Track> = if (shuffle) {
+    fun order(songs: List<Track>, first: Track?): List<Track> = if (shuffle || index == ARC) {
       val shuffled = songs.groupBy(key).values.shuffled().map { versions ->
         versions.firstOrNull { it.version == "original" && index != 2 }.takeIf { Math.random() < 0.5 } ?: versions.random()
       }
@@ -481,7 +558,7 @@ class PlaybackService : MediaLibraryService() {
       vinyl = true
       player.engine.setVinyl(true)
     }
-    player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !shuffle)
+    player.engine.setMix(walks(station), pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
     player.setMediaItems(queue.map { it.toMediaItem() })
     player.prepare()
     player.play()
@@ -510,6 +587,7 @@ class PlaybackService : MediaLibraryService() {
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
       "shuffle" to shuffle, "speed" to mapOf("name" to Speed.ALL[speedIndex].name, "rate" to Speed.ALL[speedIndex].rate.toDouble()), "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
+      "arc" to arc?.takeIf { station == ARC }?.let { mapOf("bpm" to Math.round(it.target()).toInt(), "minutes" to it.minutes, "played" to it.played) },
     ) + player.engine.status()
   }
 
@@ -537,7 +615,7 @@ class PlaybackService : MediaLibraryService() {
     hidden = if (hiding) hidden + k else hidden - k
     prefs.edit().putStringSet("notAgain", hidden).apply()
     player.engine.setHidden(hidden)
-    if (station >= 0 && station != JUKEBOX) player.engine.setMix(shuffle, stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !shuffle)
+    if (station >= 0 && station != JUKEBOX) player.engine.setMix(walks(station), stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
     if (hiding && station != JUKEBOX && player.currentMediaItem?.mediaId?.let { id -> library.firstOrNull { it.uri == id } }?.let { NotAgain.key(it.uri, it.group) } == k) next(true)
     emitState()
   }
@@ -551,8 +629,9 @@ class PlaybackService : MediaLibraryService() {
   /** After a restart: the station's walk, Shuffle and (Artist vs Artist) rule for the saved queue. */
   private fun resumeStation() {
     if (station == VERSUS && versusPool().isEmpty()) station = 0 // a side has left the library
+    if (station == ARC && (arc == null || !experiments)) station = 0 // no arc to resume, or experiments switched off
     player.engine.setVersus(if (station == VERSUS) versusSides else null)
-    player.engine.setMix(shuffle, stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !shuffle)
+    player.engine.setMix(walks(station), stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
   }
 
   /** After a restart: the saved plan, from the slot that was playing (playback resumption). */
@@ -791,9 +870,13 @@ class PlaybackService : MediaLibraryService() {
       AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
       AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
     )
-    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist")
+    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc")
     const val JUKEBOX = 4 // STATIONS index of the Planned Jukebox
     const val VERSUS = 5 // Artist vs Artist
+    const val ARC = 6 // Tempo arc (Round 4 experiment)
+    const val ARC_POOL = 12 // the walk's pool: at least this many songs near the target
+    const val ARC_TICK_MS = 5_000L
+    const val ARC_RING_MINUTES = 60 // from the helmet's station ring
 
     @Volatile
     var instance: PlaybackService? = null

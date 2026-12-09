@@ -152,7 +152,7 @@ export default function Helmet() {
         <Word label="Spoken confirmations" on={!!settings?.tts} onPress={() => update({ tts: !settings?.tts })} />
         <Word label="Beeps" on={!!settings?.earcons} onPress={() => update({ earcons: !settings?.earcons })} />
         <Word label="Announce the next song" on={!!settings?.announceTitles} onPress={() => update({ announceTitles: !settings?.announceTitles })} />
-        <Word label="New: experiments (Not again)" on={!!settings?.experiments} onPress={() => update({ experiments: !settings?.experiments })} />
+        <Word label="New: experiments (Not again, Tempo arc)" on={!!settings?.experiments} onPress={() => update({ experiments: !settings?.experiments })} />
         <Word label="Speak each press while testing" on={speakEvents} onPress={() => setSpeakEvents(!speakEvents)} />
 
         <Mono style={{ marginTop: 14 }}>RECEIVED ({log.length})</Mono>
