@@ -27,6 +27,7 @@ import com.saics.player.engine.HelmetMap
 import com.saics.player.engine.NotAgain
 import com.saics.player.engine.UpNext
 import com.saics.player.engine.LikeThis
+import com.saics.player.engine.Voice
 import com.saics.player.engine.Speed
 import com.saics.player.engine.Versus
 import com.saics.player.engine.SaicsPlayer
@@ -730,16 +731,35 @@ class PlaybackService : MediaLibraryService() {
     saveSettings()
   }
 
+  /** Voice (Round 4 experiment): "play Liked on SAICS", "play We'll Meet Again", or just "play SAICS". */
+  private fun voicePlay(query: String) {
+    val names = STATIONS.mapIndexed { i, n -> if (experiments || i !in EXPERIMENT_STATIONS) n else "" }
+    when (val m = Voice.match(query, names, library.map { Voice.Song(it.uri, it.title) })) {
+      is Voice.Match.Station -> when (m.index) {
+        ARC -> startArc(ARC_RING_MINUTES, announce = true)
+        LIKE -> startLike(announce = true)
+        else -> startStation(m.index, announce = true)
+      }
+      is Voice.Match.Song -> {
+        playPicked(m.uri)
+        library.firstOrNull { it.uri == m.uri }?.let { feedback.say("Playing ${it.title}") }
+      }
+      Voice.Match.None ->
+        if (query.isBlank()) { if (player.mediaItemCount > 0) player.play() else startStation(0, announce = true) }
+        else feedback.confirm("error", "Nothing called $query.")
+    }
+  }
+
   /** A song picked by hand (in the Jukebox too): it plays, and an Infinite Ride carries on after it. */
   fun playPicked(uri: String) {
     val picked = library.firstOrNull { it.uri == uri } ?: return
     startStation(0, announce = false, picked = picked)
   }
 
-  /** Builds the station's queue (two-stage shuffle: one version per song group) and plays. */
   /** Rarely played: the random order its ties fall in, drawn once per start so the pool holds still while it plays. */
   private var rareOrder: List<String>? = null
 
+  /** Builds the station's queue (two-stage shuffle: one version per song group) and plays. */
   fun startStation(index: Int, announce: Boolean, picked: Track? = null) {
     upNext = null
     if (index == RARE) rareOrder = null // a new draw
@@ -1070,6 +1090,11 @@ class PlaybackService : MediaLibraryService() {
       mediaItems: MutableList<MediaItem>,
     ): ListenableFuture<MutableList<MediaItem>> {
       val first = mediaItems.firstOrNull()?.mediaId
+      val query = mediaItems.firstOrNull()?.requestMetadata?.searchQuery
+      if (experiments && first.isNullOrEmpty() && query != null) { // a voice "play …" (experiment)
+        main.post { voicePlay(query) }
+        return Futures.immediateFuture(mutableListOf())
+      }
       if (first != null && first.startsWith("station:")) { // Android Auto / voice: a station
         main.post { // as the helmet's ring starts them
           when (val i = first.removePrefix("station:").toIntOrNull() ?: 0) {
