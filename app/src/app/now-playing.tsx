@@ -496,6 +496,10 @@ export default function NowPlaying() {
             <Word label={state.notAgain ? "Bring back" : "Not again"} size={17} onPress={() => SaicsPlayer.toggleNotAgain(uri)}
               accessibilityHint={state.notAgain ? "Let stations and the walk play this song again" : "Keep this song out of stations and the walk, and move on"} />
           ) : null}
+          {state?.experiments ? (
+            <Word label={state.endsAt ? "Ends " + new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "End on time"} size={17} on={!!state.endsAt}
+              onPress={() => SaicsPlayer.cycleEndOnTime()} accessibilityHint="5, 10, 20 or 30 minutes: the song reaches its real ending then, and pauses" />
+          ) : null}
           <Word label={modeLabel(lyrics)} size={17} on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
         </View>
         <View style={s.transport}>

@@ -270,6 +270,12 @@ class PlaybackService : MediaLibraryService() {
     when (kind) {
       "version" -> if (!detail.endsWith("(song end)")) feedback.say(detail.replace('_', ' '))
       "jukebox-next" -> feedback.say("Next: $detail")
+      "ending" -> when (detail) { // End on time (experiment)
+        "on" -> END_MINUTES.getOrNull(endStep)?.let { feedback.say("Ending in $it minutes") }
+        "no" -> { endStep = -1; feedback.confirm("error", "This song can't end on time from here.") }
+        "done" -> { endStep = -1; player.pause() }
+        else -> endStep = -1 // off, or lost (a seek moved the song)
+      }
       "error" -> feedback.confirm("error", detail)
     }
     emit("onAction", mapOf("action" to kind, "detail" to detail))
@@ -785,7 +791,7 @@ class PlaybackService : MediaLibraryService() {
       "libraryCount" to library.size, "analysing" to lite.pending, "analysingTitle" to lite.current,
       "analysis" to lite.status(),
       "liked" to (t != null && t.uri in liked),
-      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.firstOrNull()?.let { u -> library.firstOrNull { it.uri == u }?.title }, "like" to likeSeed?.takeIf { station == LIKE }?.title, "upNextMore" to ((upNext?.first?.size ?: 1) - 1).coerceAtLeast(0),
+      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.firstOrNull()?.let { u -> library.firstOrNull { it.uri == u }?.title }, "like" to likeSeed?.takeIf { station == LIKE }?.title, "endsAt" to player.engine.endsAtMs.takeIf { it > 0 }?.toDouble(), "upNextMore" to ((upNext?.first?.size ?: 1) - 1).coerceAtLeast(0),
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
@@ -816,6 +822,18 @@ class PlaybackService : MediaLibraryService() {
       .map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) }
 
   /** Hide this song (every version) from stations and the walk and move on; again: bring it back. */
+  // ── End on time (Round 4 experiment; desktop core/endOnTime.ts) ────────────
+
+  /** Which of END_MINUTES End on time is set to, or -1. */
+  private var endStep = -1
+
+  /** End on time: 5, 10, 20, 30 minutes, then off. The song reaches its real ending then, and the player pauses. */
+  fun cycleEndOnTime() {
+    endStep = if (endStep + 1 >= END_MINUTES.size) -1 else endStep + 1
+    player.engine.endOnTime(END_MINUTES.getOrNull(endStep)?.times(60.0))
+    if (endStep < 0) feedback.confirm("off", "End on time off")
+  }
+
   fun toggleNotAgain(uri: String) {
     val t = library.firstOrNull { it.uri == uri } ?: return
     val k = NotAgain.key(t.uri, t.group)
@@ -1088,6 +1106,7 @@ class PlaybackService : MediaLibraryService() {
     const val ARC_POOL = 12 // the walk's pool: at least this many songs near the target
     const val ARC_TICK_MS = 5_000L
     const val LIKE = 7 // More like this (Round 4 experiment)
+    val END_MINUTES = listOf(5, 10, 20, 30) // End on time (Round 4 experiment)
     const val RARE = 8 // Rarely played (Round 4 experiment): the songs played least on this phone
     const val LIKE_POOL = 12 // More like this: at least this many songs in the walk's pool
     const val ARC_RING_MINUTES = 60 // from the helmet's station ring

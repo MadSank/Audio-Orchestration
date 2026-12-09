@@ -74,6 +74,28 @@ object Fit {
       ?: plan(barT, jumps, remaining, boundary, maxOf(0.06 * remaining, halfBar))
   }
 
+  /** What End on time does at a bar: "play" on, "jump" (to `jump`), "end" (the real ending has come) or "lost" (the song is not where the plan expects: a seek, Previous). */
+  class Step(val kind: String, val jump: Bundle.Jump? = null)
+
+  /** End on time (desktop core/endOnTime.ts EndOnTime): follows a plan made from the bar about to play, asked one bar ahead. */
+  class Follower(val plan: Plan, private val n: Int, firstBar: Int = -1) {
+    private var k = 0 // the next planned jump
+    private var expect = firstBar // the bar the plan expects next
+
+    fun step(bar: Int): Step {
+      if (expect >= 0 && bar != expect) return Step("lost")
+      val j = plan.jumps.getOrNull(k)
+      if (j != null && bar == j.fromBar) {
+        k++
+        expect = j.toBar + 1
+        return Step("jump", j)
+      }
+      if (bar >= n) return Step("end")
+      expect = bar + 1
+      return Step("play")
+    }
+  }
+
   private fun chain(node: Node): List<Bundle.Jump> {
     val out = ArrayList<Bundle.Jump>()
     var k: Node? = node

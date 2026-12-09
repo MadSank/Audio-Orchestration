@@ -63,4 +63,24 @@ class FitTest {
     assertEquals(57.0, Fit.endPlan(barT, jumps, 60.0, 20)!!.seconds, 1e-6)
     assertNull(Fit.endPlan(barT, jumps, 70.0, 20))
   }
+
+  @Test fun followerTakesThePlansJumpsInOrderThenEnds() {
+    val plan = Fit.plan(barT, listOf(j(24, 8)), 89.0, startBar = 20)!! // 8 s to bar 24, back to 8, then 49 s, twice
+    assertEquals(2, plan.jumps.size)
+    val e = Fit.Follower(plan, 32)
+    assertEquals(listOf("play", "play", "play"), listOf(21, 22, 23).map { e.step(it).kind })
+    val first = e.step(24)
+    assertEquals("jump", first.kind)
+    assertEquals(8, first.jump?.toBar)
+    for (b in 9 until 24) assertEquals("play", e.step(b).kind)
+    assertEquals("jump", e.step(24).kind)
+    for (b in 9 until 32) assertEquals("play", e.step(b).kind)
+    assertEquals("end", e.step(32).kind)
+  }
+
+  @Test fun followerIsLostWhenTheSongMovedElsewhere() {
+    val e = Fit.Follower(Fit.plan(barT, listOf(j(24, 8)), 57.0, startBar = 20)!!, 32)
+    assertEquals("play", e.step(21).kind)
+    assertEquals("lost", e.step(5).kind) // a seek or Previous moved the song
+  }
 }

@@ -459,6 +459,56 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   fun setVinyl(on: Boolean) = post { vinylWanted = on } // applied on the next bar
 
+  // ── End on time (Round 4 experiment; desktop core/endOnTime.ts) ───────────
+  // Scheduler thread only, like decide(): the follower is consulted one bar ahead, before any walk.
+
+  private var ending: Fit.Follower? = null
+  private var endingSlot = -1
+  private var endingDone = false // the real ending is playing: say "done" when it runs out
+  /** When the song will reach its real ending (wall-clock ms), or 0. */
+  @Volatile var endsAtMs = 0L
+    private set
+
+  /**
+   * End on time: `seconds` of listening from now, ending on the song's real ending (null: stop).
+   * Answers with an "ending" event: "on", "no" (can't, or a song change is on its way), "off",
+   * "lost" (a seek moved the song) or "done" (the ending has played out: the service pauses).
+   */
+  fun endOnTime(seconds: Double?) = post {
+    letGoOfEnding(null)
+    if (seconds == null) run { event("ending", "off"); return@post }
+    val cs = renderer.slot
+    val cur = loaded.getOrNull(cs)
+    val bars = cur?.bars()
+    val b = cur?.bundle
+    val waiting = renderer.pending.get()
+    if (cur == null || bars == null || b == null || !cur.pcm.complete || (waiting != null && waiting.tag != TAG_JUMP)) run { event("ending", "no"); return@post }
+    val frame = renderer.frame
+    val boundary = cur.barAt(frame) + 1
+    val n = bars.size - 1
+    if (boundary < 1 || boundary >= n) run { event("ending", "no"); return@post }
+    val rate = renderer.rate.toDouble()
+    val barT = DoubleArray(bars.size) { bars[it].toDouble() / ENGINE_RATE }
+    val lead = barT[boundary] - frame.toDouble() / ENGINE_RATE
+    val plan = Fit.endPlan(barT, b.jumps, seconds * rate - lead, boundary) ?: run { event("ending", "no"); return@post }
+    if (waiting != null) renderer.pending.compareAndSet(waiting, null) // a Forever jump already set for that downbeat
+    ending = Fit.Follower(plan, n, boundary)
+    endingSlot = cs
+    endsAtMs = System.currentTimeMillis() + ((lead + plan.seconds) / rate * 1000).toLong()
+    decide(cs, cur, boundary - 1) // the bar about to play is the plan's first
+    event("ending", "on")
+  }
+
+  /** End on time stops following (`why`: the event to send, or null for none). */
+  private fun letGoOfEnding(why: String?) {
+    if (ending == null && !endingDone && endsAtMs == 0L) return
+    ending = null
+    endingDone = false
+    endingSlot = -1
+    endsAtMs = 0L
+    if (why != null) event("ending", why)
+  }
+
   fun setVinylComp(db: Double) {
     renderer.vinylComp = Math.pow(10.0, db / 20).toFloat()
   }
@@ -619,6 +669,14 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
     resolveIntent()
     val cur = loaded.getOrNull(cs) ?: run { preload(); return }
+    if (endingDone && (cs != endingSlot || renderer.frame >= cur.pcm.frames - ENGINE_RATE / 20)) {
+      val done = cs == endingSlot
+      if (done) { // stop at once (the service pauses too); Play then goes on to what follows, as at any song end
+        renderer.playing = false
+        endRetry = cs
+      }
+      letGoOfEnding(if (done) "done" else "off")
+    }
     val bar = cur.barAt(renderer.frame)
     val key = (renderer.executed.toLong() shl 40) or ((cs.toLong() and 0xff) shl 32) or (bar.toLong() and 0xffffffffL)
     if (key != lastKey) {
@@ -647,6 +705,20 @@ class Engine(private val context: Context, private val listener: Listener) {
     val n = bars.size - 1
     val boundary = bar + 1
     if (boundary > n) return
+    val e = ending
+    if (e != null) { // End on time: its plan before any walk
+      if (endingSlot != cs) letGoOfEnding("off") // another song is playing
+      else {
+        val step = e.step(boundary)
+        when (step.kind) {
+          "play" -> return
+          "jump" -> return issueJump(cs, cur, bars, boundary, step.jump!!, "end on time")
+          "end" -> { ending = null; endingDone = true; return } // the real ending plays out; tick() says when
+          else -> letGoOfEnding("lost") // a seek moved the song: the walks take over again
+        }
+      }
+    }
+    if (endingDone) return // nothing follows the ending
     val w = walker
     if (w != null && mixActive && cur.entered) {
       when (val d = w.step(boundary)) {
