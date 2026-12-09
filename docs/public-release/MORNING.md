@@ -24,6 +24,40 @@ The plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. R0 
 - `node tools/play-check.mjs` reports 0 FAIL and 2 WARN.
 - Everything for the Play Console forms, plus your steps, is in `docs/public-release/PLAY_STORE.md`.
 
+## Round 3, night of 2026-12-09: Shuffle, Speed, Artist vs Artist
+
+Everything is committed on `v6` on this PC only. **Nothing is pushed** (the site is unchanged until you say so). R19 to R27 are ticked in the plan, with notes.
+
+**The website:**
+- **Shuffle** on the Crate: on is as before; off is "In order", the crate's order, each song whole. The `S` key does the same.
+- **Speed**, the word before Lyrics, and the `V` key: Normal, then Slowed ×0.8, Sped up ×1.25 and Nightcore ×1.3 (versions.py's factors). Each is made live from the song by playing it faster or slower, like a turntable. The line under the title shows it. It isn't saved, so every visit starts at Normal. End on time keeps its clock at any speed.
+- **Artist vs Artist**, the fifth station: type or pick two artists (taken from your song names, with song counts), and their songs take turns. Two by the same artist never play in a row, with Shuffle or without, and Next ×1 and ×2 keep to that too.
+
+**The phone** (not built or heard on a device: Gradle can't run on this PC, so the whole module was compiled against Gradle's cached files with the new `app/tools/module-compile.sh`):
+- **Shuffle** and **Artist vs Artist** on the Stations dial; a picker screen for the two artists.
+- **Speed**: a Speed word on Now Playing. The renderer reads the song faster or slower. At Normal the output is the same as before, sample for sample, and Vinyl sounds the same at any speed.
+- **Helmet (your rule 1):**
+  - **Previous ×3** turns Shuffle on or off ("Shuffle on/off").
+  - **Next ×3** cycles Speed ("Slowed", "Nightcore", …).
+  - **Play ×3**'s station ring now ends with Artist vs Artist, once you've picked a pair on screen.
+  - The catch: Next ×2 (a new song) and Previous ×2 (Forever) now wait out the 700 ms window, because a third press might follow. The helmet map screen and `PLAN.md` show the new rows.
+
+**Bugs found on the way:**
+- **Website, Artist vs Artist In order lost its place at a repeated song.** The shorter artist's songs repeat to keep the turns, and the player jumped back to the start, so six songs never played. Fixed and checked in the browser, muted.
+- **The song walk's last resort ignored the rules (website and phone).** It could play the same artist twice in a row, or a song that had just failed. Fixed.
+- **Phone, after the app was killed.** Every station except the Jukebox came back as a plain queue: no portal walk, no Shuffle mode, no artist rule. Fixed. A station with no songs now changes nothing.
+- **A fresh reviewer's five findings, all fixed:**
+  - turns going round the end of the queue;
+  - Next in order with Forever on;
+  - an artist with no analysed songs yet;
+  - Shuffle switched mid-song;
+  - the place saved for a restart.
+- Five minor findings are listed in the plan (R26) for later.
+
+**Please try on the phone first:** the three triple presses on the Cardo, and whether the new 700 ms wait on Next ×2 and Previous ×2 is acceptable on the bike. Also, Speed switches pitch at once on the phone; listen for a click.
+
+**Checks:** 196 website tests, 109 engine tests, the build check and `tsc` all pass.
+
 ## What happened since the night (your decisions, 2026-12-08)
 
 - **Website look:** back to Obi Night, like the phone. The listening room is gone (`3e4a195`).
