@@ -26,7 +26,7 @@ The plan is in `docs/superpowers/specs/2026-12-07-public-release-design.md`. R0 
 
 ## Round 4, morning of 2026-12-09: experiments
 
-You asked for more useful features, built as experiments. All are committed on `v6` on this PC only, **nothing is pushed**, and every one is hidden until you switch experiments on. R28 to R44 are ticked in the plan, with notes. R41, keeping the website's arc across a reload, was dropped: the website resumes no station after a reload.
+You asked for more useful features, built as experiments. All are committed on `v6` on this PC only, **nothing is pushed**, and every one is hidden until you switch experiments on. R28 to R48 are ticked in the plan, with notes. R41, keeping the website's arc across a reload, was dropped: the website resumes no station after a reload.
 
 **Where to switch them on:**
 - **Website:** the "New: experiments" toggle (it used to say "New: song length"). Off by default.
@@ -42,18 +42,19 @@ You asked for more useful features, built as experiments. All are committed on `
 - **Most played** (both). Your 15 most played songs, in the Crate. On the phone, counting starts now.
 - **Hidden** (both). The songs you marked Not again, in the Crate, so you can bring one back without playing it.
 - **The X key** (website). Not again from the keyboard.
-- **Play next** (both). Pick a song to come right after this one. In a walk it arrives through a portal when there is one, else a cut; in order it's queued next. The status line shows "Up next: …". Website: the "Next" word on a Crate row (on hover). Phone: hold a Crate row. Not in the Jukebox or Artist vs Artist.
+- **Play next** (both). Pick a song to come right after this one. In a walk it arrives through a portal when there is one, else a cut; in order it's queued next. The status line shows "Up next: …". Website: the "Next" word on a Crate row (on hover). Phone: hold a Crate row. You can line up several, and they come in the order picked ("Up next: … (and 2 more)"). Not in the Jukebox or Artist vs Artist.
 
 **Bugs found on the way:**
 - **Both apps:** after the song walk's allowed songs changed mid-song, a skip could go to a song outside them. Fixed.
 - **Phone:** the Tempo arc could walk into the lofi VHS files, which are meant to be picked by hand only. Fixed.
 - **Phone:** switching experiments off mid-arc made the station dial point at the wrong stop. Fixed.
 - **Website:** with Forever on (the default), Play next waited for the walk while Next followed the queue. Fixed and checked in the browser.
-- **Both apps:** Play next on a hidden song left the walk nowhere to go. It's refused now.
+- **Both apps:** Play next on a hidden song, or hiding a song while it waited as Play next, left the walk nowhere to go. Fixed.
+- **One open item:** in one browser run, two in-order picks didn't arrive. It never happened again in four more tries, including deliberate quick picks right after starting a station. Details in the plan (R46).
 
 **Please try on the phone first:** Play ×3 round to Tempo arc with experiments on, and whether a ride's tempo rise is noticeable on the bike.
 
-**Checks:** 209 website tests, 123 engine tests, the build check and `tsc` all pass, and the phone module compiles. None of the phone experiments has run on a device.
+**Checks:** 210 website tests, 124 engine tests, the build check and `tsc` all pass, and the phone module compiles. None of the phone experiments has run on a device.
 
 ## Round 3, night of 2026-12-09: Shuffle, Speed, Artist vs Artist
 
