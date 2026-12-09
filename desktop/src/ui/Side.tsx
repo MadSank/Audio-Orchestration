@@ -123,7 +123,10 @@ function Crate({ player, tracks, current, experiments }: { player: Player; track
         const playingHere = g.versions.some((v) => v === current);
         const n = g.versions.length;
         return (
-          <div key={g.id}>
+          <div key={g.id} className="crate-item">
+            {experiments ? (
+              <button className="word play-next" onClick={() => player.playNext(main)} title="New: play this song next">Next</button>
+            ) : null}
             <button className="row" onClick={() => (n > 1 ? setOpen(open === g.id ? null : g.id) : player.playTrack(main))} aria-expanded={n > 1 ? open === g.id : undefined}>
               <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
                 <circle cx="22" cy="22" r="21" fill="var(--vinyl)" stroke="var(--groove)" />

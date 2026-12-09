@@ -104,6 +104,10 @@ button { font: inherit; color: inherit; }
 .search input { flex: 1; background: none; border: 0; color: var(--paper); font: 19px var(--narrow); outline: none; caret-color: var(--vermilion); }
 .row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: center; padding: 8px 0; cursor: pointer; background: none; border: 0; width: 100%; text-align: left; }
 .row:hover .row-title { color: var(--word-on); }
+.crate-item { position: relative; }
+.play-next { position: absolute; right: 0; top: 10px; z-index: 1; font-size: 16px; opacity: 0; }
+.crate-item:hover .play-next, .play-next:focus-visible { opacity: 1; }
+@media (hover: none) { .play-next { opacity: 1; } }
 .row-title { font-family: var(--serif); font-weight: 800; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-note { font-family: var(--mono); font-size: 12px; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-note.unread { color: var(--vermilion); }
