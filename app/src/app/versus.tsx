@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -19,15 +19,17 @@ export default function Versus() {
   const [b, setB] = useState("");
   const [which, setWhich] = useState<"a" | "b">("a");
 
-  // Start from the last pair.
+  // Start from the last pair, once: emptied fields stay empty.
+  const seeded = useRef(false);
   useEffect(() => {
-    if (state?.versus && !a && !b) {
+    if (seeded.current || !state) return;
+    seeded.current = true;
+    if (state.versus) {
       setA(state.versus.a);
       setB(state.versus.b);
       setWhich("b");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state?.versus]);
+  }, [state]);
 
   const names = useMemo(() => suggestions(tracks).filter((x) => x.songs > 1).slice(0, 80), [tracks]);
   const typed = which === "a" ? a : b;

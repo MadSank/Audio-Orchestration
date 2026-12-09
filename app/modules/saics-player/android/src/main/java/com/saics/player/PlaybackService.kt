@@ -142,7 +142,7 @@ class PlaybackService : MediaLibraryService() {
     player.engine.setVinylComp(VINYL_COMP_DB)
     prefs.getString("portals", null)?.let { player.engine.setPortals(Uri.parse(it)) }
     prefs.getString("jukeboxIndex", null)?.let { player.engine.setJukeboxIndex(Uri.parse(it)) }
-    if (station == JUKEBOX) resumeJukebox()
+    if (station == JUKEBOX) resumeJukebox() else resumeStation()
     player.addListener(object : Player.Listener {
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         saveState()
@@ -446,6 +446,13 @@ class PlaybackService : MediaLibraryService() {
       }
       return
     }
+    // Nothing changes when the station has no songs: what's playing carries on under its own rules.
+    val pool = stationPool(index)
+    val queue = stationQueue(index, pool, picked)
+    if (queue.isEmpty()) {
+      feedback.confirm("error", if (index == VERSUS) "Pick two artists in the app." else "No songs. Pick your music folder in the app.")
+      return
+    }
     player.engine.setJukebox(false)
     player.engine.setVersus(if (index == VERSUS) versusSides else null)
     foreverSetting.leaveJukebox()
@@ -454,12 +461,6 @@ class PlaybackService : MediaLibraryService() {
     if (index == 1) {
       vinyl = true
       player.engine.setVinyl(true)
-    }
-    val pool = stationPool(index)
-    val queue = stationQueue(index, pool, picked)
-    if (queue.isEmpty()) {
-      feedback.confirm("error", if (index == VERSUS) "Pick two artists in the app." else "No songs. Pick your music folder in the app.")
-      return
     }
     player.engine.setMix(shuffle, pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet())
     player.setMediaItems(queue.map { it.toMediaItem() })
@@ -508,6 +509,13 @@ class PlaybackService : MediaLibraryService() {
     liked = if (uri in liked) liked - uri else liked + uri
     prefs.edit().putStringSet("liked", liked).apply()
     emitState()
+  }
+
+  /** After a restart: the station's walk, Shuffle and (Artist vs Artist) rule for the saved queue. */
+  private fun resumeStation() {
+    if (station == VERSUS && versusPool().isEmpty()) station = 0 // a side has left the library
+    player.engine.setVersus(if (station == VERSUS) versusSides else null)
+    player.engine.setMix(shuffle, stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet())
   }
 
   /** After a restart: the saved plan, from the slot that was playing (playback resumption). */
