@@ -8,6 +8,7 @@ export function Keys() {
     ["← ←", "Forever on or off"],
     ["F", "Forever on or off"],
     ["S", "Shuffle on or off (off: the crate's order)"],
+    ["V", "Speed: Normal, Slowed, Sped up, Nightcore"],
   ];
   return (
     <div className="keys">

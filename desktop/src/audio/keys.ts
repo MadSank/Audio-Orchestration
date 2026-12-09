@@ -44,6 +44,7 @@ export function bindKeys(player: Player): () => void {
       press("previous");
     } else if (e.key === "f") player.toggleForever();
     else if (e.key === "s") player.toggleShuffle();
+    else if (e.key === "v") player.cycleSpeed();
   };
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);

@@ -3,6 +3,11 @@
  * Display names from file names (bundles carry no tags). Removes downloader noise and splits
  * "Artist - Title" when that's what the name looks like.
  */
+/** Speed's word: "Speed" at Normal, else the speed and its factor ("Nightcore ×1.3"). */
+export function speedLabel(s: { name: string; rate: number }): string {
+  return s.rate === 1 ? "Speed" : `${s.name} ×${s.rate}`;
+}
+
 export function displayName(raw: string): { title: string; artist: string } {
   let s = raw
     .replace(/_/g, " ")

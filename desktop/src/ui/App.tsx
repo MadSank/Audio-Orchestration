@@ -11,7 +11,7 @@ import { bindKeys } from "../audio/keys";
 import { loadLibrary, type Library } from "../audio/library";
 import { Player, type PlayerEvent } from "../audio/player";
 import { canRead, DevSource, FilesSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
-import { displayName, versionLabel } from "./names";
+import { displayName, speedLabel, versionLabel } from "./names";
 import { bodyOpacity, copyOpacity, Grip, incomingStyle, landed, lensOpacity, obiShift, outgoingStyle, useCrossing, type Crossing } from "./Portal";
 import { forgetLyrics, Lyrics } from "./Lyrics";
 import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../core/lrc";
@@ -340,7 +340,7 @@ export function App() {
         </button>
         <div className="np-text" style={{ opacity: crossing ? bodyOpacity(p) : 1 }}>
           <h1 className="np-title">{name.title}</h1>
-          <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
+          <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : "", t && s.speed.rate !== 1 ? speedLabel(s.speed) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
           {lyricMode !== "off" && !crossing ? (
             <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} mode={lyricMode} onKinds={setLyricKinds} version={lyricsVersion} />
           ) : null}
@@ -352,6 +352,10 @@ export function App() {
           <div className="np-words">
             <button className={`word${s.forever ? " on" : ""}`} onClick={() => player.toggleForever()} aria-pressed={s.forever}>
               Forever
+            </button>
+            <button className={`word${s.speed.rate !== 1 ? " on" : ""}`} onClick={() => player.cycleSpeed()} aria-pressed={s.speed.rate !== 1}
+              title="Speed: Normal, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3, made from the song itself (V)">
+              {speedLabel(s.speed)}
             </button>
             <button className={`word${lyricMode !== "off" ? " on" : ""}`} aria-pressed={lyricMode !== "off"} onClick={cycleLyrics}>
               {modeLabel(lyricMode)}
