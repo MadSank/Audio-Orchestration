@@ -306,6 +306,7 @@ export function App() {
       : t && s.jumpPoints == null ? "Not analysed · plays straight through"
       : s.forever && s.jumpPoints === 0 ? "Forever · no loop points in this song"
       : s.jukebox ? `Jukebox · slot ${s.jukebox.slot} · ${s.forever ? "Forever" : `play ${Math.min(s.jukebox.done + 1, s.jukebox.completions)} of ${s.jukebox.completions}`}`
+      : s.versus ? `${s.versus.a} vs ${s.versus.b}${s.forever ? ` · Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}` : ""}`
       : s.forever ? `Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}`
       : s.station ?? "");
 

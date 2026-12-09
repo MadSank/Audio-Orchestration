@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { groupTracks, type Track } from "../audio/library";
-import { JUKEBOX, STATIONS, type Player } from "../audio/player";
+import { JUKEBOX, STATIONS, VERSUS, type Player } from "../audio/player";
 import type { PortalGraph } from "../core/mixWalk";
 import { Keys } from "./Keys";
 import { LENGTH_TOOLS, LengthPanel } from "./Length";
 import { displayName, versionLabel } from "./names";
 import { Plan } from "./Plan";
+import { Versus } from "./Versus";
 
 export type SideTab = "crate" | "stations" | "lyrics" | "length" | "keys";
 const LABEL: Record<SideTab, string> = { crate: "Crate", stations: "Stations", lyrics: "Lyrics", length: "Length", keys: "Keys" };
@@ -132,12 +133,14 @@ function Crate({ player, tracks, current }: { player: Player; tracks: Track[]; c
 function Stations({ player, tracks, graph }: { player: Player; tracks: Track[]; graph: PortalGraph | null }) {
   const s = player.state();
   const [planning, setPlanning] = useState(false);
+  const [versus, setVersus] = useState(false);
+  if (versus) return <Versus player={player} tracks={tracks} onClose={() => setVersus(false)} />;
   if (planning) return <Plan player={player} tracks={tracks} graph={graph} onClose={() => setPlanning(false)} />;
   return (
     <div className="stations">
       <p className="mono">EVERY SONG, ONE LONG WALK THROUGH PORTALS · THE JUKEBOX PLAYS YOUR PINNED SONGS IN THEIR TURN</p>
       {STATIONS.map((name, i) => (
-        <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => (i === JUKEBOX ? setPlanning(true) : player.startStation(i))}
+        <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => (i === JUKEBOX ? setPlanning(true) : i === VERSUS ? setVersus(true) : player.startStation(i))}
           disabled={i === JUKEBOX && !graph}>
           {name}
         </button>

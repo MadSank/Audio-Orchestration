@@ -9,6 +9,7 @@ import { LIMIT_RANGE, limitCurve } from "./limiter";
 import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
 import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
+import { interleave, sides, versusBlocked } from "../core/versus";
 import { inOrder, pickedFirst } from "../core/picked";
 import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
@@ -24,8 +25,9 @@ const SEAM_S = 0.03; // render.py's 30 ms seam crossfade, centred on the downbea
 const SWITCH_S = 0.05; // a song picked by hand, a version, a cut
 const MAX_BOOST_DB = 10;
 const KEEP_DECODED = 4; // whole songs in memory (about 90 MB each as float audio)
-export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox"] as const;
+export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist"] as const;
 export const JUKEBOX = 3; // the Planned Jukebox: pinned songs, bridges planned between them
+export const VERSUS = 4; // Artist vs Artist: two artists' songs, never the same artist twice in a row (core/versus.ts)
 
 interface Loaded {
   track: Track;
@@ -79,6 +81,7 @@ export interface PlayerState {
   jukebox: { slot: number; done: number; completions: number; plan: JukeboxPlan | null } | null;
   endsAt: number | null; // End on time: when the song will reach its real ending (epoch ms)
   shuffle: boolean; // off: the crate's order, each song whole
+  versus: { a: string; b: string } | null; // Artist vs Artist's two names, while it plays
   speed: { name: string; rate: number };
 }
 
@@ -122,6 +125,8 @@ export class Player {
   shuffle = localStorage.getItem("saics.shuffle") !== "false";
   /** Speed (core/speed.ts): not saved, every visit starts at Normal. A change waits for a seam already on its way. */
   private speedIndex = 0;
+  /** Artist vs Artist: the two names, and each song's side (by file), from the library as it is now. */
+  private versus: { a: string; b: string; side: Map<string, "a" | "b"> } | null = null;
   private wantSpeed: number | null = null;
   private get rate(): number {
     return SPEEDS[this.speedIndex].rate;
@@ -178,7 +183,7 @@ export class Player {
     }
     if (this.mix) {
       this.mix.forever = this.forever;
-      this.mix.blocked = (id) => this.isBad(this.byId.get(id)?.file);
+      this.mix.blocked = this.walkBlocked;
     }
     this.emit();
   }
@@ -205,13 +210,45 @@ export class Player {
     }
     if (this.mix) {
       this.mix.forever = this.forever;
-      this.mix.blocked = (id) => this.isBad(this.byId.get(id)?.file);
+      this.mix.blocked = this.walkBlocked;
       if (this.stationIndex >= 0) this.mix.pool = new Set(this.stationPool(this.stationIndex).map((t) => t.id).filter(Boolean));
     }
     this.plan = null;
     const L = this.live.loaded;
     if (L.barT) this.reenter(Math.max(0, barAt(L.barT, this.position())));
     this.emit();
+    return true;
+  }
+
+  private get inVersus(): boolean {
+    return this.stationIndex === VERSUS && !!this.versus && !this.jukeOn;
+  }
+
+  /** Songs the station's walk may not go to: unplayable now, or (Artist vs Artist) the wrong artist. */
+  private walkBlocked = (id: string): boolean => {
+    if (this.isBad(this.byId.get(id)?.file)) return true;
+    if (!this.inVersus) return false;
+    const sideOf = (x: string) => this.versus!.side.get(this.byId.get(x)?.file ?? "") ?? null;
+    return versusBlocked(sideOf, () => this.live?.loaded.track.id ?? null)(id);
+  };
+
+  /** Each song's side, from the library as it is now (more songs come in as the website listens). */
+  private versusSides(): { a: Track[]; b: Track[] } | null {
+    if (!this.versus || !this.lib) return null;
+    const s = sides(this.lib.tracks, this.versus.a, this.versus.b);
+    this.versus.side = new Map([...(s?.a ?? []).map((t) => [t.file, "a"] as const), ...(s?.b ?? []).map((t) => [t.file, "b"] as const)]);
+    return s;
+  }
+
+  /**
+   * Artist vs Artist: `a`'s and `b`'s songs in turn, through portals when one goes across, else a
+   * cut on the phrase. False when a name finds no songs, or both names are the same artist.
+   */
+  startVersus(a: string, b: string): boolean {
+    if (!this.lib || !sides(this.lib.tracks, a, b)) return false;
+    this.versus = { a: a.trim(), b: b.trim(), side: new Map() };
+    this.versusSides();
+    this.startStation(VERSUS);
     return true;
   }
 
@@ -255,6 +292,7 @@ export class Player {
       next: p && (this.mixOn || this.jukeOn) ? { kind: p.kind, title: this.byId.get(p.to)?.title ?? "", inBars: Math.max(0, p.at - bar), atBar: p.at } : null,
       endsAt: this.endsAt,
       shuffle: this.shuffle,
+      versus: this.inVersus && this.versus ? { a: this.versus.a, b: this.versus.b } : null,
       speed: SPEEDS[this.wantSpeed ?? this.speedIndex],
       jukebox: this.jukeOn && this.juke ? { slot: this.juke.slot, done: this.juke.done, completions: this.juke.completions, plan: this.juke.plan } : null,
     };
@@ -669,6 +707,12 @@ export class Player {
   /** A station's songs: Slowed, Liked or all, analysed ones only when there are any. */
   private stationPool(i: number, analysedOnly = true): Track[] {
     const all = this.lib!.tracks;
+    if (i === VERSUS) {
+      const v = this.versusSides();
+      const both = v ? [...v.a, ...v.b] : [];
+      const analysed = analysedOnly ? both.filter((t) => t.id) : [];
+      return analysed.length ? analysed : both;
+    }
     let pool = i === 1 ? all.filter((t) => t.version.includes("slowed")) : i === 2 ? all.filter((t) => this.liked.has(t.file)) : all;
     if (!pool.length) pool = all;
     const analysed = analysedOnly ? pool.filter((t) => t.id) : [];
@@ -677,6 +721,7 @@ export class Player {
 
   startStation(i: number, picked?: Track): void {
     if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
+    if (i === VERSUS && !this.versus) return; // it starts from its two names (startVersus)
     const pool = this.stationPool(i);
     const queue = this.stationQueue(i, pool, picked);
     if (!queue.length) return;
@@ -691,13 +736,25 @@ export class Player {
 
   /** Shuffled: one version per song in random order (Late Night: any slowed one). In order: the crate's order. */
   private stationQueue(i: number, pool: Track[], picked?: Track): Track[] {
+    if (i === VERSUS) {
+      const v = this.versusSides();
+      if (!v) return [];
+      const by = (side: Track[]) => (this.shuffle ? this.oneEach(i, side) : inOrder(groupTracks(side)));
+      return interleave(by(v.a), by(v.b));
+    }
     if (!this.shuffle) return inOrder(groupTracks(this.stationPool(i, false)), picked); // whole songs: analysed or not
+    const shuffled = this.oneEach(i, pool);
+    return picked ? pickedFirst(shuffled, picked) : shuffled;
+  }
+
+  /** One version per song, in random order (Late Night: any slowed one; else the original half the time). */
+  private oneEach(i: number, pool: Track[]): Track[] {
     const groups = new Map<string, Track[]>();
     for (const t of pool) groups.set(t.group || t.file, [...(groups.get(t.group || t.file) ?? []), t]);
     const shuffled = [...groups.values()]
       .map((vs) => (Math.random() < 0.5 && i !== 1 ? vs.find((v) => v.version === "original") : undefined) ?? vs[Math.floor(Math.random() * vs.length)])
       .sort(() => Math.random() - 0.5);
-    return picked ? pickedFirst(shuffled, picked) : shuffled;
+    return shuffled;
   }
 
   /** Shuffle on or off, from the song playing: it keeps playing, and what follows it changes. Saved. */
@@ -810,7 +867,9 @@ export class Player {
         void this.issueMove(m);
         return;
       }
-      const others = this.lib.tracks.filter((t) => t.file !== L.track.file && (!L.track.group || t.group !== L.track.group) && !this.isBad(t.file));
+      const v = this.inVersus ? this.versus!.side : null;
+      const others = this.lib.tracks.filter((t) => t.file !== L.track.file && (!L.track.group || t.group !== L.track.group) && !this.isBad(t.file)
+        && (!v || (v.has(t.file) && v.get(t.file) !== v.get(L.track.file))));
       const pick = others[Math.floor(Math.random() * others.length)];
       if (pick) void this.startNow(pick, "skip");
       return;

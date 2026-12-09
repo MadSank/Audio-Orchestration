@@ -175,3 +175,14 @@ button { font: inherit; color: inherit; }
 .lyric-lock { margin: 0; font-size: 14px; align-self: flex-start; }
 .crate-modes { display: flex; gap: 22px; margin: 4px 0 10px; }
 .crate-modes .word { font-size: 18px; }
+.versus { display: flex; flex-direction: column; gap: 10px; }
+.versus-side { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.versus-side input {
+  font: inherit; font-size: 20px; color: var(--paper); background: transparent;
+  border: 0; border-bottom: 1px solid var(--groove); padding: 6px 0;
+}
+.versus-side input:focus-visible { outline: none; border-bottom-color: var(--vermilion); }
+.versus-vs { font-size: 34px; color: var(--vermilion); margin: 0; }
+.versus-why { min-height: 1.4em; }
+.versus-actions { display: flex; gap: 22px; }
+.versus-actions .word { font-size: 28px; }

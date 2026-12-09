@@ -327,7 +327,8 @@ export class MixWalk {
       const others = [...this.graph.keys()]
         .filter((id) => {
           const g = this.graph.get(id)!;
-          return id !== here.id && g.walkable && g.key !== here.key && (!this.pool || this.pool.has(id));
+          // Heard lately is let go here; unplayable or ruled out (Artist vs Artist) never is.
+          return id !== here.id && g.walkable && g.key !== here.key && (!this.pool || this.pool.has(id)) && !this.bad.has(id) && !this.blocked(id);
         })
         .sort();
       const last = new Map(this.history);
