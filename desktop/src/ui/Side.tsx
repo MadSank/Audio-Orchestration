@@ -4,6 +4,7 @@ import { ARC, JUKEBOX, STATIONS, VERSUS, type Player } from "../audio/player";
 import type { PortalGraph } from "../core/mixWalk";
 import { Keys } from "./Keys";
 import { LENGTH_TOOLS, LengthPanel } from "./Length";
+import { mostPlayed } from "../core/plays";
 import { displayName, versionLabel } from "./names";
 import { Plan } from "./Plan";
 import { Versus } from "./Versus";
@@ -75,7 +76,7 @@ function Settings({ lengthTools, onLengthTools }: { lengthTools: boolean; onLeng
 
 function Crate({ player, tracks, current, experiments }: { player: Player; tracks: Track[]; current: Track | null; experiments: boolean }) {
   const [q, setQ] = useState("");
-  const [recent, setRecent] = useState(false);
+  const [recent, setRecent] = useState<"just" | "most" | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const groups = useMemo(() => groupTracks(tracks), [tracks]);
   const shown = useMemo(() => {
@@ -92,12 +93,18 @@ function Crate({ player, tracks, current, experiments }: { player: Player; track
           {player.shuffle ? "Shuffle" : "In order"}
         </button>
         {experiments ? (
-          <button className={`word${recent ? " on" : ""}`} onClick={() => setRecent(!recent)} aria-pressed={recent} title="New: the last 20 songs you heard, newest first">
-            Just played
-          </button>
+          <>
+            <button className={`word${recent === "just" ? " on" : ""}`} onClick={() => setRecent(recent === "just" ? null : "just")} aria-pressed={recent === "just"} title="New: the last 20 songs you heard, newest first">
+              Just played
+            </button>
+            <button className={`word${recent === "most" ? " on" : ""}`} onClick={() => setRecent(recent === "most" ? null : "most")} aria-pressed={recent === "most"} title="New: the 15 songs you played most on this PC">
+              Most played
+            </button>
+          </>
         ) : null}
       </div>
-      {experiments && recent ? <JustPlayed player={player} tracks={tracks} /> : null}
+      {experiments && recent === "just" ? <JustPlayed player={player} tracks={tracks} /> : null}
+      {experiments && recent === "most" ? <MostPlayed player={player} tracks={tracks} /> : null}
       <label className="search">
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="6" fill="none" stroke="var(--vermilion)" strokeWidth="2" />
@@ -193,4 +200,33 @@ function ago(at: number): string {
   if (m < 60) return `${m} min ago`;
   const hrs = Math.round(m / 60);
   return hrs < 24 ? `${hrs} h ago` : `${Math.round(hrs / 24)} d ago`;
+}
+
+/** Most played (Round 4 experiment): the 15 songs played most on this PC; a tap plays the song (its original). */
+function MostPlayed({ player, tracks }: { player: Player; tracks: Track[] }) {
+  const rows = useMemo(() => {
+    const byKey = new Map<string, Track>();
+    for (const t of tracks) {
+      const k = t.group || t.file;
+      const had = byKey.get(k);
+      if (!had || (t.version === "original" && had.version !== "original")) byKey.set(k, t);
+    }
+    return mostPlayed(player.plays(), 40).map(([k, n]) => ({ k, n, t: byKey.get(k) })).filter((r): r is { k: string; n: number; t: Track } => !!r.t).slice(0, 15);
+  }, [player, tracks]);
+  if (!rows.length) return <p className="mono">Nothing yet: a song counts after 30 s.</p>;
+  return (
+    <div className="just-played">
+      {rows.map(({ k, n, t }) => {
+        const name = displayName(t.title);
+        return (
+          <button key={k} className="row" onClick={() => player.playTrack(t)}>
+            <span>
+              <div className="row-title">{name.title}</div>
+              <div className="row-note">{[name.artist, n === 1 ? "1 play" : `${n} plays`].filter(Boolean).join(", ")}</div>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }

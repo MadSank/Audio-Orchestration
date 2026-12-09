@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { countsAsPlayed, nextPlays, PlayCounter } from "./plays";
+import { countsAsPlayed, mostPlayed, nextPlays, PlayCounter } from "./plays";
 
 test("a song counts as played after 30 s, or half of a short one", () => {
   expect(countsAsPlayed(29, 200)).toBe(false);
@@ -31,3 +31,11 @@ describe("PlayCounter", () => {
   });
 });
 
+
+
+test("mostPlayed: the most played first, ties by name, at most n, never a song played 0 times", () => {
+  const plays = { b: 3, a: 3, c: 5, d: 1, z: 0 };
+  expect(mostPlayed(plays, 3)).toEqual([["c", 5], ["a", 3], ["b", 3]]);
+  expect(mostPlayed(plays, 10).map(([k]) => k)).toEqual(["c", "a", "b", "d"]);
+  expect(mostPlayed({}, 5)).toEqual([]);
+});
