@@ -61,3 +61,21 @@ def test_fives_lists_every_five_with_its_landing():
         ("a.mp3", -40, 29.96),
         ("a.mp3", 40, 30.04),
     ]
+
+
+def test_running_out_of_quota_stops_cleanly_and_keeps_what_was_rated():
+    import time
+
+    def one(b):
+        if b == "first":
+            return {"clips": {"x": {"rating": 5}}}
+        time.sleep(0.05)
+        return {"error": "RESOURCE_EXHAUSTED: out of quota"}
+
+    got = []
+    failed, stopped = A._rate_batches(
+        ["first"] + ["b"] * 12, one, 1, got.append, log=lambda *_, **__: None
+    )
+    assert stopped
+    assert got == [{"clips": {"x": {"rating": 5}}}]
+    assert failed >= 1

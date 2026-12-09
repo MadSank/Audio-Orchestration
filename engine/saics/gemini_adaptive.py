@@ -157,6 +157,32 @@ def _render_wave(folder: Path, eval_dir: Path, st: dict, log=print) -> list[str]
     return waiting
 
 
+def _rate_batches(batches: list, one, workers: int, keep, log=print) -> tuple[int, bool]:
+    """Send every batch through `one`; `keep` each good result as it lands. Out of quota or
+    credits, cancel what hasn't started and stop. Returns (failed batches, stopped early)."""
+    lock = threading.Lock()
+    failed, stopped = 0, False
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = [pool.submit(one, b) for b in batches]
+        for i, fut in enumerate(as_completed(futs), 1):
+            if fut.cancelled():
+                continue
+            res = fut.result()
+            with lock:
+                if "error" in res:
+                    failed += 1
+                    log(f"  [{i}/{len(batches)}] FAILED: {res['error'][:120]}", flush=True)
+                    low = res["error"].lower()
+                    if "credits" in low or "exhausted" in low:
+                        stopped = True
+                        for f2 in futs:
+                            f2.cancel()
+                    continue
+                keep(res)
+                log(f"  [{i}/{len(batches)}] ok", flush=True)
+    return failed, stopped
+
+
 def run(folder: Path, eval_dir: Path, workers: int = 3, max_waves: int = 4,
         timeout_s: int = 900) -> dict:  # fmt: skip
     """Rate, nudge and rate again, wave by wave, until nothing is left to try. Resumable."""
@@ -167,7 +193,6 @@ def run(folder: Path, eval_dir: Path, workers: int = 3, max_waves: int = 4,
     anc = G.anchors(eval_dir)
     anc_audio = gj.prepare_audio(anc, eval_dir / "results" / "gemini" / "audio")
     dirs = [out / "audio", eval_dir / "results" / "gemini" / "audio"]
-    lock = threading.Lock()
     st = _load(eval_dir)
     for wave in range(max_waves):
         waiting = _render_wave(folder, eval_dir, st)
@@ -176,7 +201,6 @@ def run(folder: Path, eval_dir: Path, workers: int = 3, max_waves: int = 4,
         seam = {t["clip"]: t["seam_s"] for j in st["jumps"] for t in j["tries"] if t.get("clip")}
         batches = G.plan(waiting, seed=wave)
         print(f"wave {wave + 1}: {len(waiting)} clips in {len(batches)} batches", flush=True)
-        failed = 0
 
         def one(b: dict, seam: dict = seam) -> dict:
             prompt = gj.build_prompt(
@@ -189,26 +213,19 @@ def run(folder: Path, eval_dir: Path, workers: int = 3, max_waves: int = 4,
             except (gj.GeminiError, json.JSONDecodeError) as e:
                 return {"error": str(e)}
 
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futs = {pool.submit(one, b): b for b in batches}
-            for i, fut in enumerate(as_completed(futs), 1):
-                res = fut.result()
-                with lock:
-                    if "error" in res:
-                        failed += 1
-                        print(f"  [{i}/{len(batches)}] FAILED: {res['error'][:120]}", flush=True)
-                        if "credits" in res["error"].lower() or "exhausted" in res["error"].lower():
-                            for f2 in futs:
-                                f2.cancel()
-                        continue
-                    for j in st["jumps"]:
-                        for t in j["tries"]:
-                            v = res["clips"].get(t.get("clip"))
-                            if v and v.get("rating") is not None:
-                                t["rating"] = float(v["rating"])
-                                t["fix"] = v.get("fix", "")
-                    _save(eval_dir, st)
-                    print(f"  [{i}/{len(batches)}] ok", flush=True)
+        def keep(res: dict) -> None:
+            for j in st["jumps"]:
+                for t in j["tries"]:
+                    v = res["clips"].get(t.get("clip"))
+                    if v and v.get("rating") is not None:
+                        t["rating"] = float(v["rating"])
+                        t["fix"] = v.get("fix", "")
+            _save(eval_dir, st)
+
+        failed, stopped = _rate_batches(batches, one, workers, keep)
+        if stopped:
+            print("out of Gemini quota; stopping (run again later to resume)", flush=True)
+            break
         if failed == len(batches):
             print("every batch failed; stopping (run again later to resume)", flush=True)
             break
