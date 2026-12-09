@@ -829,6 +829,10 @@ class PlaybackService : MediaLibraryService() {
 
   /** End on time: 5, 10, 20, 30 minutes, then off. The song reaches its real ending then, and the player pauses. */
   fun cycleEndOnTime() {
+    if (station == JUKEBOX) { // the plan would take over from the Jukebox's own walk
+      feedback.confirm("error", "End on time works in the other stations.")
+      return
+    }
     endStep = if (endStep + 1 >= END_MINUTES.size) -1 else endStep + 1
     player.engine.endOnTime(END_MINUTES.getOrNull(endStep)?.times(60.0))
     if (endStep < 0) feedback.confirm("off", "End on time off")
