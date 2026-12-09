@@ -46,6 +46,7 @@ export function bindKeys(player: Player, experiments: () => boolean = () => fals
     else if (e.key === "s") player.toggleShuffle();
     else if (e.key === "v") player.cycleSpeed();
     else if (e.key === "x" && experiments()) player.toggleNotAgain(player.currentTrack); // Not again (experiment)
+    else if (e.key === "l" && experiments()) player.startLike(); // More like this, from the song playing (experiment)
   };
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);
