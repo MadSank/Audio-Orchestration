@@ -52,3 +52,14 @@ def test_a_tiny_model_learns_that_a_repeat_lands_well():
     good = L.jump_score(model, s, from_bar=4, to_bar=12, k=2)
     bad = L.jump_score(model, s, from_bar=4, to_bar=20, k=2)
     assert good > bad
+
+
+def test_a_saved_model_scores_the_same_after_loading(tmp_path):
+    rng = np.random.default_rng(1)
+    songs = [_song("AAAABBBBAAAABBBB", rng) for _ in range(4)]
+    model = L.train(songs, epochs=2, batch=64, k=2, seed=0, device="cpu", log=lambda *_: None)
+    L.save_model(model, tmp_path / "m.pt")
+    back = L.load_model(tmp_path / "m.pt", device="cpu")
+    assert back.k == 2
+    a = L.jump_score(model, songs[0], from_bar=4, to_bar=12, k=2)
+    assert L.jump_score(back, songs[0], from_bar=4, to_bar=12, k=2) == pytest.approx(a, abs=1e-5)

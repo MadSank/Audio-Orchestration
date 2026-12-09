@@ -214,6 +214,25 @@ def train(songs: list[np.ndarray], epochs: int = 30, batch: int = 512, k: int = 
     return model
 
 
+def save_model(model, path: Path) -> None:
+    import torch
+
+    dim = model.bar.conv[0].in_channels
+    torch.save({"state": model.state_dict(), "dim": dim, "k": model.k}, path)
+
+
+def load_model(path: Path, device: str | None = None):
+    import torch
+
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+    z = torch.load(path, map_location=device, weights_only=True)
+    model = _nets(z["dim"]).to(device)
+    model.load_state_dict(z["state"])
+    model.eval()
+    model.k = z["k"]
+    return model
+
+
 def embed(model, bars: np.ndarray):
     import torch
 
@@ -288,14 +307,13 @@ def _labels(folder: Path, eval_dir: Path) -> dict[str, list[dict]]:
 
 def evaluate(folder: Path, eval_dir: Path, model=None, log=print) -> Path:
     """Learned score vs the rule score on every rated jump: AUC (5 vs <=2) and Spearman."""
-    import torch
 
     from saics import gemini_jumps as G
 
     folder, eval_dir = Path(folder), Path(eval_dir)
     out = work_dir(eval_dir)
     if model is None:
-        model = torch.load(out / "model.pt", weights_only=False)
+        model = load_model(out / "model.pt")
     songs = load_songs(eval_dir)
     by_file = {}
     for p in sorted((folder / ".saics" / "tracks").glob("*.json")):
@@ -360,14 +378,12 @@ def main(argv: list[str] | None = None) -> int:
     if a.step == "features":
         features(a.folder, a.eval_dir, a.workers)
     elif a.step == "train":
-        import torch
-
         songs = load_songs(a.eval_dir)
         print(f"{len(songs)} songs, {sum(len(b) for b, _ in songs.values())} bars", flush=True)
         model = train(
             [b for b, _ in songs.values()], epochs=a.epochs, log=lambda *x: print(*x, flush=True)
         )
-        torch.save(model, work_dir(a.eval_dir) / "model.pt")
+        save_model(model, work_dir(a.eval_dir) / "model.pt")
         evaluate(a.folder, a.eval_dir, model)
     else:
         evaluate(a.folder, a.eval_dir)
