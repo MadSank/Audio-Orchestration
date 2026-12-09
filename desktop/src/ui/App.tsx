@@ -308,7 +308,7 @@ export function App() {
       : s.next ? `${s.next.kind === "portal" ? "Portal" : s.next.kind === "back" ? "Back" : "Cut"} in ${s.next.inBars} ${s.next.inBars === 1 ? "bar" : "bars"}: ${displayName(s.next.title).title}`
       : t && s.jumpPoints == null ? "Not analysed · plays straight through"
       : s.forever && s.jumpPoints === 0 ? "Forever · no loop points in this song"
-      : s.upNext ? `Up next: ${displayName(s.upNext).title}`
+      : s.upNext ? `Up next: ${displayName(s.upNext).title}${s.upNextMore ? ` (and ${s.upNextMore} more)` : ""}`
       : s.jukebox ? `Jukebox · slot ${s.jukebox.slot} · ${s.forever ? "Forever" : `play ${Math.min(s.jukebox.done + 1, s.jukebox.completions)} of ${s.jukebox.completions}`}`
       : s.arc ? `Tempo arc · ${s.arc.bpm} BPM · ${Math.floor(s.arc.played / 60)} of ${s.arc.minutes} min`
       : s.versus ? `${s.versus.a} vs ${s.versus.b}${s.forever ? ` · Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}` : ""}`

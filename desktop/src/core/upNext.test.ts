@@ -17,3 +17,8 @@ test("insertNext: the song playing itself, or an empty queue", () => {
   expect(insertNext(q, 1, { file: "b" }).map((t) => t.file)).toEqual(["a", "b", "c", "d"]);
   expect(insertNext([], -1, { file: "x" }).map((t) => t.file)).toEqual(["x"]);
 });
+
+test("insertNext: after the picks already waiting, so they play in the order picked", () => {
+  expect(insertNext(q, 1, { file: "x" }, 1).map((t) => t.file)).toEqual(["a", "b", "c", "x", "d"]);
+  expect(insertNext(q, 1, { file: "x" }, 9).map((t) => t.file)).toEqual(["a", "b", "c", "d", "x"]); // never past the end
+});
