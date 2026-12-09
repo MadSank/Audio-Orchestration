@@ -57,9 +57,16 @@ You asked for more useful features, built as experiments. All are committed on `
 - **Website:** with Forever on (the default), Play next waited for the walk while Next followed the queue. Fixed and checked in the browser.
 - **Both apps:** Play next on a hidden song, or hiding a song while it waited as Play next, left the walk nowhere to go. Fixed.
 - **Phone:** Android Auto and voice listed the experiment stations even with experiments off, and starting the Tempo arc from there said "No songs" (since R31). Fixed: listed only when switched on, and started as the helmet starts them.
+- **Both apps:** Rarely played re-drew its songs at random whenever the walk's list was rebuilt (Not again, a Play next arriving, Shuffle), so it changed under you mid-station. Now drawn once per start.
+- **Phone:** with a stop hidden on the station dial, it pointed one stop too far. It now turns by the stop's place on the rim.
+- **Website:** the Crate row's words were drawn over the song title. Fixed.
+- **Phone:** End on time's first version would have played silence after you pressed Play at the ending. Fixed before commit.
 - **Both apps:** Play next refused, silently, a pick made in the moment after a page load (or app start) before the first song had loaded. This was the one in-order run that failed in R46; reproduced on purpose and fixed.
 
-**Please try on the phone first:** Play ×3 round to Tempo arc with experiments on, and whether a ride's tempo rise is noticeable on the bike.
+**Please try on the phone first** (experiments on):
+1. **End on time**, stopped, with headphones: set 5 minutes and listen to the last minute. The jumps should land on the beat, the loudness should hold, and it should pause on the song's real ending. It's the only experiment that touches the playback engine.
+2. **Play ×3** round the ring to Tempo arc, then More like this and Rarely played, and whether the arc's tempo rise is noticeable on the bike.
+3. **Voice:** while SAICS plays, ask the Assistant to "play Liked on SAICS".
 
 **Checks:** 213 website tests, 141 engine tests, the build check and `tsc` all pass, and the phone module compiles. None of the phone experiments has run on a device.
 
