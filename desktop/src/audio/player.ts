@@ -839,6 +839,17 @@ playNext(t: Track): boolean {
     else if (u.pool !== undefined) this.aimAt(u.picks[0]);
   }
 
+  /** Not again on a song waiting to come next: it leaves the picks (the walk aims at the next, or gets its pool back). */
+  private dropPicks(key: string): void {
+    const u = this.upNext;
+    if (!u || !u.picks.some((p) => songKey(p) === key)) return;
+    const firstGoes = songKey(u.picks[0]) === key;
+    u.picks = u.picks.filter((p) => songKey(p) !== key);
+    if (!u.picks.length) this.letGoOfUpNext();
+    else if (firstGoes && u.pool !== undefined) this.aimAt(u.picks[0]);
+    if (u.pool === undefined) this.queue = this.queue.filter((t, i) => i <= this.index || songKey(t) !== key); // in order: out of the queue ahead
+  }
+
   /** The walk's pool; while a Play next waits, the pool it gets back once the songs have come. */
   private setPool(p: Set<string> | null): void {
     if (this.upNext && this.upNext.pool !== undefined) this.upNext.pool = p;
@@ -1264,6 +1275,7 @@ playNext(t: Track): boolean {
     if (hiding) this.notAgainSongs.add(k);
     else this.notAgainSongs.delete(k);
     saveHidden(this.notAgainSongs);
+    if (hiding) this.dropPicks(k); // a hidden song can't come next: the walk would refuse it
     if (this.mix && this.stationIndex >= 0) this.setPool(new Set(this.stationPool(this.stationIndex).map((x) => x.id).filter(Boolean)));
     if (hiding && this.live?.loaded.track && songKey(this.live.loaded.track) === k && !this.jukeOn) this.next(true);
     this.emit();

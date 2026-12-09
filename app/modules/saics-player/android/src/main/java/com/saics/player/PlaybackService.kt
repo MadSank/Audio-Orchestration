@@ -392,6 +392,17 @@ class PlaybackService : MediaLibraryService() {
     return true
   }
 
+  /** Not again on a song waiting to come next: it leaves the picks (the walk aims at the next, or gets its pool back). */
+  private fun dropPicks(key: String) {
+    val (picks, walk) = upNext ?: return
+    val keyOf = { u: String -> library.firstOrNull { it.uri == u }?.let { NotAgain.key(it.uri, it.group) } ?: u }
+    if (picks.none { keyOf(it) == key }) return
+    val rest = picks.filter { keyOf(it) != key }
+    if (rest.isEmpty()) return letGoOfUpNext()
+    upNext = rest to walk
+    if (walk && keyOf(picks[0]) == key) library.firstOrNull { it.uri == rest[0] }?.let { player.engine.setMix(true, setOf(it.trackId), ordered = false) }
+  }
+
   /** A pick has come: the walk aims at the next one, or (the last) gets its station's pool back. */
   private fun upNextArrived() {
     val (picks, walk) = upNext ?: return
@@ -747,6 +758,7 @@ class PlaybackService : MediaLibraryService() {
     hidden = if (hiding) hidden + k else hidden - k
     prefs.edit().putStringSet("notAgain", hidden).apply()
     player.engine.setHidden(hidden)
+    if (hiding) dropPicks(k) // a hidden song can't come next: the walk would refuse it
     if (station >= 0 && station != JUKEBOX && upNext?.second != true) player.engine.setMix(walks(station), stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
     if (hiding && station != JUKEBOX && player.currentMediaItem?.mediaId?.let { id -> library.firstOrNull { it.uri == id } }?.let { NotAgain.key(it.uri, it.group) } == k) next(true)
     emitState()
