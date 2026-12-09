@@ -14,6 +14,7 @@ import { arcBpm, arcPool } from "../core/arc";
 import { notAgain, readHidden, saveHidden, songKey } from "../core/hidden";
 import { heard, readHeard, type Heard } from "../core/history";
 import { insertNext } from "../core/upNext";
+import { likeThis } from "../core/likeThis";
 import { inOrder, pickedFirst, placeOf } from "../core/picked";
 import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
@@ -29,8 +30,9 @@ const SEAM_S = 0.03; // render.py's 30 ms seam crossfade, centred on the downbea
 const SWITCH_S = 0.05; // a song picked by hand, a version, a cut
 const MAX_BOOST_DB = 10;
 const KEEP_DECODED = 4; // whole songs in memory (about 90 MB each as float audio)
-export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "Rarely played"] as const;
+export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "Rarely played", "More like this"] as const;
 export const JUKEBOX = 3; // the Planned Jukebox: pinned songs, bridges planned between them
+export const LIKE = 7; // More like this (Round 4 experiment): songs like the one that was playing
 export const RARE = 6; // Rarely played (Round 4 experiment): the songs played least on this PC
 export const ARC = 5; // Tempo arc (Round 4 experiment): calm, a peak, calm again (core/arc.ts)
 export const VERSUS = 4; // Artist vs Artist: two artists' songs, never the same artist twice in a row (core/versus.ts)
@@ -87,6 +89,7 @@ export interface PlayerState {
   jukebox: { slot: number; done: number; completions: number; plan: JukeboxPlan | null } | null;
   upNext: string | null; // Play next (experiment): the title of the song picked to come next
   upNextMore: number; // and how many picks wait after it
+  like: string | null; // More like this (experiment): the title of the song it started from
   endsAt: number | null; // End on time: when the song will reach its real ending (epoch ms)
   shuffle: boolean; // off: the crate's order, each song whole
   versus: { a: string; b: string } | null; // Artist vs Artist's two names, while it plays
@@ -350,6 +353,7 @@ export class Player {
       speed: SPEEDS[this.wantSpeed ?? this.speedIndex],
       arc: this.inArc && this.arc ? { bpm: Math.round(this.arcTarget()), minutes: this.arc.minutes, played: this.arc.played } : null,
       upNext: this.upNext?.picks[0]?.title ?? null,
+      like: this.stationIndex === LIKE && this.like && !this.jukeOn ? this.like.title : null,
       upNextMore: Math.max(0, (this.upNext?.picks.length ?? 0) - 1),
       jukebox: this.jukeOn && this.juke ? { slot: this.juke.slot, done: this.juke.done, completions: this.juke.completions, plan: this.juke.plan } : null,
     };
@@ -769,6 +773,14 @@ export class Player {
 
   private stationPoolAll(i: number, analysedOnly = true): Track[] {
     const all = this.lib!.tracks;
+    if (i === LIKE) {
+      const seed = this.like;
+      const g = this.lib?.graph;
+      if (!seed || !g) return [];
+      const songs = all.filter((t) => t.id && (g.get(t.id)?.bpm ?? 0) > 0).map((t) => ({ id: t.id, camelot: g.get(t.id)!.camelot, bpm: g.get(t.id)!.bpm }));
+      const ids = likeThis(seed, songs, LIKE_POOL);
+      return all.filter((t) => ids.has(t.id));
+    }
     if (i === RARE) {
       const songs = analysedOnly && all.some((t) => t.id) ? all.filter((t) => t.id) : all;
       const keys = [...new Set(songs.map((t) => t.group || t.file))];
@@ -872,18 +884,46 @@ playNext(t: Track): boolean {
     if (u.pool !== undefined && this.mix) this.mix.pool = u.pool;
   }
 
-    startStation(i: number, picked?: Track): void {
+    /** More like this: the song it started from (its key and tempo). */
+  private like: { id: string; camelot: string; bpm: number; title: string } | null = null;
+
+  /**
+   * More like this (Round 4 experiment): from the song playing, a walk through songs in a
+   * compatible key near its tempo. The song carries on; what follows is like it. False without
+   * an analysed song playing, or in the Jukebox.
+   */
+  startLike(): boolean {
+    const L = this.live?.loaded;
+    const g = L && this.lib?.graph?.get(L.track.id);
+    if (!L || !g || g.bpm <= 0 || this.jukeOn) return false;
+    this.letGoOfUpNext();
+    this.like = { id: L.track.id, camelot: g.camelot, bpm: g.bpm, title: L.track.title };
+    if (this.pending && this.pending.why !== "jump") this.cancelPending(); // a song change on its way was the old station's
+    const pool = this.stationPool(LIKE);
+    this.queue = this.stationQueue(LIKE, pool, L.track);
+    this.index = 0;
+    this.stationIndex = LIKE;
+    this.mixOn = true;
+    if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
+    this.plan = null;
+    this.reenter(L.barT ? Math.max(0, barAt(L.barT, this.position())) : 0);
+    this.emit();
+    return true;
+  }
+
+  startStation(i: number, picked?: Track): void {
     this.letGoOfUpNext();
     if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
     if (i === VERSUS && !this.versus) return; // it starts from its two names (startVersus)
     if (i === ARC && !this.arc) return; // it starts from its length (startArc)
+    if (i === LIKE && !this.like) return; // it starts from the song playing (startLike)
     const pool = this.stationPool(i);
     const queue = this.stationQueue(i, pool, picked);
     if (!queue.length) return;
     this.queue = queue;
     this.index = 0;
     this.stationIndex = i;
-    this.mixOn = this.shuffle || this.stationIndex === ARC; // the Tempo arc always walks: an arc has no order
+    this.mixOn = this.shuffle || this.stationIndex === ARC || this.stationIndex === LIKE; // the Tempo arc and More like this always walk
     this.leaveJukebox();
     if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
     void this.startNow(queue[0]);
@@ -926,7 +966,7 @@ playNext(t: Track): boolean {
       if (this.pending && this.pending.why !== "jump") this.cancelPending(); // a song change on its way was the other mode's
       this.queue = this.stationQueue(this.stationIndex, this.stationPool(this.stationIndex), L.track);
       this.index = 0;
-      this.mixOn = this.shuffle || this.stationIndex === ARC; // the Tempo arc always walks: an arc has no order
+      this.mixOn = this.shuffle || this.stationIndex === ARC || this.stationIndex === LIKE; // the Tempo arc and More like this always walk
       this.plan = null;
       this.reenter(L.barT ? Math.max(0, barAt(L.barT, this.position())) : 0);
     }
@@ -1352,3 +1392,5 @@ function silentWav(): string {
 }
 
 const ARC_POOL = 12; // Tempo arc: the walk's pool, at least this many songs near the target
+
+const LIKE_POOL = 12; // More like this: at least this many songs in the walk's pool
