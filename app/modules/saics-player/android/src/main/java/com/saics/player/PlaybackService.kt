@@ -1055,7 +1055,7 @@ class PlaybackService : MediaLibraryService() {
       pageSize: Int,
       params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-      val stations = STATIONS.mapIndexed { i, name ->
+      val stations = STATIONS.withIndex().filter { experiments || it.index !in EXPERIMENT_STATIONS }.map { (i, name) -> // the experiments only when switched on
         MediaItem.Builder().setMediaId("station:$i")
           .setMediaMetadata(MediaMetadata.Builder().setTitle(name).setIsBrowsable(false).setIsPlayable(true).build())
           .build()
@@ -1071,7 +1071,13 @@ class PlaybackService : MediaLibraryService() {
     ): ListenableFuture<MutableList<MediaItem>> {
       val first = mediaItems.firstOrNull()?.mediaId
       if (first != null && first.startsWith("station:")) { // Android Auto / voice: a station
-        main.post { startStation(first.removePrefix("station:").toIntOrNull() ?: 0, announce = true) }
+        main.post { // as the helmet's ring starts them
+          when (val i = first.removePrefix("station:").toIntOrNull() ?: 0) {
+            ARC -> startArc(ARC_RING_MINUTES, announce = true)
+            LIKE -> startLike(announce = true)
+            else -> startStation(i, announce = true)
+          }
+        }
         return Futures.immediateFuture(mutableListOf())
       }
       val resolved = mediaItems.map { item ->
@@ -1112,6 +1118,7 @@ class PlaybackService : MediaLibraryService() {
     const val LIKE = 7 // More like this (Round 4 experiment)
     val END_MINUTES = listOf(5, 10, 20, 30) // End on time (Round 4 experiment)
     const val RARE = 8 // Rarely played (Round 4 experiment): the songs played least on this phone
+    val EXPERIMENT_STATIONS = setOf(ARC, LIKE, RARE) // listed for Android Auto and voice only with experiments on
     const val LIKE_POOL = 12 // More like this: at least this many songs in the walk's pool
     const val ARC_RING_MINUTES = 60 // from the helmet's station ring
 
