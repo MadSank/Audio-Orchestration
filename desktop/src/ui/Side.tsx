@@ -48,7 +48,7 @@ function Settings({ lengthTools, onLengthTools }: { lengthTools: boolean; onLeng
   const [online, setOnline] = useState(() => localStorage.getItem(ONLINE) !== "false");
   return (
     <div className="side-tool">
-      <Keys />
+      <Keys experiments={lengthTools} />
       <label className="online-choice">
         <input
           type="checkbox"

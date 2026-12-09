@@ -41,6 +41,8 @@ export function App() {
   const run = useRef(0); // the folder being worked through (a new pick stops the last one)
   const [tab, setTab] = useState<SideTab>("crate");
   const [lengthTools, setLengthTools] = useState(lengthToolsOn);
+  const experimentsRef = useRef(lengthTools);
+  experimentsRef.current = lengthTools;
   const [, setTick] = useState(0);
   const [finger, setFinger] = useState<{ key: number; inMs: number; dir: -1 | 1 } | null>(null);
   const [crossing, setCrossing] = useState<Crossing | null>(null);
@@ -129,7 +131,7 @@ export function App() {
     })();
   }, [open]);
 
-  useEffect(() => bindKeys(player), []);
+  useEffect(() => bindKeys(player, () => experimentsRef.current), []);
   // Gemini lyrics: the song waiting for a key or consent, and each song's state while translating.
   const [asking, setAsking] = useState<{ id: string; title: string } | null>(null);
   const [english, setEnglish] = useState<Record<string, string>>({});

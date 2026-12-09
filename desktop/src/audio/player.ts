@@ -301,6 +301,11 @@ export class Player {
     return this.jukeOn;
   }
 
+  /** The track playing now, if any. */
+  get currentTrack(): Track | null {
+    return this.live?.loaded.track ?? null;
+  }
+
   /** The song playing now, if any. */
   get currentFile(): string | null {
     return this.live?.loaded.track.file ?? null;

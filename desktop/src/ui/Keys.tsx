@@ -1,5 +1,5 @@
 /** The keyboard and media keys, behind the "?" in the corner. */
-export function Keys() {
+export function Keys({ experiments = false }: { experiments?: boolean }) {
   const rows: [string, string][] = [
     ["Space", "Play or pause"],
     ["→  or  Next key", "Next portal, or a new song"],
@@ -9,6 +9,7 @@ export function Keys() {
     ["F", "Forever on or off"],
     ["S", "Shuffle on or off (off: the crate's order)"],
     ["V", "Speed: Normal, Slowed, Sped up, Nightcore"],
+    ...(experiments ? ([["X", "New: Not again, or bring the song back"]] as [string, string][]) : []),
   ];
   return (
     <div className="keys">
