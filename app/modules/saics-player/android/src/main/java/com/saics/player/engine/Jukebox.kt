@@ -107,7 +107,7 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
       require(slot >= 1) { "slot $slot: slots start at 1" }
       val t = graph.tracks[id]
       require(t != null) { "$id: not in the portal graph" }
-      require(t.walkable && id !in exclude) { "$id: can't be played" }
+      require(t.walkable && id !in exclude) { "$id: can't be pinned (it's on Not again, or has no way in or out)" }
     }
     val order = pins.keys.sorted()
     for ((a, b) in order.zipWithNext()) require(b - a >= 2) { "slots $a and $b: pinned songs need a song between them" }

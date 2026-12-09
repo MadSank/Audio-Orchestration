@@ -31,7 +31,7 @@ export function artistLine(name: string, artist: string): string {
   return artist && !norm(name).startsWith(norm(artist).slice(0, 10)) ? artist : "";
 }
 
-/** The Speed button: "Speed" at normal speed, else "Nightcore ×1.3" (desktop ui/names.ts). */
-export function speedLabel(s: { name: string; rate: number } | undefined): string {
-  return !s || s.rate === 1 ? "Speed" : `${s.name} ×${s.rate}`;
+/** Speed's word: "Speed" at Normal, else its name; the amount follows the song's tempo and isn't shown (2026-12-09). */
+export function speedLabel(s: { name: string } | undefined): string {
+  return !s || s.name === "Normal" ? "Speed" : s.name;
 }

@@ -478,7 +478,7 @@ export default function NowPlaying() {
       <Animated.View style={[s.body, { left: 24 * k, right: (OBI_WIDTH + 24) * k, bottom: bottom + 20 * k, opacity: lerp([0, 0.14, 0.26, 0.8, 0.92, 1], [1, 1, 0, 0, 1, 1]) }]}>
         <Serif size={32 * k} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{name.title || "Nothing playing"}</Serif>
         <Pressable accessibilityRole="button" accessibilityLabel="Open versions" onPress={() => router.push("/versions")} style={{ minHeight: 28, justifyContent: "center" }}>
-          <Narrow numberOfLines={1}>{[name.artist, state?.version ? versionLabel(state.version) : "", state?.speed && state.speed.rate !== 1 ? speedLabel(state.speed) : ""].filter(Boolean).join(" · ")}</Narrow>
+          <Narrow numberOfLines={1}>{[name.artist, state?.version ? versionLabel(state.version) : "", state?.speed && state.speed.name !== "Normal" ? speedLabel(state.speed) : ""].filter(Boolean).join(" · ")}</Narrow>
         </Pressable>
         {lyrics !== "off" && !crossing ? (
           <Lyrics trackId={state?.trackId} positionMs={state?.position ?? 0} playing={!!state?.isPlaying} k={k} mode={lyrics} onKinds={setLyricKinds} />
@@ -487,23 +487,23 @@ export default function NowPlaying() {
           <Mono style={{ flex: 1 }}>{status}</Mono>
           {portal && !flash ? <Word label="Stay" size={17} onPress={() => SaicsPlayer.stayPortal()} /> : null}
         </View>
-        <View style={s.words}>
-          <Word label="Forever" size={17} on={state?.forever} onPress={() => SaicsPlayer.toggleForever()} />
-          <Word label="Vinyl" size={17} on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
-          <Word label={speedLabel(state?.speed)} size={17} on={!!state?.speed && state.speed.rate !== 1} onPress={() => SaicsPlayer.cycleSpeed()}
-            accessibilityHint="Normal, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3: made from the song itself" />
-          <Word label={modeLabel(lyrics)} size={17} on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
+        <View style={[s.words, s.wrap, s.spread]}>
+          <Word label="Forever" size={WORD} on={state?.forever} onPress={() => SaicsPlayer.toggleForever()} />
+          <Word label="Vinyl" size={WORD} on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
+          <Word label={speedLabel(state?.speed)} size={WORD} on={!!state?.speed && state.speed.name !== "Normal"} onPress={() => SaicsPlayer.cycleSpeed()}
+            accessibilityHint="Normal, Slowed, Sped up, Nightcore: made from the song itself, by how much depends on its tempo" />
+          <Word label={modeLabel(lyrics)} size={WORD} on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
         </View>
         {state?.experiments ? ( // the experiments' own row, so the words above keep to one line
           <View style={[s.words, s.wrap]}>
             {uri ? (
-              <Word label={state.notAgain ? "Bring back" : "Not again"} size={17} onPress={() => SaicsPlayer.toggleNotAgain(uri)}
+              <Word label={state.notAgain ? "Bring back" : "Not again"} size={WORD} onPress={() => SaicsPlayer.toggleNotAgain(uri)}
                 accessibilityHint={state.notAgain ? "Let stations and the walk play this song again" : "Keep this song out of stations and the walk, and move on"} />
             ) : null}
-            <Word label={state.endsAt ? "Ends " + new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "End on time"} size={17} on={!!state.endsAt}
+            <Word label={state.endsAt ? "Ends " + new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "End on time"} size={WORD} on={!!state.endsAt}
               onPress={() => SaicsPlayer.cycleEndOnTime()} accessibilityHint="5, 10, 20 or 30 minutes: the song reaches its real ending then, and pauses" />
             {(state.bpm ?? 0) > 0 && state.like !== state.title ? (
-              <Word label="More like this" size={17} onPress={() => SaicsPlayer.startLike()} accessibilityHint="A station of songs like this one, in key and tempo; this song carries on" />
+              <Word label="More like this" size={WORD} onPress={() => SaicsPlayer.startLike()} accessibilityHint="A station of songs like this one, in key and tempo; this song carries on" />
             ) : null}
           </View>
         ) : null}
@@ -545,6 +545,9 @@ export default function NowPlaying() {
   );
 }
 
+/** The words under the title: a size below the rest, so Nightcore and Lyrics fit on one line. */
+const WORD = 15;
+
 const s = StyleSheet.create({
   obi: { flex: 1, backgroundColor: color.vermilion, alignItems: "center" },
   back: { position: "absolute", left: 10, width: 48, height: 48, alignItems: "center", justifyContent: "center" },
@@ -553,6 +556,7 @@ const s = StyleSheet.create({
   statusRow: { flexDirection: "row", alignItems: "center", minHeight: 28, gap: 8 },
   words: { flexDirection: "row", gap: 28 },
   wrap: { flexWrap: "wrap", rowGap: 8 },
+  spread: { justifyContent: "space-between", columnGap: 12 }, // four words on one line: Nightcore fits too
   transport: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
   crossCopy: { position: "absolute", gap: 6, paddingTop: 12, paddingBottom: 120 },
 });

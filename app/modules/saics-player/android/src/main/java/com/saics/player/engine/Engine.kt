@@ -187,16 +187,23 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   private fun outsidePool(g: PortalGraph): Set<String> = pool?.let { p -> g.tracks.keys.filterTo(HashSet()) { it !in p } } ?: emptySet()
 
+  /** A planner message with each track id swapped for the song's name (the screen shows it). */
+  private fun readable(msg: String): String =
+    Regex("[0-9a-f]{16,}").replace(msg) { m -> byTrack[m.value]?.title ?: "A song" }
+
+  private inline fun <T> named(block: () -> T): T =
+    try { block() } catch (e: IllegalArgumentException) { throw IllegalArgumentException(readable(e.message ?: "Can't plan that"), e) }
+
   /** A plan for the Plan screen: any thread but the main one (it takes seconds). Throws IllegalArgumentException for bad pins. */
   fun planJukebox(pins: Map<Int, String>, completions: Int): JukeboxPlan {
     val g = graph ?: throw IllegalArgumentException("No portals yet: run the PC analysis and rescan the folder")
-    return JukeboxPlanner(g, jukeIndex, outsidePool(g)).plan(pins, completions)
+    return named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).plan(pins, completions) }
   }
 
   /** The pins' checks alone, for refusing a bad Start before anything changes (cheap). */
   fun validateJukebox(pins: Map<Int, String>) {
     val g = graph ?: throw IllegalArgumentException("No portals yet: run the PC analysis and rescan the folder")
-    JukeboxPlanner(g, jukeIndex, outsidePool(g)).validate(pins)
+    named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).validate(pins) }
   }
 
   /**
@@ -227,7 +234,7 @@ class Engine(private val context: Context, private val listener: Listener) {
         if (keep.isEmpty() && from == null) null
         else JukeboxPlanner(g, idx, exclude).plan(keep, completions, from?.let { Triple(it.first, it.second, 0) })
       } catch (e: IllegalArgumentException) {
-        error = e.message ?: "Can't plan that"
+        error = readable(e.message ?: "Can't plan that")
         null
       } catch (e: NoSuchElementException) { // a saved song that has left the graph
         error = "The saved Jukebox song is gone: starting fresh"
@@ -555,6 +562,14 @@ class Engine(private val context: Context, private val listener: Listener) {
   }
 
   /** Speed (Round 3): song frames per output frame, pitch and tempo together. Positions stay in song time. */
+  /** Speed's choice (Speed.ALL); the scheduler sets each song's rate from it and the song's tempo. */
+  @Volatile var speedChoice = 0
+  private var rateTrack: String? = null
+  private var rateChoice = 0
+
+  /** The rate playing now (song frames per output frame). */
+  fun rate(): Float = renderer.rate
+
   fun setRate(rate: Float) {
     renderer.rate = rate.coerceIn(Renderer.MIN_RATE.toFloat(), Renderer.MAX_RATE.toFloat())
   }
@@ -669,6 +684,11 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
     resolveIntent()
     val cur = loaded.getOrNull(cs) ?: run { preload(); return }
+    if (cur.song.id != rateTrack || speedChoice != rateChoice) { // Speed is set per song, from its tempo
+      rateTrack = cur.song.id
+      rateChoice = speedChoice
+      setRate(Speed.rateFor(speedChoice, cur.bundle?.bpm ?: 0.0))
+    }
     if (endingDone && (cs != endingSlot || renderer.frame >= cur.pcm.frames - ENGINE_RATE / 20)) {
       val done = cs == endingSlot
       if (done) { // stop at once (the service pauses too); Play then goes on to what follows, as at any song end

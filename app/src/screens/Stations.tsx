@@ -172,14 +172,17 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
       {stops.map((stop, i) => {
         const angle = wrap(i * STEP + deg, SPAN);
         const closeness = Math.max(0, 1 - Math.abs(angle) / (STEP / 2));
-        const fade = Math.max(0, Math.min(1, (SPAN / 2 - Math.abs(angle)) / 12));
+        const ends = Math.max(0, Math.min(1, (SPAN / 2 - Math.abs(angle)) / 12));
         const a = (angle * Math.PI) / 180;
         const x = Math.round(CX + (R + 30 * k) * Math.cos(a));
         const y = Math.round(CY + (R + 30 * k) * Math.sin(a));
         const tuned = closeness > 0.5;
+        // fade a name out before it reaches the title, the mini player or the screen's edge
+        const clear = (d: number) => Math.max(0, Math.min(1, d / (36 * k)));
+        const fade = Math.min(ends, clear(y - (insets.top + 130 * k)), clear(H - insets.bottom - 120 * k - y), clear(x - 16));
         const lit = stop.index === -1 ? !!state?.forever : stop.index === -2 ? state?.shuffle !== false : tuned;
         return (
-          <Pressable key={stop.name} accessibilityRole="button" accessibilityState={{ selected: lit }} onPress={() => (tuned ? choose(stop) : Animated.spring(rotation, { toValue: at.current - angle, useNativeDriver: false, friction: 8 }).start())}
+          <Pressable key={stop.name} pointerEvents={fade < 0.3 ? "none" : "auto"} accessibilityElementsHidden={fade < 0.3} accessibilityRole="button" accessibilityState={{ selected: lit }} onPress={() => (tuned ? choose(stop) : Animated.spring(rotation, { toValue: at.current - angle, useNativeDriver: false, friction: 8 }).start())}
             style={[s.stop, { left: x, top: y - 24 - (tuned ? 20 : 0), width: Math.max(0, 390 * k - x - 12), opacity: fade }]}>
             <Serif size={(22 + 12 * closeness) * k} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} c={lit ? color.vermilion : color.paper}>{stop.name}</Serif>
             {tuned ? <Narrow size={15} numberOfLines={2}>{stop.line}</Narrow> : null}

@@ -1,0 +1,45 @@
+package com.saics.player.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Speed scaled by the song's tempo (2026-12-09): each choice aims at a tempo, within limits. */
+class SpeedTest {
+  @Test fun aSongAtTheReferenceTempoGetsTheOldFactors() {
+    assertEquals(1f, Speed.rateFor(0, 108.0), 0.001f)
+    assertEquals(0.8f, Speed.rateFor(1, 108.0), 0.011f)
+    assertEquals(1.25f, Speed.rateFor(2, 108.0), 0.011f)
+    assertEquals(1.3f, Speed.rateFor(3, 108.0), 0.011f)
+  }
+
+  @Test fun aFastSongIsSlowedMoreAndSpedUpLess() {
+    assertTrue(Speed.rateFor(1, 140.0) < Speed.rateFor(1, 108.0))
+    assertTrue(Speed.rateFor(2, 140.0) < Speed.rateFor(2, 108.0))
+    assertTrue(Speed.rateFor(3, 140.0) < Speed.rateFor(3, 108.0))
+  }
+
+  @Test fun aSlowSongIsSlowedLessAndSpedUpMore() {
+    assertTrue(Speed.rateFor(1, 90.0) > Speed.rateFor(1, 108.0))
+    assertTrue(Speed.rateFor(2, 90.0) > Speed.rateFor(2, 108.0))
+  }
+
+  @Test fun everyChoiceStaysWithinItsLimits() {
+    for (bpm in listOf(50.0, 70.0, 174.0, 220.0)) {
+      assertTrue(Speed.rateFor(1, bpm) in 0.7f..0.9f)
+      assertTrue(Speed.rateFor(2, bpm) in 1.1f..1.4f)
+      assertTrue(Speed.rateFor(3, bpm) in 1.15f..1.45f)
+      assertTrue("Nightcore never slower than Sped up", Speed.rateFor(3, bpm) >= Speed.rateFor(2, bpm))
+    }
+  }
+
+  @Test fun aSongWithoutATempoGetsTheOldFactors() {
+    assertEquals(listOf(1f, 0.8f, 1.25f, 1.3f), (0..3).map { Speed.rateFor(it, 0.0) })
+    assertEquals(0.8f, Speed.rateFor(1, Double.NaN), 0.0001f)
+  }
+
+  @Test fun theRateIsRoundedToAHundredth() {
+    val r = Speed.rateFor(1, 97.0)
+    assertEquals(Math.round(r * 100) / 100f, r, 0.00001f)
+  }
+}

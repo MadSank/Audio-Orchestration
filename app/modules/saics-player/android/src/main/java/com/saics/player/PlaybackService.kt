@@ -499,7 +499,7 @@ class PlaybackService : MediaLibraryService() {
       heardS = 0.0
       heardDone = false
     }
-    heardS += ARC_TICK_MS / 1000.0 * Speed.ALL[speedIndex].rate
+    heardS += ARC_TICK_MS / 1000.0 * player.engine.rate()
     val dur = player.duration.takeIf { it > 0 }?.div(1000.0) ?: Double.MAX_VALUE
     if (heardDone || !Heard.counts(heardS, dur)) return
     heardDone = true
@@ -568,7 +568,7 @@ class PlaybackService : MediaLibraryService() {
   fun setSpeed(i: Int) {
     if (i !in Speed.ALL.indices) return
     speedIndex = i
-    player.engine.setRate(Speed.ALL[i].rate)
+    player.engine.speedChoice = i // the engine sets each song's rate from its tempo
     feedback.confirm("step", Speed.ALL[i].name)
     emitState()
   }
@@ -817,7 +817,7 @@ class PlaybackService : MediaLibraryService() {
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
-      "shuffle" to shuffle, "speed" to mapOf("name" to Speed.ALL[speedIndex].name, "rate" to Speed.ALL[speedIndex].rate.toDouble()), "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
+      "shuffle" to shuffle, "speed" to mapOf("name" to Speed.ALL[speedIndex].name, "rate" to (if (speedIndex == 0) 1.0 else player.engine.rate().toDouble())), "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
       "arc" to arc?.takeIf { station == ARC }?.let { mapOf("bpm" to Math.round(it.target()).toInt(), "minutes" to it.minutes, "played" to it.played) },
     ) + player.engine.status()
   }
