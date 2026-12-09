@@ -20,3 +20,15 @@ export function readHidden(): Set<string> {
 }
 
 export const saveHidden = (h: ReadonlySet<string>): void => localStorage.setItem("saics.notAgain", JSON.stringify([...h]));
+
+/** The hidden songs, one track each (its original when it has one), in library order; songs gone from the library left out. */
+export function hiddenSongs<T extends { file: string; group: string; version: string }>(tracks: readonly T[], hidden: ReadonlySet<string>): T[] {
+  const pick = new Map<string, T>();
+  for (const t of tracks) {
+    const k = songKey(t);
+    if (!hidden.has(k)) continue;
+    const had = pick.get(k);
+    if (!had || (t.version === "original" && had.version !== "original")) pick.set(k, t);
+  }
+  return [...pick.values()].sort((x, y) => tracks.indexOf(x) - tracks.indexOf(y));
+}

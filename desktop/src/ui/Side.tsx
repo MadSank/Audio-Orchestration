@@ -4,6 +4,7 @@ import { ARC, JUKEBOX, STATIONS, VERSUS, type Player } from "../audio/player";
 import type { PortalGraph } from "../core/mixWalk";
 import { Keys } from "./Keys";
 import { LENGTH_TOOLS, LengthPanel } from "./Length";
+import { hiddenSongs } from "../core/hidden";
 import { mostPlayed } from "../core/plays";
 import { displayName, versionLabel } from "./names";
 import { Plan } from "./Plan";
@@ -76,7 +77,7 @@ function Settings({ lengthTools, onLengthTools }: { lengthTools: boolean; onLeng
 
 function Crate({ player, tracks, current, experiments }: { player: Player; tracks: Track[]; current: Track | null; experiments: boolean }) {
   const [q, setQ] = useState("");
-  const [recent, setRecent] = useState<"just" | "most" | null>(null);
+  const [recent, setRecent] = useState<"just" | "most" | "hidden" | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const groups = useMemo(() => groupTracks(tracks), [tracks]);
   const shown = useMemo(() => {
@@ -100,11 +101,15 @@ function Crate({ player, tracks, current, experiments }: { player: Player; track
             <button className={`word${recent === "most" ? " on" : ""}`} onClick={() => setRecent(recent === "most" ? null : "most")} aria-pressed={recent === "most"} title="New: the 15 songs you played most on this PC">
               Most played
             </button>
+            <button className={`word${recent === "hidden" ? " on" : ""}`} onClick={() => setRecent(recent === "hidden" ? null : "hidden")} aria-pressed={recent === "hidden"} title="New: the songs you marked Not again; bring any of them back">
+              Hidden
+            </button>
           </>
         ) : null}
       </div>
       {experiments && recent === "just" ? <JustPlayed player={player} tracks={tracks} /> : null}
       {experiments && recent === "most" ? <MostPlayed player={player} tracks={tracks} /> : null}
+      {experiments && recent === "hidden" ? <HiddenSongs player={player} tracks={tracks} /> : null}
       <label className="search">
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="6" fill="none" stroke="var(--vermilion)" strokeWidth="2" />
@@ -223,6 +228,27 @@ function MostPlayed({ player, tracks }: { player: Player; tracks: Track[] }) {
             <span>
               <div className="row-title">{name.title}</div>
               <div className="row-note">{[name.artist, n === 1 ? "1 play" : `${n} plays`].filter(Boolean).join(", ")}</div>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Not again's list (Round 4 experiment): the hidden songs; a tap brings one back to stations and the walk. */
+function HiddenSongs({ player, tracks }: { player: Player; tracks: Track[] }) {
+  const rows = hiddenSongs(tracks, player.notAgainSongs);
+  if (!rows.length) return <p className="mono">Nothing hidden. "Not again" on Now Playing hides a song.</p>;
+  return (
+    <div className="just-played">
+      {rows.map((t) => {
+        const name = displayName(t.title);
+        return (
+          <button key={t.file} className="row" onClick={() => player.toggleNotAgain(t)} title="Let stations and the walk play this song again">
+            <span>
+              <div className="row-title">{name.title}</div>
+              <div className="row-note">{[name.artist, "Bring back"].filter(Boolean).join(", ")}</div>
             </span>
           </button>
         );
