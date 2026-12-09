@@ -947,7 +947,7 @@ class PlaybackService : MediaLibraryService() {
     (map["tts"] as? Boolean)?.let { feedback.speech = it }
     (map["earcons"] as? Boolean)?.let { feedback.earcons = it }
     (map["announceTitles"] as? Boolean)?.let { announceTitles = it }
-    (map["experiments"] as? Boolean)?.let { experiments = it; emitState() }
+    (map["experiments"] as? Boolean)?.let { experiments = it; session?.notifyChildrenChanged("root", STATIONS.size, null); emitState() } // Android Auto: the station list changed
     (map["multiWindowMs"] as? Number)?.let { buttons.multiWindowMs = it.toLong().coerceIn(200, 2000) }
     (map["tripleWindowMs"] as? Number)?.let { buttons.tripleWindowMs = it.toLong().coerceIn(300, 3000) }
     saveSettings()
