@@ -32,7 +32,7 @@ export function Side({ player, tracks, graph, current, tab, onTab, lyrics, lengt
         ))}
       </nav>
       <div className="side-body">
-        {shown === "crate" ? <Crate player={player} tracks={tracks} current={current} /> : null}
+        {shown === "crate" ? <Crate player={player} tracks={tracks} current={current} experiments={lengthTools} /> : null}
         {shown === "stations" ? <Stations player={player} tracks={tracks} graph={graph} experiments={lengthTools} /> : null}
         {shown === "lyrics" ? <div className="side-tool">{lyrics}</div> : null}
         {shown === "length" ? <div className="side-tool"><LengthPanel player={player} /></div> : null}
@@ -73,8 +73,9 @@ function Settings({ lengthTools, onLengthTools }: { lengthTools: boolean; onLeng
   );
 }
 
-function Crate({ player, tracks, current }: { player: Player; tracks: Track[]; current: Track | null }) {
+function Crate({ player, tracks, current, experiments }: { player: Player; tracks: Track[]; current: Track | null; experiments: boolean }) {
   const [q, setQ] = useState("");
+  const [recent, setRecent] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const groups = useMemo(() => groupTracks(tracks), [tracks]);
   const shown = useMemo(() => {
@@ -90,7 +91,13 @@ function Crate({ player, tracks, current }: { player: Player; tracks: Track[]; c
           title={player.shuffle ? "Shuffle on: songs follow each other through portals, in a random order (S)" : "In order: the crate's order, each song played whole (S)"}>
           {player.shuffle ? "Shuffle" : "In order"}
         </button>
+        {experiments ? (
+          <button className={`word${recent ? " on" : ""}`} onClick={() => setRecent(!recent)} aria-pressed={recent} title="New: the last 20 songs you heard, newest first">
+            Just played
+          </button>
+        ) : null}
       </div>
+      {experiments && recent ? <JustPlayed player={player} tracks={tracks} /> : null}
       <label className="search">
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="6" fill="none" stroke="var(--vermilion)" strokeWidth="2" />
@@ -156,4 +163,34 @@ function Stations({ player, tracks, graph, experiments }: { player: Player; trac
       ) : null}
     </div>
   );
+}
+
+/** Just played (Round 4 experiment): the last songs heard, newest first; a tap plays one again. */
+function JustPlayed({ player, tracks }: { player: Player; tracks: Track[] }) {
+  const byFile = useMemo(() => new Map(tracks.map((t) => [t.file, t])), [tracks]);
+  const rows = player.justPlayed.map((h) => ({ h, t: byFile.get(h.file) })).filter((r): r is { h: typeof r.h; t: Track } => !!r.t);
+  if (!rows.length) return <p className="mono">Nothing yet: a song joins after 30 s.</p>;
+  return (
+    <div className="just-played">
+      {rows.map(({ h, t }) => {
+        const n = displayName(t.title);
+        return (
+          <button key={h.file} className="row" onClick={() => player.playTrack(t)}>
+            <span>
+              <div className="row-title">{n.title}</div>
+              <div className="row-note">{[n.artist, versionLabel(t.version), ago(h.at)].filter(Boolean).join(", ")}</div>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ago(at: number): string {
+  const m = Math.round((Date.now() - at) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const hrs = Math.round(m / 60);
+  return hrs < 24 ? `${hrs} h ago` : `${Math.round(hrs / 24)} d ago`;
 }

@@ -12,6 +12,7 @@ import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLe
 import { perSide, sides, versusBlocked, versusQueue } from "../core/versus";
 import { arcBpm, arcPool } from "../core/arc";
 import { notAgain, readHidden, saveHidden, songKey } from "../core/hidden";
+import { heard, readHeard, type Heard } from "../core/history";
 import { inOrder, pickedFirst, placeOf } from "../core/picked";
 import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
@@ -127,6 +128,8 @@ export class Player {
   liked = readLiked();
   /** Not again (Round 4 experiment): songs (by group) kept out of every station and the walk. */
   notAgainSongs = readHidden();
+  /** Just played (Round 4 experiment): the last songs heard, newest first. */
+  justPlayed: Heard[] = readHeard(localStorage.getItem("saics.heard"));
   /** On: a station walks through portals in a shuffled order. Off ("In order"): the crate's order, each song whole. */
   shuffle = localStorage.getItem("saics.shuffle") !== "false";
   /** Speed (core/speed.ts): not saved, every visit starts at Normal. A change waits for a seam already on its way. */
@@ -1170,6 +1173,8 @@ export class Player {
     const key = this.counter.add(L.track.group || L.track.file, dt * (this.live?.rate ?? 1), L.buffer.duration);
     if (!key) return;
     this.playCounts = nextPlays(this.playCounts, key);
+    this.justPlayed = heard(this.justPlayed, { file: L.track.file, at: Date.now() });
+    localStorage.setItem("saics.heard", JSON.stringify(this.justPlayed));
     localStorage.setItem("saics.plays", JSON.stringify(this.playCounts));
   }
 
