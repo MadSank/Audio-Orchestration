@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { groupTracks, type Track } from "../audio/library";
-import { JUKEBOX, STATIONS, VERSUS, type Player } from "../audio/player";
+import { ARC, JUKEBOX, STATIONS, VERSUS, type Player } from "../audio/player";
 import type { PortalGraph } from "../core/mixWalk";
 import { Keys } from "./Keys";
 import { LENGTH_TOOLS, LengthPanel } from "./Length";
@@ -33,7 +33,7 @@ export function Side({ player, tracks, graph, current, tab, onTab, lyrics, lengt
       </nav>
       <div className="side-body">
         {shown === "crate" ? <Crate player={player} tracks={tracks} current={current} /> : null}
-        {shown === "stations" ? <Stations player={player} tracks={tracks} graph={graph} /> : null}
+        {shown === "stations" ? <Stations player={player} tracks={tracks} graph={graph} experiments={lengthTools} /> : null}
         {shown === "lyrics" ? <div className="side-tool">{lyrics}</div> : null}
         {shown === "length" ? <div className="side-tool"><LengthPanel player={player} /></div> : null}
         {shown === "keys" ? <Settings lengthTools={lengthTools} onLengthTools={onLengthTools} /> : null}
@@ -67,7 +67,7 @@ function Settings({ lengthTools, onLengthTools }: { lengthTools: boolean; onLeng
             onLengthTools(e.currentTarget.checked);
           }}
         />
-        New: song length. Fit a song to a length and save it, or have it end on time.
+        New: experiments. Fit a song to a length and save it, have it end on time, and the Tempo arc station.
       </label>
     </div>
   );
@@ -130,21 +130,30 @@ function Crate({ player, tracks, current }: { player: Player; tracks: Track[]; c
   );
 }
 
-function Stations({ player, tracks, graph }: { player: Player; tracks: Track[]; graph: PortalGraph | null }) {
+function Stations({ player, tracks, graph, experiments }: { player: Player; tracks: Track[]; graph: PortalGraph | null; experiments: boolean }) {
   const s = player.state();
   const [planning, setPlanning] = useState(false);
+  const [arc, setArc] = useState(false);
   const [versus, setVersus] = useState(false);
   if (versus) return <Versus player={player} tracks={tracks} onClose={() => setVersus(false)} />;
   if (planning) return <Plan player={player} tracks={tracks} graph={graph} onClose={() => setPlanning(false)} />;
   return (
     <div className="stations">
       <p className="mono">EVERY SONG, ONE LONG WALK THROUGH PORTALS · THE JUKEBOX PLAYS YOUR PINNED SONGS IN THEIR TURN</p>
-      {STATIONS.map((name, i) => (
-        <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => (i === JUKEBOX ? setPlanning(true) : i === VERSUS ? setVersus(true) : player.startStation(i))}
-          disabled={i === JUKEBOX && !graph}>
+      {STATIONS.map((name, i) => i === ARC && !experiments ? null : (
+        <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => (i === JUKEBOX ? setPlanning(true) : i === VERSUS ? setVersus(true) : i === ARC ? setArc(!arc) : player.startStation(i))}
+          disabled={(i === JUKEBOX || i === ARC) && !graph}>
           {name}
         </button>
       ))}
+      {arc && experiments ? (
+        <p className="arc-lengths">
+          <span>New, Tempo arc: calm, then lively, then calm again, over</span>
+          {[30, 60, 90].map((m) => (
+            <button key={m} className="word" onClick={() => { if (player.startArc(m)) setArc(false); }}>{m} min</button>
+          ))}
+        </p>
+      ) : null}
     </div>
   );
 }

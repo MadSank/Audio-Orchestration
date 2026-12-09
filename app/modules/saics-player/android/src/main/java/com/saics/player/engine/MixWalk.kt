@@ -321,7 +321,7 @@ class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(S
   }
 
   private fun cut(kind: String, bar: Int): Move? {
-    val id = fallback?.takeIf { it in graph.tracks && it !in bad && !blocked(it) } ?: pickTarget() ?: return null
+    val id = fallback?.takeIf { it in graph.tracks && it !in bad && !blocked(it) && pool?.contains(it) != false } ?: pickTarget() ?: return null // the pool may have moved
     return Move(kind, id, graph.tracks.getValue(id).entries.first(), bar, "cut")
   }
 

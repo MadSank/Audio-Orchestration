@@ -10,6 +10,7 @@ import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
 import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
 import { perSide, sides, versusBlocked, versusQueue } from "../core/versus";
+import { arcBpm, arcPool } from "../core/arc";
 import { inOrder, pickedFirst, placeOf } from "../core/picked";
 import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
@@ -25,8 +26,9 @@ const SEAM_S = 0.03; // render.py's 30 ms seam crossfade, centred on the downbea
 const SWITCH_S = 0.05; // a song picked by hand, a version, a cut
 const MAX_BOOST_DB = 10;
 const KEEP_DECODED = 4; // whole songs in memory (about 90 MB each as float audio)
-export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist"] as const;
+export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc"] as const;
 export const JUKEBOX = 3; // the Planned Jukebox: pinned songs, bridges planned between them
+export const ARC = 5; // Tempo arc (Round 4 experiment): calm, a peak, calm again (core/arc.ts)
 export const VERSUS = 4; // Artist vs Artist: two artists' songs, never the same artist twice in a row (core/versus.ts)
 
 interface Loaded {
@@ -83,6 +85,7 @@ export interface PlayerState {
   shuffle: boolean; // off: the crate's order, each song whole
   versus: { a: string; b: string } | null; // Artist vs Artist's two names, while it plays
   speed: { name: string; rate: number };
+  arc: { bpm: number; minutes: number; played: number } | null; // Tempo arc, while it plays: the tempo it aims at now
 }
 
 const dbToGain = (db: number) => 10 ** (Math.max(-30, Math.min(MAX_BOOST_DB, db)) / 20);
@@ -220,6 +223,38 @@ export class Player {
     return true;
   }
 
+  /** Tempo arc: its length, the seconds heard so far, its tempo range, and the target its pool was made for. */
+  private arc: { minutes: number; played: number; lo: number; hi: number; poolAt: number } | null = null;
+
+  private get inArc(): boolean {
+    return this.stationIndex === ARC && !!this.arc && !this.jukeOn;
+  }
+
+  private arcTarget(): number {
+    const a = this.arc!;
+    return arcBpm(a.played, a.minutes * 60, a.lo, a.hi);
+  }
+
+  /** The library's tempos, analysed songs only (the graph has them). */
+  private tempos(): { id: string; bpm: number }[] {
+    const g = this.lib?.graph;
+    return g ? this.lib!.tracks.filter((t) => t.id && (g.get(t.id)?.bpm ?? 0) > 0).map((t) => ({ id: t.id, bpm: g.get(t.id)!.bpm })) : [];
+  }
+
+  /**
+   * Tempo arc (Round 4 experiment): over `minutes`, from the library's calm end to its lively end
+   * and back. The walk keeps its portals; its pool is the songs nearest the tempo the arc is at.
+   * False without analysed tempos.
+   */
+  startArc(minutes: number): boolean {
+    const bpms = this.tempos().map((t) => t.bpm).sort((x, y) => x - y);
+    if (bpms.length < 4) return false;
+    const at = (q: number) => bpms[Math.min(bpms.length - 1, Math.floor(q * bpms.length))];
+    this.arc = { minutes, played: 0, lo: at(0.2), hi: at(0.8), poolAt: 0 };
+    this.startStation(ARC);
+    return true;
+  }
+
   private get inVersus(): boolean {
     return this.stationIndex === VERSUS && !!this.versus && !this.jukeOn;
   }
@@ -295,6 +330,7 @@ export class Player {
       shuffle: this.shuffle,
       versus: this.inVersus && this.versus ? { a: this.versus.a, b: this.versus.b } : null,
       speed: SPEEDS[this.wantSpeed ?? this.speedIndex],
+      arc: this.inArc && this.arc ? { bpm: Math.round(this.arcTarget()), minutes: this.arc.minutes, played: this.arc.played } : null,
       jukebox: this.jukeOn && this.juke ? { slot: this.juke.slot, done: this.juke.done, completions: this.juke.completions, plan: this.juke.plan } : null,
     };
   }
@@ -708,6 +744,14 @@ export class Player {
   /** A station's songs: Slowed, Liked or all, analysed ones only when there are any. */
   private stationPool(i: number, analysedOnly = true): Track[] {
     const all = this.lib!.tracks;
+    if (i === ARC) {
+      if (!this.arc) return [];
+      const target = this.arcTarget();
+      this.arc.poolAt = target;
+      const ids = arcPool(this.tempos(), target, ARC_POOL);
+      const near = all.filter((t) => ids.has(t.id));
+      return near.length ? near : all.filter((t) => t.id);
+    }
     if (i === VERSUS) {
       const v = this.versusSides();
       if (!v) return [];
@@ -723,13 +767,14 @@ export class Player {
   startStation(i: number, picked?: Track): void {
     if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
     if (i === VERSUS && !this.versus) return; // it starts from its two names (startVersus)
+    if (i === ARC && !this.arc) return; // it starts from its length (startArc)
     const pool = this.stationPool(i);
     const queue = this.stationQueue(i, pool, picked);
     if (!queue.length) return;
     this.queue = queue;
     this.index = 0;
     this.stationIndex = i;
-    this.mixOn = this.shuffle;
+    this.mixOn = this.shuffle || this.stationIndex === ARC; // the Tempo arc always walks: an arc has no order
     this.leaveJukebox();
     if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
     void this.startNow(queue[0]);
@@ -771,7 +816,7 @@ export class Player {
       if (this.pending && this.pending.why !== "jump") this.cancelPending(); // a song change on its way was the other mode's
       this.queue = this.stationQueue(this.stationIndex, this.stationPool(this.stationIndex), L.track);
       this.index = 0;
-      this.mixOn = this.shuffle;
+      this.mixOn = this.shuffle || this.stationIndex === ARC; // the Tempo arc always walks: an arc has no order
       this.plan = null;
       this.reenter(L.barT ? Math.max(0, barAt(L.barT, this.position())) : 0);
     }
@@ -1106,6 +1151,11 @@ export class Player {
     this.heardAt = now;
     const L = this.live?.loaded;
     if (!L || !this.playing || dt <= 0) return;
+    if (this.inArc && this.arc) {
+      this.arc.played += dt; // wall time: the ride's length is a length of time
+      // The pool follows the arc: renewed when the target has moved 2 BPM.
+      if (Math.abs(this.arcTarget() - this.arc.poolAt) >= 2 && this.mix) this.mix.pool = new Set(this.stationPool(ARC).map((t) => t.id));
+    }
     const key = this.counter.add(L.track.group || L.track.file, dt * (this.live?.rate ?? 1), L.buffer.duration);
     if (!key) return;
     this.playCounts = nextPlays(this.playCounts, key);
@@ -1173,3 +1223,5 @@ function silentWav(): string {
   new Uint8Array(b.buffer).forEach((x) => (s += String.fromCharCode(x)));
   return `data:audio/wav;base64,${btoa(s)}`;
 }
+
+const ARC_POOL = 12; // Tempo arc: the walk's pool, at least this many songs near the target

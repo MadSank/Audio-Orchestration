@@ -230,4 +230,17 @@ class MixWalkTest {
     w.go(g, "a1") // b1, the only other-side song, is in the no-repeat window
     assertEquals("b1", w.playUntilLeave()!!.to)
   }
+
+  /** The pool can change while a song plays (setMix): the stored fallback keeps to the new one. */
+  @Test fun aCutKeepsToThePoolAsItIsNow() {
+    for (seed in 1..20) {
+      val g = graph(track("a"), track("b"), track("c"))
+      val w = MixWalk(g, Random(seed))
+      w.pool = setOf("a", "b", "c")
+      w.go(g, "a")
+      val other = if (w.fallback == "b") "c" else "b"
+      w.pool = setOf("a", other)
+      assertEquals("seed $seed", other, w.newSong(4)?.to)
+    }
+  }
 }

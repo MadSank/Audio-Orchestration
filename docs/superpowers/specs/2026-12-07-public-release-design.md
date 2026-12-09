@@ -116,3 +116,12 @@ Rulings (the owner is asleep; each can be undone):
 - Exact DSP algorithms.
 - The on-device model choice, after a licence check.
 - UI details, which follow the existing daylight room design.
+
+### Round 4: experiments (owner, 2026-12-09: "find more features that might be useful … implement them in an experimental build; don't stop working until I say status")
+
+Rules: each one sits behind the "New" toggle on the website (off by default) and, on the phone, stays off the helmet map unless it is a ride feature with a free gesture. Tests first, committed on `v6`, nothing pushed. Candidates, from what SAICS already has (portal graph with tempo and key, the walk, the planner):
+- **Tempo arc** (ride arc): a station that starts calm, builds to a peak and winds down over a chosen length (30, 60 or 90 min). The walk's pool is a tempo window that follows the arc, so it keeps portal seams.
+- **Not again**: hide a song from every station (it stays in the Crate), both apps.
+- **End on time on the phone**: set on screen before a ride, landing on the song's real ending.
+
+- [x] **R28 Website: Tempo arc** (core/arc.ts, a station behind the toggle, a muted browser check). *2026-12-09:* `core/arc.ts`: the target tempo climbs over the first 40 % of the length, holds the peak to 70 %, then winds down; the range is the library's 20th to 80th percentile tempo. The pool is the 12 songs nearest the target (or more, everything within 6 BPM), with half and double time counting as the same pace (the beat tracker reads some songs at half time). The pool is renewed whenever the target has moved 2 BPM, counted in listening time. A sixth station, shown only with the "New" toggle (now labelled "New: experiments"), with 30, 60 or 90 min, and "Tempo arc · 136 BPM · 12 of 30 min" in the status line. Ruling: the arc always walks, even with Shuffle off (an arc has no order; found in the browser, where Shuffle off made Next follow the queue built at the start). A bug found test-first, on both apps: the walk's stored fallback was checked against "unplayable" and the artist rule but not the pool, so after the pool moved, a cut could go to a song outside it (the phone hits this when Shuffle changes the pool mid-song). Browser, muted: on your library 94 → 136 BPM; with the clock moved to 12 min, four Next ×2 landed in the pool (130–136 BPM). 4 arc tests, 1 more engine test (110), 200 desktop tests, build check, `tsc`.

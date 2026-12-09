@@ -354,7 +354,7 @@ export class MixWalk {
 
   private cut(kind: string, bar: number): Move | null {
     const f = this.fallback;
-    const id = f && this.graph.has(f) && !this.bad.has(f) && !this.blocked(f) ? f : this.pickTarget();
+    const id = f && this.graph.has(f) && !this.bad.has(f) && !this.blocked(f) && (!this.pool || this.pool.has(f)) ? f : this.pickTarget(); // the pool may have moved (Tempo arc)
     if (!id) return null;
     return move(kind, id, this.graph.get(id)!.entries[0], bar, "cut");
   }

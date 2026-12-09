@@ -175,6 +175,9 @@ button { font: inherit; color: inherit; }
 .lyric-lock { margin: 0; font-size: 14px; align-self: flex-start; }
 .crate-modes { display: flex; gap: 22px; margin: 4px 0 10px; }
 .crate-modes .word { font-size: 18px; }
+.arc-lengths { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin: 4px 0 10px; color: var(--paper-dim); }
+.arc-lengths span { flex-basis: 100%; }
+.arc-lengths .word { font-size: 18px; }
 .versus { display: flex; flex-direction: column; gap: 10px; }
 .versus-side { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .versus-side input {
