@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
-import SaicsPlayer, { type Analysis, type JustPlayedRow, type PortalGroup, readingNote, type Track } from "../../modules/saics-player";
+import SaicsPlayer, { type Analysis, type JustPlayedRow, type MostPlayedRow, type PortalGroup, readingNote, type Track } from "../../modules/saics-player";
 import { artistLine, displayName, versionLabel } from "../names";
 import { keyColor, MiniRecord, Mono, Narrow, Serif, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
@@ -28,6 +28,7 @@ export default function Crate() {
   const [open, setOpen] = useState<string | null>(null);
   const [portals, setPortals] = useState<PortalGroup[]>([]);
   const [recent, setRecent] = useState<JustPlayedRow[] | null>(null);
+  const [most, setMost] = useState<MostPlayedRow[] | null>(null);
   const a = state?.analysis;
   const left = a ? a.queue.length + (a.current ? 1 : 0) : 0;
   const reading = left ? `READING ON THE PHONE · ${left} LEFT${a?.current ? ` · ${Math.round(a.progress * 100)}% OF THIS ONE` : ""}` : null;
@@ -71,7 +72,11 @@ export default function Crate() {
           <View style={{ flexDirection: "row", gap: 18 }}>
             {state?.experiments ? (
               <Word label="Just played" size={17} on={!!recent} accessibilityHint="New: the last 20 songs you heard, newest first"
-                onPress={() => (recent ? setRecent(null) : SaicsPlayer.getJustPlayed().then(setRecent).catch(() => {}))} />
+                onPress={() => (recent ? setRecent(null) : SaicsPlayer.getJustPlayed().then((r) => { setMost(null); setRecent(r); }).catch(() => {}))} />
+            ) : null}
+            {state?.experiments ? (
+              <Word label="Most played" size={17} on={!!most} accessibilityHint="New: the 15 songs you played most"
+                onPress={() => (most ? setMost(null) : SaicsPlayer.getMostPlayed().then((r) => { setRecent(null); setMost(r); }).catch(() => {}))} />
             ) : null}
             <Word label="Groups" size={17} onPress={() => router.push("/groups")} />
           </View>
@@ -79,6 +84,7 @@ export default function Crate() {
         <Mono>{loading ? "LOADING…" : `${groups.length} SONGS · ${tracks.length} VERSIONS`}</Mono>
         {reading ? <Mono c={color.vermilion}>{reading}</Mono> : null}
         {recent ? <JustPlayed rows={recent} /> : null}
+        {most ? <MostPlayed rows={most} /> : null}
         <View style={s.search}>
           <Svg width={20} height={20} viewBox="0 0 20 20">
             <Circle cx={8.5} cy={8.5} r={6} fill="none" stroke={color.vermilion} strokeWidth={2} />
@@ -184,4 +190,23 @@ function ago(at: number): string {
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+}
+
+/** Most played (Round 4 experiment): the 15 songs played most; a tap plays one. */
+function MostPlayed({ rows }: { rows: MostPlayedRow[] }) {
+  if (!rows.length) return <Mono style={{ marginTop: 10 }}>Nothing yet: a song counts after 30 s.</Mono>;
+  return (
+    <View style={{ marginTop: 10 }}>
+      {rows.map((r) => {
+        const n = displayName(r.title);
+        return (
+          <Pressable key={r.uri} accessibilityRole="button" onPress={() => SaicsPlayer.playTrack(r.uri)}
+            style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+            <Narrow numberOfLines={1}>{n.title}</Narrow>
+            <Mono>{[n.artist, r.plays === 1 ? "1 play" : String(r.plays) + " plays"].filter(Boolean).join(", ")}</Mono>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }

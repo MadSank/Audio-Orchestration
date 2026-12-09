@@ -170,6 +170,8 @@ export interface ButtonEvent {
 
 /** Just played (experiment): a song heard, and when (epoch ms). */
 export type JustPlayedRow = { uri: string; title: string; version: string; at: number };
+/** Most played (experiment): a song and how often it was played. */
+export type MostPlayedRow = { uri: string; title: string; version: string; plays: number };
 
 export interface PlayerSettings {
   tts: boolean;
@@ -209,6 +211,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   startArc(minutes: number): Promise<boolean>;
   /** Just played (experiment): the last songs heard, newest first. */
   getJustPlayed(): Promise<JustPlayedRow[]>;
+  /** Most played (experiment): the 15 songs played most, with the count. */
+  getMostPlayed(): Promise<MostPlayedRow[]>;
   /** Switch to this version of the playing song on the next bar. */
   pickVersion(uri: string): Promise<void>;
   /** Skip the portal shown on Now Playing and keep the current song. */

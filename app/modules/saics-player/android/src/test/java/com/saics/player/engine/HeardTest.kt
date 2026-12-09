@@ -20,4 +20,10 @@ class HeardTest {
     assertEquals(true, Heard.counts(30.0, 200.0))
     assertEquals(true, Heard.counts(10.0, 20.0))
   }
+
+  @Test fun mostPlayedMostFirstTiesByKeyNoneAtZero() {
+    val plays = mapOf("b" to 3, "a" to 3, "c" to 5, "d" to 1, "z" to 0)
+    assertEquals(listOf("c" to 5, "a" to 3, "b" to 3), Heard.most(plays, 3))
+    assertEquals(listOf("c", "a", "b", "d"), Heard.most(plays, 10).map { it.first })
+  }
 }

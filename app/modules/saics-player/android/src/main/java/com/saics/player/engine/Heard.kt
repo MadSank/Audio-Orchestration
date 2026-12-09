@@ -11,4 +11,8 @@ object Heard {
 
   /** A song counts as heard after 30 s, or half its length when that's shorter (desktop core/plays.ts). */
   fun counts(heardS: Double, durationS: Double): Boolean = heardS >= minOf(30.0, durationS / 2)
+
+  /** Most played: the `n` songs played most, most first, ties by key; none played 0 times (desktop core/plays.ts). */
+  fun most(plays: Map<String, Int>, n: Int): List<Pair<String, Int>> =
+    plays.entries.filter { it.value > 0 }.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).take(n).map { it.key to it.value }
 }

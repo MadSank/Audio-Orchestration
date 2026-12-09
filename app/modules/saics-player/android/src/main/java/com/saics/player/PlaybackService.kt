@@ -371,8 +371,20 @@ class PlaybackService : MediaLibraryService() {
     if (heardDone || !Heard.counts(heardS, dur)) return
     heardDone = true
     justPlayed = Heard.add(justPlayed, Heard.Entry(t.uri, System.currentTimeMillis()))
+    val key = t.group.ifEmpty { t.uri } // Most played counts by song, as the website does
+    plays = plays + (key to (plays[key] ?: 0) + 1)
+    prefs.edit().putString("plays", JSONObject(plays as Map<*, *>).toString()).apply()
     prefs.edit().putString("heard", JSONArray(justPlayed.map { JSONObject().put("uri", it.uri).put("at", it.at) }).toString()).apply()
   }
+
+  /** Most played: plays per song (group, or the song's own uri). */
+  private var plays: Map<String, Int> = emptyMap()
+
+  /** The 15 songs played most, as the song's original (or the version counted), with the count. */
+  fun mostPlayedList(): List<Map<String, Any?>> = Heard.most(plays, 40).mapNotNull { (k, n) ->
+    val vs = library.filter { it.group.ifEmpty { it.uri } == k }
+    (vs.firstOrNull { it.version == "original" } ?: vs.firstOrNull())?.let { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version, "plays" to n) }
+  }.take(15)
 
   /** The list for the app: the songs still in the library, with their names. */
   fun justPlayedList(): List<Map<String, Any?>> = justPlayed.mapNotNull { e ->
@@ -380,6 +392,12 @@ class PlaybackService : MediaLibraryService() {
   }
 
   private fun loadHeard() {
+    plays = try {
+      val o = JSONObject(prefs.getString("plays", "{}") ?: "{}")
+      o.keys().asSequence().associateWith { o.optInt(it) }
+    } catch (e: Exception) {
+      emptyMap()
+    }
     justPlayed = try {
       val a = JSONArray(prefs.getString("heard", "[]") ?: "[]")
       (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> o.optString("uri").takeIf { it.isNotEmpty() }?.let { Heard.Entry(it, o.optLong("at")) } } }
