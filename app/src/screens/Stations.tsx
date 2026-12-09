@@ -20,12 +20,15 @@ const STOPS: Stop[] = [
   { name: "Artist vs Artist", line: "Two artists, their songs taking turns", index: 5 },
   { name: "Tempo arc", line: "New: calm, a peak, calm again over an hour", index: 6 },
   { name: "More like this", line: "New: songs like the one playing, in key and tempo", index: 7 },
+  { name: "Rarely played", line: "New: the songs you have played least on this phone", index: 8 },
   { name: "Shuffle", line: "On: a walk through portals. Off: in order, each song whole", index: -2 },
   { name: "Forever", line: "Stay in this song, and loop it seamlessly", index: -1 },
 ];
 const STEP = 26; // degrees between names on the rim
 const ARC_STOP = 6; // Tempo arc: on the rim only with the experiments setting on
 const LIKE_STOP = 7; // More like this: the same
+const RARE_STOP = 8; // Rarely played: the same
+const EXPERIMENT_STOPS = [ARC_STOP, LIKE_STOP, RARE_STOP];
 
 /** A stop's angle on the rim for this rotation, wrapped so that the names go round for ever. */
 const wrap = (deg: number, span: number) => ((((deg + span / 2) % span) + span) % span) - span / 2;
@@ -51,7 +54,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   const R = 300 * k;
 
   const stationIndex = state?.stationIndex ?? 0;
-  const stops = useMemo(() => STOPS.filter((x) => (x.index !== ARC_STOP && x.index !== LIKE_STOP) || !!state?.experiments || stationIndex === x.index), [state?.experiments, stationIndex]); // kept while it plays
+  const stops = useMemo(() => STOPS.filter((x) => !EXPERIMENT_STOPS.includes(x.index) || !!state?.experiments || stationIndex === x.index), [state?.experiments, stationIndex]); // kept while it plays
   const SPAN = STEP * stops.length;
   const pos = Math.max(0, stops.findIndex((x) => x.index === stationIndex)); // where the station sits on the rim (stops can be hidden)
   const rotation = useRef(new Animated.Value(-pos * STEP)).current;

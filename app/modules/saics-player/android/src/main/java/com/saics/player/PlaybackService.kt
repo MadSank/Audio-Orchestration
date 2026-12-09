@@ -299,6 +299,7 @@ class PlaybackService : MediaLibraryService() {
       if (versusPool().isEmpty()) add(VERSUS)
       if (!experiments || arcRange() == null) add(ARC) // Tempo arc: an experiment, and it needs analysed tempos
       if (!experiments || likeSeedHere() == null) add(LIKE) // More like this: an experiment, from an analysed song playing
+      if (!experiments) add(RARE) // Rarely played: an experiment
     }
     val next = HelmetMap.nextStation(station, STATIONS.size, off)
     when (next) {
@@ -617,6 +618,17 @@ class PlaybackService : MediaLibraryService() {
   private fun notAgain(pool: List<Track>) = NotAgain.filter(pool, hidden) { NotAgain.key(it.uri, it.group) }
 
   private fun stationPoolAll(index: Int): List<Track> {
+    if (index == RARE) { // the least-played third of the songs (at least 12); ties (never played) fall at random
+      val songs = library.filter { it.trackId.isNotEmpty() || !shuffle }.ifEmpty { library }.filterNot { "lofi vhs" in it.file.lowercase() }
+      val key = { t: Track -> t.group.ifEmpty { t.uri } }
+      val keys = songs.map(key).distinct()
+      val drawn = rareOrder ?: keys.shuffled().also { rareOrder = it }
+      val here = keys.toSet()
+      val seen = drawn.toSet()
+      val order = drawn.filter { it in here } + keys.filterNot { it in seen } // songs added since: last
+      val rare = Heard.rare(order, plays, 0.34, 12)
+      return songs.filter { key(it) in rare }
+    }
     if (index == LIKE) return likePool().let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } }
     if (index == ARC) return arcPool().let { songs -> songs.filterNot { "lofi vhs" in it.file.lowercase() }.ifEmpty { songs } } // pickable, never walked
     if (index == VERSUS) { // side by side: an artist with no analysed song yet keeps every song
@@ -719,8 +731,12 @@ class PlaybackService : MediaLibraryService() {
   }
 
   /** Builds the station's queue (two-stage shuffle: one version per song group) and plays. */
+  /** Rarely played: the random order its ties fall in, drawn once per start so the pool holds still while it plays. */
+  private var rareOrder: List<String>? = null
+
   fun startStation(index: Int, announce: Boolean, picked: Track? = null) {
     upNext = null
+    if (index == RARE) rareOrder = null // a new draw
     if (index == JUKEBOX) {
       try {
         startJukebox(jukeboxPins, jukeboxCompletions, announce)
@@ -823,6 +839,7 @@ class PlaybackService : MediaLibraryService() {
   private fun resumeStation() {
     if (station == VERSUS && versusPool().isEmpty()) station = 0 // a side has left the library
     if (station == ARC && (arc == null || !experiments)) station = 0 // no arc to resume, or experiments switched off
+    if (station == RARE && !experiments) station = 0 // experiments switched off
     if (station == LIKE && (likeSeed == null || !experiments)) station = 0 // its song isn't kept across a restart
     player.engine.setVersus(if (station == VERSUS) versusSides else null)
     player.engine.setMix(walks(station), stationPool(station).map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = !walks(station))
@@ -1064,13 +1081,14 @@ class PlaybackService : MediaLibraryService() {
       AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
       AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
     )
-    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "More like this")
+    val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "More like this", "Rarely played")
     const val JUKEBOX = 4 // STATIONS index of the Planned Jukebox
     const val VERSUS = 5 // Artist vs Artist
     const val ARC = 6 // Tempo arc (Round 4 experiment)
     const val ARC_POOL = 12 // the walk's pool: at least this many songs near the target
     const val ARC_TICK_MS = 5_000L
     const val LIKE = 7 // More like this (Round 4 experiment)
+    const val RARE = 8 // Rarely played (Round 4 experiment): the songs played least on this phone
     const val LIKE_POOL = 12 // More like this: at least this many songs in the walk's pool
     const val ARC_RING_MINUTES = 60 // from the helmet's station ring
 

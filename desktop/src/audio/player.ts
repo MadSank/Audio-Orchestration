@@ -784,7 +784,12 @@ export class Player {
     if (i === RARE) {
       const songs = analysedOnly && all.some((t) => t.id) ? all.filter((t) => t.id) : all;
       const keys = [...new Set(songs.map((t) => t.group || t.file))];
-      for (let k = keys.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [keys[k], keys[j]] = [keys[j], keys[k]]; } // ties (most songs, never played) fall at random
+      if (!this.rareOrder) { // ties (most songs, never played) fall at random, drawn once per start so the pool holds still
+        this.rareOrder = [...keys];
+        for (let k = keys.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [this.rareOrder[k], this.rareOrder[j]] = [this.rareOrder[j], this.rareOrder[k]]; }
+      }
+      const drawn = new Set(this.rareOrder);
+      keys.splice(0, keys.length, ...this.rareOrder.filter((k) => keys.includes(k)), ...keys.filter((k) => !drawn.has(k)));
       const rare = rarelyPlayed(keys, this.playCounts, 0.34, 12);
       return songs.filter((t) => rare.has(t.group || t.file));
     }
@@ -911,8 +916,12 @@ playNext(t: Track): boolean {
     return true;
   }
 
+  /** Rarely played: the random order its ties fall in, drawn once per start. */
+  private rareOrder: string[] | null = null;
+
   startStation(i: number, picked?: Track): void {
     this.letGoOfUpNext();
+    if (i === RARE) this.rareOrder = null; // a new draw
     if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
     if (i === VERSUS && !this.versus) return; // it starts from its two names (startVersus)
     if (i === ARC && !this.arc) return; // it starts from its length (startArc)

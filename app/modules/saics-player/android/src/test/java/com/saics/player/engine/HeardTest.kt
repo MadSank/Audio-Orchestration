@@ -26,4 +26,12 @@ class HeardTest {
     assertEquals(listOf("c" to 5, "a" to 3, "b" to 3), Heard.most(plays, 3))
     assertEquals(listOf("c", "a", "b", "d"), Heard.most(plays, 10).map { it.first })
   }
+
+  @Test fun rareIsTheLeastPlayedShareAtLeastAMinimum() {
+    val keys = listOf("a", "b", "c", "d", "e", "f")
+    val plays = mapOf("a" to 5, "b" to 0, "c" to 2, "d" to 9, "e" to 1) // f never played
+    assertEquals(setOf("b", "f"), Heard.rare(keys, plays, 0.34, 1))
+    assertEquals(setOf("b", "c", "e", "f"), Heard.rare(keys, plays, 0.34, 4))
+    assertEquals(emptySet<String>(), Heard.rare(emptyList(), plays, 0.3, 12))
+  }
 }

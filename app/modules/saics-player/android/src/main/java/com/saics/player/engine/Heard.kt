@@ -15,4 +15,10 @@ object Heard {
   /** Most played: the `n` songs played most, most first, ties by key; none played 0 times (desktop core/plays.ts). */
   fun most(plays: Map<String, Int>, n: Int): List<Pair<String, Int>> =
     plays.entries.filter { it.value > 0 }.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).take(n).map { it.key to it.value }
+
+  /** Rarely played (Round 4 experiment; desktop rarelyPlayed): the least played `share` of `keys` (never played first, ties in the order given), at least `min`. */
+  fun rare(keys: List<String>, plays: Map<String, Int>, share: Double, min: Int): Set<String> {
+    val n = minOf(keys.size, maxOf(min, Math.round(keys.size * share).toInt()))
+    return keys.sortedBy { plays[it] ?: 0 }.take(n).toSet()
+  }
 }
