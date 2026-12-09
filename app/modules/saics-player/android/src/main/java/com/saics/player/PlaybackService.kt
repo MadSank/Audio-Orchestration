@@ -352,8 +352,8 @@ class PlaybackService : MediaLibraryService() {
 
   // ── Play next (Round 4 experiment; desktop Player.playNext) ────────────────
 
-  /** The song picked to come next, and whether the walk's pool was narrowed to it (else it was queued). */
-  private var upNext: Pair<String, Boolean>? = null
+  /** The songs picked to come next, in order, and whether the walk's pool is narrowed to the first (else they're queued). */
+  private var upNext: Pair<List<String>, Boolean>? = null
 
   /**
    * `uri` comes right after the song playing. In a walk the walk's pool narrows to that one song
@@ -368,26 +368,41 @@ class PlaybackService : MediaLibraryService() {
       t.uri == here.uri -> "That song is playing."
       NotAgain.key(t.uri, t.group) in hidden -> "That song is hidden. Bring it back first."
       walks(station) && t.trackId.isEmpty() -> "Only an analysed song can come next in a walk." // the walk can't reach others
+      upNext?.first?.contains(t.uri) == true -> "That song is already up next."
       else -> null
     }
     if (why != null) {
       feedback.confirm("error", why)
       return false
     }
-    if (walks(station)) {
-      player.engine.setMix(true, setOf(t.trackId), ordered = false)
-      upNext = t.uri to true
+    val walk = walks(station)
+    if (upNext?.second?.let { it != walk } == true) letGoOfUpNext() // Shuffle changed since: start again
+    val picks = (upNext?.first ?: emptyList()) + t.uri
+    if (walk) {
+      if (picks.size == 1) player.engine.setMix(true, setOf(t.trackId), ordered = false)
     } else {
-      val queue = UpNext.insert(stationQueue(station, stationPool(station), here), 0, t) { it.uri }
+      // From the song playing, in the station's order, with every pick in turn after it.
+      var queue = stationQueue(station, stationPool(station), here)
+      picks.forEachIndexed { i, u -> library.firstOrNull { it.uri == u }?.let { p -> queue = UpNext.insert(queue, 0, p, { it.uri }, waiting = i) } }
       player.replaceUpcoming(queue.map { it.toMediaItem() })
-      upNext = t.uri to false
     }
-    feedback.confirm("step", "Next: ${t.title}")
+    upNext = picks to walk
+    feedback.confirm("step", (if (picks.size == 1) "Next: " else "Then: ") + t.title)
     emitState()
     return true
   }
 
-  /** The picked song has come, or the station changed: the walk gets its station's pool back. */
+  /** A pick has come: the walk aims at the next one, or (the last) gets its station's pool back. */
+  private fun upNextArrived() {
+    val (picks, walk) = upNext ?: return
+    val rest = picks.drop(1)
+    if (rest.isEmpty()) return letGoOfUpNext()
+    upNext = rest to walk
+    if (walk) library.firstOrNull { it.uri == rest[0] }?.let { player.engine.setMix(true, setOf(it.trackId), ordered = false) }
+    emitState()
+  }
+
+  /** The picks have all come, or the station changed: the walk gets its station's pool back. */
   private fun letGoOfUpNext() {
     val u = upNext ?: return
     upNext = null
@@ -410,7 +425,7 @@ class PlaybackService : MediaLibraryService() {
     if (!player.isPlaying) return
     val t = currentTrack() ?: return
     if (t.uri != heardUri) {
-      if (upNext?.first == t.uri) letGoOfUpNext() // Play next: it has come
+      if (upNext?.first?.firstOrNull() == t.uri) upNextArrived() // Play next: a pick has come
       heardUri = t.uri
       heardS = 0.0
       heardDone = false
@@ -694,7 +709,7 @@ class PlaybackService : MediaLibraryService() {
       "libraryCount" to library.size, "analysing" to lite.pending, "analysingTitle" to lite.current,
       "analysis" to lite.status(),
       "liked" to (t != null && t.uri in liked),
-      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.let { u -> library.firstOrNull { it.uri == u }?.title },
+      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.firstOrNull()?.let { u -> library.firstOrNull { it.uri == u }?.title }, "upNextMore" to ((upNext?.first?.size ?: 1) - 1).coerceAtLeast(0),
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,

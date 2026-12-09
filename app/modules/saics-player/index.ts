@@ -104,6 +104,8 @@ export interface PlayerState {
   experiments?: boolean;
   /** Play next (experiment): the title of the song picked to come next. */
   upNext?: string | null;
+  /** How many picks wait after it. */
+  upNextMore?: number;
   /** Tempo arc, while it plays: the tempo it aims at now. */
   arc?: { bpm: number; minutes: number; played: number } | null;
   versionIndex: number;

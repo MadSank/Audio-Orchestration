@@ -21,4 +21,9 @@ class UpNextTest {
     assertEquals(q, UpNext.insert(q, 1, "b", key))
     assertEquals(listOf("x"), UpNext.insert(emptyList(), -1, "x", key))
   }
+
+  @Test fun afterThePicksAlreadyWaiting() {
+    assertEquals(listOf("a", "b", "c", "x", "d"), UpNext.insert(q, 1, "x", key, waiting = 1))
+    assertEquals(listOf("a", "b", "c", "d", "x"), UpNext.insert(q, 1, "x", key, waiting = 9))
+  }
 }
