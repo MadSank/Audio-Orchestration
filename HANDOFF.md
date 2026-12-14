@@ -1,0 +1,129 @@
+# SAICS handoff: start here (for a new Claude Code session)
+
+This file brings a new session up to speed, for example one running in the cloud from the
+phone. `CLAUDE.md` is kept on the owner's PC only (it isn't in git), so the rules a session
+needs are repeated below. Last updated 2026-12-15.
+
+## Where things stand
+
+- **Working branch: `v6`.** Everything recent is on `v6`. `main` is older, and `gh-pages`
+  holds the published website and PC app.
+- **The phone app (`app/`)** is the main product: an Android app, installed on the owner's
+  phone, that plays the music library with seamless in-song jumps, DJ-style song-to-song
+  "portals", versions (vinyl, slowed, nightcore…), lyrics, and a planned **Jukebox**.
+- **The engine (`engine/saics`)** runs on the PC. It analyses every song and writes the
+  analysis bundles the app reads.
+- **The website and PC app (`desktop/`)** use the Obi Night look, the same as the phone.
+  The 3D "listening room" redesign was rejected; don't propose room or photographic redesigns.
+
+### Done recently (newest first)
+
+1. **Jukebox plan screen** (`app/src/app/plan.tsx`, `app/src/slots.ts`):
+   - When a song has several versions, you choose which version to pin.
+   - You can tap a pinned song's slot number and type a new slot. If that slot is next to
+     another pin or has already played, the song goes to the nearest slot that works.
+   - Checked on the phone.
+2. **Gemini round 2 for in-song jumps** (`engine/saics/gemini_adaptive.py`):
+   - Gemini rates each jump. If it doesn't give a 5, the landing is nudged ±40 ms, then
+     ±80 ms, and rated again.
+   - Every jump Gemini rated 5 went into owner rating round 8 (272 clips, on the rating
+     page). The owner is rating it now.
+3. **Experiment A, a learned jump-point model** (`engine/saics/lab/learned_jumps.py`):
+   - A self-supervised model that learns each song's bar-to-bar flow. It is lab only:
+     nothing in the app, website or bundles uses it.
+   - First results: AUC 0.71 against the owner's ratings (only 13 bans behind that), and
+     no better than chance against Gemini's.
+   - **Next step:** re-test it on the owner's round 8 ratings once they're done.
+4. **Phone Speed:** Slowed, Sped up and Nightcore scale with each song's tempo, and only
+   the names are shown, not the numbers. The website still uses fixed amounts; bringing
+   it in line is open.
+
+### Open threads
+
+- Wire Gemini's jump flags (`<MusicFolder>/.saics/gemini_jump_flags.csv`) into the player.
+- Website speed: BPM-scaled amounts, names only (`desktop/src/core/speed.ts`, `player.ts`,
+  `ui/names.ts`, `App.tsx`).
+- Jukebox:
+  - "Planning…" stays on screen after a pin error.
+  - Some pinned songs "can't be pinned" because they have no way in or out.
+  - Pinned rows cut their title short because of the ‹ › × buttons.
+- PC app: Vinyl (port `Vinyl.kt` to an AudioWorklet), Ride mode, the Versions rings.
+- Lyrics:
+  - Telugu songs find nothing on lrclib.
+  - Many versions fail to retime.
+  - "The Brave English Ver." gets Japanese lyrics.
+- Public release plan: `docs/superpowers/specs/2026-12-07-public-release-design.md`.
+
+## What a cloud session can and can't do
+
+The cloud machine has the code, but none of the owner's hardware or private files:
+
+| Needs the owner's PC | Fine in the cloud |
+|---|---|
+| The music library and its `.saics/` bundles (not in git) | Reading and changing code |
+| The phone (adb), Android release builds, installing | App typecheck: `cd app && npx tsc --noEmit` |
+| Gemini via `agy` (signed in on the PC only) | Slot tests: `cd app && node --test tools/slots.test.mjs` |
+| The rating page with audio (`eval/` clips aren't in git) | Website tests: `cd desktop && npm ci && npm test` |
+| The GPU, and training on the songs | Engine tests: `cd engine && pip install -e ".[dev]" && pytest -q` (tests that need the library skip themselves) |
+
+So a cloud session should write code and tests, push its own branch, and leave anything that
+needs the phone, the music or Gemini as a short note for the owner to run on the PC.
+
+## Project rules (from the owner's `CLAUDE.md`)
+
+1. **Helmet buttons first.** Every riding feature must work with play/pause, next and
+   previous alone, from a Bluetooth helmet intercom with the screen off, and must give audio
+   feedback. The mapping lives in `MediaSession.Callback.onMediaButtonEvent`.
+2. **Never lose the buttons in the background:** a foreground `mediaPlayback` service and
+   audio focus. Pause on Bluetooth disconnect, and never fall back to the phone speaker.
+3. **Never delete or modify the user's audio files.** Triage only moves files to
+   `_set_aside/` (reversible with `--undo`), and analysis writes only inside `.saics/`.
+4. **The version chains' sound is frozen:** `versions.py` must pass its golden tests
+   unchanged, and Kotlin ports match its parameters exactly.
+5. **Never assume 4/4:** meter comes from the detected downbeats, and jumps and cuts land on
+   downbeats only.
+6. **The analysis bundle schema is a contract:** any change bumps `schema`
+   (`saics.analysis/N`) and updates the pydantic model and the app type together. The app
+   falls back to plain playback when a bundle is missing or old.
+7. **The Android audio render thread is real-time:** no allocations, locks, logging or JNI
+   calls in the render loop.
+8. **Loudness:** everything is normalised to -14 LUFS, and switches stay within 1–2 LU.
+9. **Design:** Obi Night: night `#0E0C0A`, vinyl `#16130F`, paper `#EEE5D3`, vermilion
+   `#E8452A`, Shippori Mincho, Archivo Narrow, IBM Plex Mono. Records are cropped by the
+   screen edges, with no cards, boxes or dividers. Tokens: `app/src/theme/tokens.ts`.
+10. **Tests with the code.** For DSP, use synthetic signals with known answers.
+
+## Rules the owner has set
+
+- **Never push, merge, deploy or release without the owner's explicit go-ahead.** In a cloud
+  session, push only your own work branch, and only after they say so.
+- **No AI attribution:** no `Co-Authored-By: Claude` and no "Generated with" lines in
+  commits or pull requests. The owner wants sole credit.
+- **No personal details in committed files:** no names, emails, home folder paths, library
+  listings or keys. The music folder path comes from `SAICS_MUSIC` in `.env.local`, which
+  isn't committed.
+- **Never commit** audio, analysis bundles, eval clips, caches or build output, and never
+  paste song lyrics.
+- **Licences:** MIT, BSD, Apache or LGPL only.
+- **Gemini features stay locked for public users:** they work only with the user's own
+  Google account or key, never the owner's.
+- **Rule 6 of `CLAUDE.md`:** no change to jump finding or transitions merges without an
+  evaluation.
+- **Explain things in plain words.** The owner tests on the phone, often while away from the PC.
+
+## Where to look
+
+| What | Where |
+|---|---|
+| Phases, defects, bundle schema | `PLAN.md` |
+| Designs for recent features | `docs/superpowers/specs/` |
+| Phone screens | `app/src/app/*.tsx`, `app/src/screens/` |
+| Phone playback engine (Kotlin) | `app/modules/saics-player/android/src/main/java/com/saics/player/` |
+| Analysis engine | `engine/saics/` (tests in `engine/tests/`) |
+| Website and PC app | `desktop/src/` |
+| Rating page server | `server/` (`eval_routes.py`) |
+
+## Keeping this file current
+
+When a session finishes something, update "Done recently" and "Open threads" here in the same
+commit, so the next session, in the cloud or on the PC, starts from the truth.
