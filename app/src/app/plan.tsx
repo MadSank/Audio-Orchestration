@@ -1,10 +1,11 @@
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import SaicsPlayer, { JUKEBOX, type JukeboxPin, type JukeboxRow } from "../../modules/saics-player";
-import { displayName } from "../names";
+import SaicsPlayer, { JUKEBOX, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
+import { displayName, versionLabel } from "../names";
+import { placePin } from "../slots";
 import { keyColor, Mono, Narrow, Serif, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font, target } from "../theme/tokens";
@@ -25,6 +26,17 @@ export default function Plan() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
+  const [pick, setPick] = useState<SongGroup | null>(null); // a group whose version is being chosen
+  const [editing, setEditing] = useState<string | null>(null); // uri whose slot is being typed
+  const [slotText, setSlotText] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const list = useRef<FlatList<JukeboxRow>>(null);
+  const versionOf = useMemo(() => {
+    const m = new Map<string, Track>();
+    for (const g of groups) for (const v of g.versions) m.set(v.uri, v);
+    return m;
+  }, [groups]);
+  const playable = (g: SongGroup) => g.versions.filter((v) => v.trackId);
 
   // Start from the saved plan.
   useEffect(() => {
@@ -85,6 +97,26 @@ export default function Plan() {
     });
     setQ("");
     setAdding(false);
+    setPick(null);
+  }
+
+  function choose(g: SongGroup) {
+    const vs = playable(g);
+    if (vs.length > 1) setPick(g);
+    else add((vs[0] ?? main(g)).uri);
+  }
+
+  function typeSlot(uri: string) {
+    const want = Number(slotText.trim());
+    setEditing(null);
+    if (!slotText.trim()) return;
+    setPins((p) => {
+      if (!p) return p;
+      const r = placePin(p, uri, want, Math.max(1, nowSlot + 1));
+      setNote(r.exact || !Number.isFinite(want) || want < 1 ? null
+        : `Slot ${Math.round(want)} ${Math.round(want) <= nowSlot ? "has already played" : "is next to another pinned song"}, so it went to ${r.slot}.`);
+      return r.pins;
+    });
   }
 
   function start(blind: boolean) {
@@ -116,33 +148,76 @@ export default function Plan() {
         <View style={{ flex: 1, paddingHorizontal: 24 }}>
           <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Find a song" placeholderTextColor={color.unread}
             style={s.search} />
-          <FlatList
-            data={found}
-            keyExtractor={(g) => g.id}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => (
-              <Pressable onPress={() => add(main(item).uri)} style={({ pressed }) => [s.found, { opacity: pressed ? 0.6 : 1 }]}>
-                <Serif size={19} numberOfLines={1}>{displayName(item.name).title}</Serif>
-                <Mono>{item.versions.length} VERSION{item.versions.length === 1 ? "" : "S"} · {Math.round(main(item).bpm)} BPM · {main(item).camelot}</Mono>
-              </Pressable>
-            )}
-          />
-          <Word label="Cancel" onPress={() => setAdding(false)} />
+          {pick ? (
+            <FlatList
+              data={playable(pick)}
+              keyExtractor={(v) => v.uri}
+              keyboardShouldPersistTaps="handled"
+              ListHeaderComponent={<Mono style={{ marginBottom: 4 }}>WHICH VERSION OF {displayName(pick.name).title.toUpperCase()}?</Mono>}
+              renderItem={({ item }) => (
+                <Pressable onPress={() => add(item.uri)} accessibilityRole="button" style={({ pressed }) => [s.found, { opacity: pressed ? 0.6 : 1 }]}>
+                  <Serif size={17} numberOfLines={2}>{displayName(item.title).title}</Serif>
+                  <Mono>{versionLabel(item.version).toUpperCase()} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono></Mono>
+                </Pressable>
+              )}
+            />
+          ) : (
+            <FlatList
+              data={found}
+              keyExtractor={(g) => g.id}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <Pressable onPress={() => choose(item)} accessibilityRole="button" style={({ pressed }) => [s.found, { opacity: pressed ? 0.6 : 1 }]}>
+                  <Serif size={19} numberOfLines={1}>{displayName(item.name).title}</Serif>
+                  <Mono>{playable(item).length > 1 ? `${playable(item).length} VERSIONS · CHOOSE ONE` : `${Math.round(main(item).bpm)} BPM · ${main(item).camelot}`}</Mono>
+                </Pressable>
+              )}
+            />
+          )}
+          <Word label={pick ? "Other songs" : "Cancel"} onPress={() => (pick ? setPick(null) : (setAdding(false), setQ("")))} />
         </View>
       ) : (
         <FlatList
+          ref={list}
           data={shown}
           keyExtractor={(r) => `${r.slot}`}
-          contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 8 }}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 8, paddingBottom: editing ? 900 : 8 }}
+          onScrollToIndexFailed={() => {}}
           ListEmptyComponent={<Narrow>{pins?.length ? "Planning…" : "Pin a song to a slot. The songs between are chosen so each one flows into the next."}</Narrow>}
-          ListHeaderComponent={error ? <Narrow c={color.vermilion} style={{ marginBottom: 8 }}>{error}</Narrow> : undefined}
-          renderItem={({ item }) => (
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={error || note ? (
+            <View style={{ marginBottom: 8 }}>
+              {error ? <Narrow c={color.vermilion}>{error}</Narrow> : null}
+              {note ? <Narrow c={color.paperDim}>{note}</Narrow> : null}
+            </View>
+          ) : undefined}
+          renderItem={({ item, index }) => (
             <View style={[s.row, item.slot === nowSlot && { opacity: 0.55 }]}>
-              <Mono size={22} c={item.pinned ? color.vermilion : color.paperDim} style={s.slot}>{item.slot}</Mono>
+              {item.pinned && item.uri && item.slot > nowSlot ? (
+                editing === item.uri ? (
+                  <TextInput autoFocus value={slotText} onChangeText={(t) => setSlotText(t.replace(/[^0-9]/g, "").slice(0, 3))}
+                    keyboardType="number-pad" returnKeyType="done" selectTextOnFocus
+                    onSubmitEditing={() => typeSlot(item.uri!)} onBlur={() => typeSlot(item.uri!)}
+                    accessibilityLabel="Slot number" style={[s.slot, s.slotInput]} />
+                ) : (
+                  <Pressable onPress={() => {
+                    setSlotText(String(item.slot));
+                    setEditing(item.uri!);
+                    setNote(null);
+                    // Lift the row above the keyboard (the list doesn't shrink for it).
+                    setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0, animated: true }), 50);
+                  }}
+                    accessibilityRole="button" accessibilityLabel={`Slot ${item.slot}. Type a slot number`} hitSlop={12}>
+                    <Mono size={22} c={color.vermilion} style={[s.slot, s.slotTap]}>{item.slot}</Mono>
+                  </Pressable>
+                )
+              ) : (
+                <Mono size={22} c={item.pinned ? color.vermilion : color.paperDim} style={s.slot}>{item.slot}</Mono>
+              )}
               <View style={{ flex: 1 }}>
                 <Serif size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={1}>{displayName(item.title).title}</Serif>
                 <Mono c={item.pinned ? color.vermilion : color.paperDim}>
-                  {item.slot === nowSlot ? "PLAYING · " : ""}{item.pinned ? "PINNED" : "BRIDGE"} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
+                  {item.slot === nowSlot ? "PLAYING · " : ""}{item.pinned ? "PINNED" : "BRIDGE"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? ` · ${versionLabel(versionOf.get(item.uri)!.version).toUpperCase()}` : ""} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
                 </Mono>
                 {item.handoff ? (
                   <Mono c={item.handoff === "portal" ? color.paper : color.unread} style={{ marginTop: 2 }}>
@@ -185,7 +260,9 @@ const s = StyleSheet.create({
   search: { fontFamily: font.narrow, fontSize: 20, color: color.paper, borderBottomWidth: 1, borderColor: color.groove, paddingVertical: 8, marginBottom: 8 },
   found: { minHeight: 64, justifyContent: "center", paddingVertical: 6 },
   row: { flexDirection: "row", alignItems: "center", minHeight: 76, paddingVertical: 6, gap: 12 },
-  slot: { width: 36, textAlign: "right" },
+  slot: { width: 44, textAlign: "right" },
+  slotTap: { textDecorationLine: "underline" },
+  slotInput: { fontFamily: font.mono, fontSize: 22, color: color.vermilion, borderBottomWidth: 1, borderColor: color.vermilion, paddingVertical: 0 },
   moves: { flexDirection: "row", alignItems: "center" },
   bar: { flexDirection: "row", justifyContent: "space-between" },
 });
