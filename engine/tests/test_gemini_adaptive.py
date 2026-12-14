@@ -79,3 +79,17 @@ def test_running_out_of_quota_stops_cleanly_and_keeps_what_was_rated():
     assert stopped
     assert got == [{"clips": {"x": {"rating": 5}}}]
     assert failed >= 1
+
+
+def test_rewriting_round_8_keeps_the_clips_already_there():
+    old = [
+        {"id": "aaaaaaaaaaaa", "song": "s.mp3", "reveal": {"from_s": 10.0, "to_s": 50.04}},
+        {"id": "bbbbbbbbbbbb", "song": "gone.mp3", "reveal": {"from_s": 1.0, "to_s": 2.0}},
+    ]
+    rows = [
+        {"file": "s.mp3", "from_s": 10.0, "to_s": 50.04},
+        {"file": "new.mp3", "from_s": 3.0, "to_s": 9.0},
+    ]
+    kept, new = A._split_existing(old, rows)
+    assert [c["id"] for c in kept] == ["aaaaaaaaaaaa", "bbbbbbbbbbbb"]  # never drops a clip
+    assert new == [rows[1]]

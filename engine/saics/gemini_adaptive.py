@@ -234,6 +234,17 @@ def run(folder: Path, eval_dir: Path, workers: int = 3, max_waves: int = 4,
     return {"fives": n5}
 
 
+def _key(song: str, from_s: float, to_s: float) -> tuple:
+    return (song, round(float(from_s), 2), round(float(to_s), 2))
+
+
+def _split_existing(old_clips: list[dict], rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Round 8 clips already on disk stay as they are (same id, so the owner's ratings stay
+    attached), even if a jump is no longer a five; only fives without a clip are new."""
+    have = {_key(c["song"], c["reveal"]["from_s"], c["reveal"]["to_s"]) for c in old_clips}
+    return list(old_clips), [r for r in rows if _key(r["file"], r["from_s"], r["to_s"]) not in have]
+
+
 def write_fives(folder: Path, eval_dir: Path, log=print) -> Path:
     """`fives.csv` and an owner round (`eval/round8`, rating-page format) of every Gemini 5."""
     import secrets
@@ -250,8 +261,11 @@ def write_fives(folder: Path, eval_dir: Path, log=print) -> Path:
         w.writerows(rows)
     out = eval_dir / ROUND_DIR
     out.mkdir(parents=True, exist_ok=True)
-    man = {"round": "8", "context_s": ROUND2_CTX_S, "clips": []}
-    for r in rows:
+    man_p = out / "manifest.json"
+    old = json.loads(man_p.read_text("utf-8"))["clips"] if man_p.exists() else []
+    kept, new = _split_existing(old, rows)
+    man = {"round": "8", "context_s": ROUND2_CTX_S, "clips": list(kept)}
+    for r in new:
         clip, seam_s = G._render_seam(folder, r["file"], r["from_s"], r["to_s"], r["xfade_ms"])
         cid = secrets.token_hex(6)
         sf.write(out / f"{cid}.wav", _normalise(np.asarray(clip).T, OUT_SR), OUT_SR,
@@ -269,7 +283,7 @@ def write_fives(folder: Path, eval_dir: Path, log=print) -> Path:
                                f"{t1 - t0:+.0f} s{nudge})"},
         })  # fmt: skip
     (out / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), "utf-8")
-    log(f"{len(rows)} fives: {csv_p} and {out}")
+    log(f"{len(rows)} fives: {csv_p}; {out}: {len(kept)} kept, {len(new)} new")
     return csv_p
 
 
