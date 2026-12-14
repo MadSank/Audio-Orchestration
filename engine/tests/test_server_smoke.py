@@ -119,3 +119,9 @@ def test_round2_reveal_and_full_song_rating(tmp_path, monkeypatch):
     saved = json.loads(next((tmp_path / "results").glob("full-*.json")).read_text())
     assert saved["ratings"][0]["marks"] == [120.0, 300.5]
     assert client.get("/eval/full/list").json()["renders"][0]["rated"] is True
+
+
+def test_the_bare_address_opens_the_rating_page():
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307)
+    assert r.headers["location"] == "/eval/"

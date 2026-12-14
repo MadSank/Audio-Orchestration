@@ -12,7 +12,7 @@ from typing import List, Dict
 
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 from saics.legacy.audio_processor import AudioContinuityProcessor, TrackTransitionProcessor
@@ -96,6 +96,12 @@ async def _save_upload(file: UploadFile) -> tuple:
 
 
 # ── Routes ────────────────────────────────────────────────────────────
+
+@app.get("/", include_in_schema=False)
+def root():
+    """The bare address opens the rating page."""
+    return RedirectResponse("/eval/")
+
 
 @app.get("/health", tags=["Meta"])
 async def health():
