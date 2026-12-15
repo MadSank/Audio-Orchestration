@@ -59,8 +59,8 @@ needs are repeated below. Last updated 2026-12-15.
 
 ### Open threads
 
-- Gemini 0-100 jump score: if it puts the owner's round 8 5s above the 4s, switch
-  `gemini_jumps` (the library screen and the flags file) to it.
+- Gemini 0-100 jump score FAILED its round 8 test (2026-12-15): AUC 0.53 for the owner's 5s over 4s,
+  doubled beat "heard" on 97 of 207 owner 5s. Gemini can't hear 40 ms timing; don't switch
 - Wire Gemini's jump flags (`<MusicFolder>/.saics/gemini_jump_flags.csv`) into the player.
 - Website speed: BPM-scaled amounts, names only (`desktop/src/core/speed.ts`, `player.ts`,
   `ui/names.ts`, `App.tsx`).
