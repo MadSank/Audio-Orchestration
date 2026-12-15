@@ -18,7 +18,16 @@ needs are repeated below. Last updated 2026-12-15.
 
 ### Done recently (newest first)
 
-1. **Jukebox: reroll, include, one more pass** (`Jukebox.kt`, `Engine.kt`, `PlaybackService.kt`, `plan.tsx`):
+1. **Round 8 rated by the owner (all 272 of Gemini round 2's 5s):** 209 fives, 59 fours.
+   - Jumps left where SAICS put them: 117 of 122 are 5s. Landings Gemini had nudged
+     by 40-80 ms: about 60% are 5s. The 4s are a doubled beat (the beat the jump leaves and
+     the beat it lands on are both heard). Gemini can't hear 40 ms, so don't nudge landings
+     on its say-so. The player never used the nudges.
+   - Gemini's 1-5 rating gave every round 8 clip a 5. Owner's call: score jumps 0-100 on the
+     jump alone. `engine/saics/gemini_score.py` does that (10 s clips, a doubled beat named
+     outright), first tested blind on round 8: `python -m saics.gemini_score run`, then
+     `report` (eval/results/gemini_score/report.md).
+2. **Jukebox: reroll, include, one more pass** (`Jukebox.kt`, `Engine.kt`, `PlaybackService.kt`, `plan.tsx`):
    - ↻ on a bridge (filler) row picks another song for that slot. The old one is kept out of
      that slot; the songs next to it may change too. "Undo rerolls" clears them all.
    - "Include a song": the song plays somewhere between two slots you type (0 means the
@@ -28,28 +37,30 @@ needs are repeated below. Last updated 2026-12-15.
      Previous x1 = one more pass, x2 = Forever (unchanged), x3 = from the top (Shuffle elsewhere).
      Going back to the previous song by button is gone in the Jukebox.
    - Kotlin tests pass (157). Not yet checked on the phone.
-2. **Jukebox plan screen** (`app/src/app/plan.tsx`, `app/src/slots.ts`):
+3. **Jukebox plan screen** (`app/src/app/plan.tsx`, `app/src/slots.ts`):
    - When a song has several versions, you choose which version to pin.
    - You can tap a pinned song's slot number and type a new slot. If that slot is next to
      another pin or has already played, the song goes to the nearest slot that works.
    - Checked on the phone.
-3. **Gemini round 2 for in-song jumps** (`engine/saics/gemini_adaptive.py`):
+4. **Gemini round 2 for in-song jumps** (`engine/saics/gemini_adaptive.py`):
    - Gemini rates each jump. If it doesn't give a 5, the landing is nudged ±40 ms, then
      ±80 ms, and rated again.
    - Every jump Gemini rated 5 went into owner rating round 8 (272 clips, on the rating
      page). The owner is rating it now.
-4. **Experiment A, a learned jump-point model** (`engine/saics/lab/learned_jumps.py`):
+5. **Experiment A, a learned jump-point model** (`engine/saics/lab/learned_jumps.py`):
    - A self-supervised model that learns each song's bar-to-bar flow. It is lab only:
      nothing in the app, website or bundles uses it.
    - First results: AUC 0.71 against the owner's ratings (only 13 bans behind that), and
      no better than chance against Gemini's.
    - **Next step:** re-test it on the owner's round 8 ratings once they're done.
-5. **Phone Speed:** Slowed, Sped up and Nightcore scale with each song's tempo, and only
+6. **Phone Speed:** Slowed, Sped up and Nightcore scale with each song's tempo, and only
    the names are shown, not the numbers. The website still uses fixed amounts; bringing
    it in line is open.
 
 ### Open threads
 
+- Gemini 0-100 jump score: if it puts the owner's round 8 5s above the 4s, switch
+  `gemini_jumps` (the library screen and the flags file) to it.
 - Wire Gemini's jump flags (`<MusicFolder>/.saics/gemini_jump_flags.csv`) into the player.
 - Website speed: BPM-scaled amounts, names only (`desktop/src/core/speed.ts`, `player.ts`,
   `ui/names.ts`, `App.tsx`).
