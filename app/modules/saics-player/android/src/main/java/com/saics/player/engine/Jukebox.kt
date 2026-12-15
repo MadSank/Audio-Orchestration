@@ -49,7 +49,26 @@ data class Handoff(
   val value: Double, // portal: 1 + score; cut: [0, 1) from tempo, key and exits
 )
 
-data class JukeboxSlot(val slot: Int, val track: String, val pinned: Boolean, val landBar: Int, val handoff: Handoff?)
+data class JukeboxSlot(
+  val slot: Int, val track: String, val pinned: Boolean, val landBar: Int, val handoff: Handoff?,
+  val included: Boolean = false, // an "include" the planner placed inside its range
+)
+
+/** The owner's softer asks, beside the pins: [includes] are songs to play somewhere in a range of
+ *  slots (the planner picks where); [avoid] keeps rerolled songs out of a slot (slot -> track ids). */
+data class JukeboxAsks(val includes: List<Include> = emptyList(), val avoid: Map<Int, Set<String>> = emptyMap()) {
+  data class Include(val track: String, val from: Int, val to: Int)
+
+  /** What still applies once [slot] is playing [current] (with [played] tracks behind it). */
+  fun after(slot: Int, played: Set<String>): JukeboxAsks = JukeboxAsks(
+    includes.filter { it.track !in played && it.to > slot }.map { it.copy(from = max(it.from, slot + 1)) },
+    avoid.filterKeys { it > slot },
+  )
+
+  companion object {
+    val NONE = JukeboxAsks()
+  }
+}
 
 data class JukeboxPlan(val slots: List<JukeboxSlot>, val repeats: Boolean, val completions: Int) {
   fun at(slot: Int): JukeboxSlot? = slots.firstOrNull { it.slot == slot }
@@ -102,7 +121,7 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
 
   private fun key(id: String) = graph.tracks.getValue(id).key
 
-  private fun check(pins: Map<Int, String>, current: Triple<Int, String, Int>?) {
+  private fun check(pins: Map<Int, String>, current: Triple<Int, String, Int>?, asks: JukeboxAsks = JukeboxAsks.NONE) {
     for ((slot, id) in pins) {
       require(slot >= 1) { "slot $slot: slots start at 1" }
       val t = graph.tracks[id]
@@ -116,58 +135,99 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
     if (current != null) {
       for (s in order) require(s > current.first || (s == current.first && pins[s] == current.second)) { "slot $s has already played" }
     }
+    val seen = groups.toMutableSet()
+    for (inc in asks.includes) {
+      val t = graph.tracks[inc.track]
+      require(t != null) { "${inc.track}: not in the portal graph" }
+      require(t.walkable && inc.track !in exclude) { "${inc.track}: can't be included (it's on Not again, or has no way in or out)" }
+      require(inc.from >= 1 && inc.to >= inc.from) { "${inc.track}: the range ${inc.from} to ${inc.to} is empty" }
+      require(seen.add(t.key)) { "${inc.track}: already pinned or included (or another version of it is)" }
+    }
   }
 
   /** The pins' checks alone (no planning): cheap enough for the main thread. */
-  fun validate(pins: Map<Int, String>) = check(pins, null)
+  fun validate(pins: Map<Int, String>, asks: JukeboxAsks = JukeboxAsks.NONE) = check(pins, null, asks)
 
-  /** Fills the slots up to the last pin; [current] = (slot, track, landing bar) re-plans from the song playing. */
-  fun plan(pins: Map<Int, String>, completions: Int = COMPLETIONS, current: Triple<Int, String, Int>? = null, beam: Int = BEAM): JukeboxPlan {
-    check(pins, current)
+  /** Fills the slots up to the last pin (or the last include's range); [current] = (slot, track,
+   *  landing bar) re-plans from the song playing. Includes land inside their range; avoided songs
+   *  stay out of their slot. */
+  fun plan(
+    pins: Map<Int, String>, completions: Int = COMPLETIONS, current: Triple<Int, String, Int>? = null, beam: Int = BEAM,
+    asks: JukeboxAsks = JukeboxAsks.NONE,
+  ): JukeboxPlan {
+    check(pins, current, asks)
     val start = current?.first ?: 1
-    val last = (pins.keys + start).max()
-    val pinnedGroups = pins.values.map { key(it) }.toSet()
+    val inc = asks.includes
+    val last = (pins.keys + start + inc.map { it.to }).max()
+    val heldGroups = pins.values.map { key(it) }.toSet() + inc.map { key(it.track) }
     val walkable = graph.tracks.values.filter { it.walkable && it.id !in exclude }.map { it.id }.sorted()
-    val cands = walkable.filter { key(it) !in pinnedGroups }
+    val cands = walkable.filter { key(it) !in heldGroups }
     val cache = HashMap<Triple<String, Int, String>, Handoff>()
     fun hand(x: String, land: Int, y: String) = cache.getOrPut(Triple(x, land, y)) {
       handoff(graph.tracks.getValue(x), land, graph.tracks.getValue(y), completions)
     }
     fun gapOf(x: String, y: String) = tempoGap(graph.tracks.getValue(x).bpm, graph.tracks.getValue(y).bpm)
+    fun due(slot: Int, used: Set<String>) = inc.filter { it.to == slot && key(it.track) !in used }
 
-    var states: List<St> = when {
-      current != null -> listOf(St(0.0, 0.0, listOf(current.second), listOf(current.third), emptyList(), setOf(key(current.second)), false))
-      1 in pins -> listOf(St(0.0, 0.0, listOf(pins.getValue(1)), listOf(0), emptyList(), setOf(key(pins.getValue(1))), false))
-      else -> cands.map { St(0.0, 0.0, listOf(it), listOf(0), emptyList(), setOf(key(it)), false) }
+    /** The songs that may take [slot] after [used] groups: a pin, an include that's due, else
+     *  the bridges and any include whose range is open. */
+    fun options(slot: Int, used: Set<String>): List<String> {
+      val d = due(slot, used)
+      pins[slot]?.let { return if (d.isEmpty()) listOf(it) else emptyList() }
+      if (d.size > 1) return emptyList()
+      if (d.size == 1) return listOf(d[0].track)
+      val avoid = asks.avoid[slot].orEmpty()
+      val open = inc.filter { slot >= it.from && key(it.track) !in used }.map { it.track }
+      return cands.filter { key(it) !in used && it !in avoid } + open
     }
+
+    fun stuck(slot: Int, used: Set<String>): Nothing {
+      val d = due(slot, used).firstOrNull() ?: inc.firstOrNull { it.to >= slot && key(it.track) !in used }
+      throw IllegalArgumentException(
+        if (d != null) "${d.track}: no room between slots ${d.from} and ${d.to} (a pin or another included song is in the way)"
+        else "slot $slot: nothing can play there",
+      )
+    }
+
+    var states: List<St> = if (current != null) {
+      listOf(St(0.0, 0.0, listOf(current.second), listOf(current.third), emptyList(), setOf(key(current.second)), false))
+    } else {
+      options(1, emptySet()).map { St(0.0, 0.0, listOf(it), listOf(0), emptyList(), setOf(key(it)), false) }
+    }
+    if (states.isEmpty()) stuck(1, emptySet())
     for (slot in (start + 1)..last) {
       val nxt = ArrayList<St>()
-      val pin = pins[slot]
-      val options = if (pin != null) listOf(pin) else cands
       for (st in states) {
         val x = st.path.last()
-        for (y in options) {
-          if (pin == null && key(y) in st.used) continue
+        for (y in options(slot, st.used)) {
           val h = hand(x, st.lands.last(), y)
           nxt.add(St(st.value + h.value, st.gap + gapOf(x, y), st.path + y, st.lands + h.toBar, st.hs + h, st.used + key(y), st.rep))
         }
       }
-      if (nxt.isEmpty()) { // the pool is too small: allow a repeat (never the song before or after)
+      if (nxt.isEmpty() && pins[slot] == null && states.all { due(slot, it.used).isEmpty() }) {
+        // the pool is too small: allow a repeat (never the song before or after)
         val after = pins[slot + 1]?.let { key(it) }
+        val avoid = asks.avoid[slot].orEmpty()
         for (st in states) {
           val x = st.path.last()
           for (y in walkable) {
-            if (key(y) == key(x) || key(y) == after) continue
+            if (key(y) == key(x) || key(y) == after || y in avoid) continue
             val h = hand(x, st.lands.last(), y)
             nxt.add(St(st.value + h.value - 0.5, st.gap + gapOf(x, y), st.path + y, st.lands + h.toBar, st.hs + h, st.used + key(y), true))
           }
         }
       }
+      if (nxt.isEmpty()) stuck(slot, states.first().used)
       nxt.sortWith(order)
       states = nxt.take(beam)
     }
     val best = states.minWithOrNull(order) ?: return JukeboxPlan(emptyList(), false, completions)
-    val slots = best.path.mapIndexed { i, id -> JukeboxSlot(start + i, id, (start + i) in pins, best.lands[i], best.hs.getOrNull(i)) }
+    val incAt = inc.associateBy { it.track }
+    val slots = best.path.mapIndexed { i, id ->
+      val s = start + i
+      val r = incAt[id]
+      JukeboxSlot(s, id, s in pins, best.lands[i], best.hs.getOrNull(i), included = r != null && s in r.from..r.to && s !in pins)
+    }
     return JukeboxPlan(slots, best.rep, completions)
   }
 
@@ -212,6 +272,12 @@ class JukeboxWalk(
     private set
   var done = 0 // completions finished in this song
     private set
+  var extra = 0 // passes added to this song with Previous (one more time); gone at the next slot
+    private set
+  /** Passes this song plays: the setting plus any added with Previous. */
+  val passes: Int get() = completions + extra
+  /** Includes and rerolls, kept for re-plans mid-ride. */
+  var asks: JukeboxAsks = JukeboxAsks.NONE
   override var forever = false
   override var pool: Set<String>? = null
   override var blocked: (String) -> Boolean = { false }
@@ -247,6 +313,7 @@ class JukeboxWalk(
     if (prev != null && track.id != prev.id && track.key != prev.key) {
       if (expectBack != track.id) slot++ // a hand-off, a skip, or a replacement: the next slot
       done = 0
+      extra = 0
       blind = null
     } // another version of the same song (the Versions sheet): same slot, same completions
     expectBack = null
@@ -262,7 +329,7 @@ class JukeboxWalk(
     history[slot - 1] = track.id
   }
 
-  private fun finalPass() = !forever && done >= completions - 1
+  private fun finalPass() = !forever && done >= passes - 1
 
   /** (next slot's file, hand-off from here): from the plan, else Blind. */
   fun target(): Pair<String, Handoff> {
@@ -298,7 +365,7 @@ class JukeboxWalk(
     val w = walk ?: return MixWalk.Decision.Carry
     if (bar >= n) {
       if (!forever) done++ // Forever holds the song without using up its completions
-      if (forever || done < completions) {
+      if (forever || done < passes) {
         w.repeatOne()
         land = 0
         return MixWalk.Decision.Leave(Move("end", c.id, 0, bar, "repeat"))
@@ -352,6 +419,23 @@ class JukeboxWalk(
     walk?.reset(0)
   }
 
+  /** Previous: one more pass of this song, where it is (no seek). */
+  fun addPass() {
+    extra++
+  }
+
+  /** Undoes [addPass] (a second Previous tap: that one meant "from the top"). */
+  fun dropPass() {
+    if (extra > 0) extra--
+  }
+
+  /** Previous twice (helmet: three times): the song from its top; the passes played still count. */
+  fun restartTop() {
+    land = 0
+    walk?.resetBans()
+    walk?.reset(0)
+  }
+
   /** Previous within 5 s: the previous slot's song (slot 1: a restart). The engine then plays it. */
   fun back(): String {
     val c = cur!!
@@ -363,16 +447,21 @@ class JukeboxWalk(
     val prev = plan?.trackAt(slot) ?: history.getOrNull(slot - 1) ?: c.id
     expectBack = prev
     done = 0
+    extra = 0
     return prev
   }
 
   /** What a re-plan needs, taken on the walk's thread; the planning itself may run elsewhere ([planFor]). */
-  class ReplanJob(val keep: Map<Int, String>, val slot: Int, val track: String, val land: Int, val completions: Int, val exclude: Set<String>)
+  class ReplanJob(
+    val keep: Map<Int, String>, val slot: Int, val track: String, val land: Int, val completions: Int, val exclude: Set<String>,
+    val asks: JukeboxAsks = JukeboxAsks.NONE,
+  )
 
   fun replanJob(pins: Map<Int, String>): ReplanJob? {
     val c = cur ?: return null
     val keep = pins.filter { (s, t) -> s > slot || (s == slot && t == c.id) }
-    return ReplanJob(keep, slot, c.id, land, completions, excluded())
+    val played = history.filterNotNull().toSet() + c.id
+    return ReplanJob(keep, slot, c.id, land, completions, excluded(), asks.after(slot, played))
   }
 
   /** Installs [plan] if the walk is still where [job] found it; false: dropped (the slot moved). */
@@ -411,6 +500,6 @@ class JukeboxWalk(
   companion object {
     /** The beam search for [job]; any thread. */
     fun planFor(graph: PortalGraph, index: JukeboxIndex?, job: ReplanJob): JukeboxPlan =
-      JukeboxPlanner(graph, index, job.exclude).plan(job.keep, job.completions, Triple(job.slot, job.track, job.land))
+      JukeboxPlanner(graph, index, job.exclude).plan(job.keep, job.completions, Triple(job.slot, job.track, job.land), asks = job.asks)
   }
 }

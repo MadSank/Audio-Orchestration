@@ -18,23 +18,33 @@ needs are repeated below. Last updated 2026-12-15.
 
 ### Done recently (newest first)
 
-1. **Jukebox plan screen** (`app/src/app/plan.tsx`, `app/src/slots.ts`):
+1. **Jukebox: reroll, include, one more pass** (`Jukebox.kt`, `Engine.kt`, `PlaybackService.kt`, `plan.tsx`):
+   - ↻ on a bridge (filler) row picks another song for that slot. The old one is kept out of
+     that slot; the songs next to it may change too. "Undo rerolls" clears them all.
+   - "Include a song": the song plays somewhere between two slots you type (0 means the
+     first open slot); the planner picks where. It refuses when there is no room.
+   - Previous in the Jukebox: one press = one more pass of this song, no seek. Two quick taps
+     of |< on screen = from the top (the pass the first tap added is taken back). Helmet:
+     Previous x1 = one more pass, x2 = Forever (unchanged), x3 = from the top (Shuffle elsewhere).
+     Going back to the previous song by button is gone in the Jukebox.
+   - Kotlin tests pass (157). Not yet checked on the phone.
+2. **Jukebox plan screen** (`app/src/app/plan.tsx`, `app/src/slots.ts`):
    - When a song has several versions, you choose which version to pin.
    - You can tap a pinned song's slot number and type a new slot. If that slot is next to
      another pin or has already played, the song goes to the nearest slot that works.
    - Checked on the phone.
-2. **Gemini round 2 for in-song jumps** (`engine/saics/gemini_adaptive.py`):
+3. **Gemini round 2 for in-song jumps** (`engine/saics/gemini_adaptive.py`):
    - Gemini rates each jump. If it doesn't give a 5, the landing is nudged ±40 ms, then
      ±80 ms, and rated again.
    - Every jump Gemini rated 5 went into owner rating round 8 (272 clips, on the rating
      page). The owner is rating it now.
-3. **Experiment A, a learned jump-point model** (`engine/saics/lab/learned_jumps.py`):
+4. **Experiment A, a learned jump-point model** (`engine/saics/lab/learned_jumps.py`):
    - A self-supervised model that learns each song's bar-to-bar flow. It is lab only:
      nothing in the app, website or bundles uses it.
    - First results: AUC 0.71 against the owner's ratings (only 13 bans behind that), and
      no better than chance against Gemini's.
    - **Next step:** re-test it on the owner's round 8 ratings once they're done.
-4. **Phone Speed:** Slowed, Sped up and Nightcore scale with each song's tempo, and only
+5. **Phone Speed:** Slowed, Sped up and Nightcore scale with each song's tempo, and only
    the names are shown, not the numbers. The website still uses fixed amounts; bringing
    it in line is open.
 

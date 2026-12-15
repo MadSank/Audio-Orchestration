@@ -395,4 +395,108 @@ class JukeboxTest {
     repeat(2) { assertEquals("end", w.play().first.kind) }
     assertEquals("cut", w.play().first.kind)
   }
+
+  // ── reroll, include, one more pass (2026-12-15) ─────────────────────────
+
+  private fun planAsks(g: PortalGraph, pins: Map<Int, String>, asks: JukeboxAsks, current: Triple<Int, String, Int>? = null) =
+    JukeboxPlanner(g, index(g)).plan(pins, 2, current, asks = asks)
+
+  @Test fun rerollKeepsTheOldSongOutOfThatSlot() {
+    val g = graph(track("A", listOf(edge(50, "X", 8, 0.8))), track("X"), track("Y"), track("B"))
+    assertEquals("X", ids(plan(g, mapOf(1 to "A", 3 to "B")))[1])
+    val p = planAsks(g, mapOf(1 to "A", 3 to "B"), JukeboxAsks(avoid = mapOf(2 to setOf("X"))))
+    assertEquals(listOf("A", "Y", "B"), ids(p))
+  }
+
+  @Test fun anIncludedSongLandsInsideItsRange() {
+    val g = graph(track("A"), track("P"), track("Q"), track("R"), track("S"), track("B"))
+    val p = planAsks(g, mapOf(1 to "A", 6 to "B"), JukeboxAsks(includes = listOf(JukeboxAsks.Include("S", 2, 3))))
+    val at = p.slots.single { it.track == "S" }
+    assertTrue(at.slot in 2..3)
+    assertTrue(at.included)
+    assertTrue(p.slots.filter { it.track != "S" }.none { it.included })
+  }
+
+  @Test fun anIncludeStretchesThePlanToReachIt() {
+    val g = graph(track("A"), track("P"), track("Q"), track("R"), track("S"))
+    val p = planAsks(g, mapOf(1 to "A"), JukeboxAsks(includes = listOf(JukeboxAsks.Include("S", 3, 4))))
+    assertTrue(p.slots.single { it.track == "S" }.slot in 3..4)
+  }
+
+  @Test fun anIncludeWithNoRoomIsRefused() {
+    val g = graph(track("A"), track("P"), track("S"), track("T"), track("B"))
+    val two = JukeboxAsks(includes = listOf(JukeboxAsks.Include("S", 2, 2), JukeboxAsks.Include("T", 2, 2)))
+    assertThrows(IllegalArgumentException::class.java) { planAsks(g, mapOf(1 to "A", 3 to "B"), two) }
+    val onPin = JukeboxAsks(includes = listOf(JukeboxAsks.Include("S", 3, 3)))
+    assertThrows(IllegalArgumentException::class.java) { planAsks(g, mapOf(1 to "A", 3 to "B"), onPin) }
+  }
+
+  @Test fun anIncludeThatIsAlsoPinnedIsRefused() {
+    val g = graph(track("A"), track("P"), track("B"))
+    val asks = JukeboxAsks(includes = listOf(JukeboxAsks.Include("B", 2, 4)))
+    assertThrows(IllegalArgumentException::class.java) { planAsks(g, mapOf(1 to "A", 3 to "B"), asks) }
+  }
+
+  @Test fun replanDropsIncludesAlreadyPlayedOrPast() {
+    val g = graph(track("A"), track("P"), track("Q"), track("S"), track("T"), track("B")).also { tracks = it.tracks }
+    val asks = JukeboxAsks(
+      includes = listOf(JukeboxAsks.Include("A", 1, 3), JukeboxAsks.Include("S", 1, 1), JukeboxAsks.Include("T", 1, 5)),
+      avoid = mapOf(1 to setOf("P"), 4 to setOf("Q")),
+    )
+    val w = walk(g, plan(g, mapOf(1 to "A", 6 to "B")))
+    w.asks = asks
+    w.go("A")
+    val job = w.replanJob(mapOf(6 to "B"))!!
+    assertEquals(listOf(JukeboxAsks.Include("T", 2, 5)), job.asks.includes) // A is playing, S's range is over
+    assertEquals(mapOf(4 to setOf("Q")), job.asks.avoid)
+  }
+
+  @Test fun oneMorePassDelaysTheHandOff() {
+    val g = three()
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
+    w.go("A")
+    w.addPass()
+    val kinds = ArrayList<String>()
+    while (true) {
+      val (m, _) = w.play()
+      kinds.add(m.kind)
+      if (m.kind != "end") break
+    }
+    assertEquals(listOf("end", "end", "cut"), kinds)
+    assertEquals(3, w.passes)
+  }
+
+  @Test fun oneMorePassOnTheLastPassCancelsThePlannedExit() {
+    val g = three(listOf(edge(50, "X", 8, 0.8)))
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
+    w.go("A")
+    assertEquals("end", w.play().first.kind) // pass 1 of 2 done: now on the last pass
+    assertNotNull(w.peek(10))
+    w.addPass()
+    assertNull(w.peek(10))
+    assertEquals("end", w.play().first.kind)
+  }
+
+  @Test fun fromTheTopKeepsThePassesPlayed() {
+    val g = three()
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
+    w.go("A")
+    w.play() // one pass done
+    w.addPass()
+    w.dropPass()
+    w.restartTop()
+    assertEquals(1, w.done)
+    assertEquals(2, w.passes)
+    assertEquals(1 to "A", w.slot to w.current)
+  }
+
+  @Test fun extraPassesAreForThisSongOnly() {
+    val g = three()
+    val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
+    w.go("A")
+    w.addPass()
+    val m = w.skip(5, false)
+    w.go(m.to, m.toBar)
+    assertEquals(2, w.passes)
+  }
 }

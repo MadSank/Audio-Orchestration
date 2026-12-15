@@ -81,6 +81,22 @@ class SaicsPlayerModule : Module() {
   private fun jukeboxPins(pins: List<Map<String, Any?>>): Map<Int, String> =
     pins.mapNotNull { p -> (p["slot"] as? Number)?.toInt()?.let { slot -> (p["uri"] as? String)?.let { slot to it } } }.toMap()
 
+  /** {includes: [{uri, from, to}], avoid: {slot: [track ids]}} from JS. */
+  private fun jukeboxIncludes(asks: Map<String, Any?>): List<Triple<String, Int, Int>> =
+    (asks["includes"] as? List<*>).orEmpty().mapNotNull { i ->
+      val m = i as? Map<*, *> ?: return@mapNotNull null
+      val uri = m["uri"] as? String ?: return@mapNotNull null
+      val from = (m["from"] as? Number)?.toInt() ?: return@mapNotNull null
+      val to = (m["to"] as? Number)?.toInt() ?: return@mapNotNull null
+      Triple(uri, from, to)
+    }
+
+  private fun jukeboxAvoid(asks: Map<String, Any?>): Map<Int, Set<String>> =
+    (asks["avoid"] as? Map<*, *>).orEmpty().mapNotNull { (k, v) ->
+      val slot = (k as? String)?.toIntOrNull() ?: return@mapNotNull null
+      slot to (v as? List<*>).orEmpty().filterIsInstance<String>().toSet()
+    }.toMap()
+
   override fun definition() = ModuleDefinition {
     Name("SaicsPlayer")
     Events("onButton", "onState", "onAction")
@@ -285,16 +301,16 @@ class SaicsPlayerModule : Module() {
 
     // ── playback ──────────────────────────────────────────────────────────────
     // Planned Jukebox: pins are [{uri, slot}]. planJukebox previews; startJukebox starts or re-plans.
-    AsyncFunction("planJukebox") { pins: List<Map<String, Any?>>, completions: Int, promise: Promise ->
+    AsyncFunction("planJukebox") { pins: List<Map<String, Any?>>, completions: Int, asks: Map<String, Any?>, promise: Promise ->
       ensureService { svc -> // seconds of beam search: off the main thread
         planExec.execute {
-          try { promise.resolve(svc.planJukebox(jukeboxPins(pins), completions)) }
+          try { promise.resolve(svc.planJukebox(jukeboxPins(pins), completions, jukeboxIncludes(asks), jukeboxAvoid(asks))) }
           catch (e: Exception) { promise.reject("ERR_SAICS", e.message, e) }
         }
       }
     }
-    AsyncFunction("startJukebox") { pins: List<Map<String, Any?>>, completions: Int, promise: Promise ->
-      onUiAction(promise) { it.startJukebox(jukeboxPins(pins), completions, announce = false); null }
+    AsyncFunction("startJukebox") { pins: List<Map<String, Any?>>, completions: Int, asks: Map<String, Any?>, promise: Promise ->
+      onUiAction(promise) { it.startJukebox(jukeboxPins(pins), completions, announce = false, jukeboxIncludes(asks), jukeboxAvoid(asks)); null }
     }
     AsyncFunction("startStation") { index: Int, promise: Promise ->
       onUiAction(promise) { it.startStation(index, announce = true); null }
@@ -309,7 +325,7 @@ class SaicsPlayerModule : Module() {
     }
     AsyncFunction("togglePlay") { promise: Promise -> onUiAction(promise) { it.togglePlay(); null } }
     AsyncFunction("next") { promise: Promise -> onUiAction(promise) { it.next(hardCut = false); null } }
-    AsyncFunction("previous") { promise: Promise -> onUiAction(promise) { it.previous(); null } }
+    AsyncFunction("previous") { promise: Promise -> onUiAction(promise) { it.previousTap(); null } }
     AsyncFunction("toggleForever") { promise: Promise -> onService(promise) { it.toggleForever(); null } }
     AsyncFunction("toggleVinyl") { promise: Promise -> onService(promise) { it.toggleVinyl(); null } }
     AsyncFunction("getState") { promise: Promise -> onService(promise) { it.state() } }

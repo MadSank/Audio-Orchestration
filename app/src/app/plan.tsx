@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import SaicsPlayer, { JUKEBOX, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
+import SaicsPlayer, { JUKEBOX, type JukeboxInclude, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
 import { placePin } from "../slots";
 import { keyColor, Mono, Narrow, Serif, useK, Word } from "../obi";
@@ -26,6 +26,12 @@ export default function Plan() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
+  const [addFor, setAddFor] = useState<"pin" | "include">("pin");
+  const [includes, setIncludes] = useState<JukeboxInclude[]>([]);
+  const [avoid, setAvoid] = useState<Record<string, string[]>>({}); // rerolled songs kept out of a slot
+  const [ranging, setRanging] = useState<string | null>(null); // uri whose include range is being typed
+  const [fromText, setFromText] = useState("");
+  const [toText, setToText] = useState("");
   const [pick, setPick] = useState<SongGroup | null>(null); // a group whose version is being chosen
   const [editing, setEditing] = useState<string | null>(null); // uri whose slot is being typed
   const [slotText, setSlotText] = useState("");
@@ -44,22 +50,24 @@ export default function Plan() {
     const saved = Object.entries(state.jukeboxPins ?? {}).map(([slot, uri]) => ({ uri, slot: Number(slot) }));
     setPins(saved.sort((a, b) => a.slot - b.slot));
     setCompletions(state.jukeboxCompletions ?? 2);
+    setIncludes(state.jukeboxIncludes ?? []);
+    setAvoid(state.jukeboxAvoid ?? {});
   }, [state, pins]);
 
   // Re-plan on every change.
   useEffect(() => {
     if (!pins || playing) return;
-    if (!pins.length) {
+    if (!pins.length && !includes.length) {
       setRows([]);
       setError(null);
       return;
     }
     let live = true;
-    SaicsPlayer.planJukebox(pins, completions)
+    SaicsPlayer.planJukebox(pins, completions, { includes, avoid })
       .then((r) => { if (live) { setRows(r); setError(null); } })
       .catch((e) => { if (live) setError(String(e?.message ?? e)); });
     return () => { live = false; };
-  }, [pins, completions, playing]);
+  }, [pins, includes, avoid, completions, playing]);
 
   const nowSlot = playing ? state!.jukebox!.slot : 0;
   // While it plays, the live plan (from the slot playing); edits apply with Re-plan.
@@ -88,6 +96,10 @@ export default function Plan() {
   }
 
   function add(uri: string) {
+    if (addFor === "include") {
+      include(uri);
+      return;
+    }
     setPins((p) => {
       const list = p ?? [];
       if (list.some((x) => x.uri === uri)) return list;
@@ -98,6 +110,33 @@ export default function Plan() {
     setQ("");
     setAdding(false);
     setPick(null);
+  }
+
+  /** A song to play somewhere in a range of slots: from the next open slot, over the next eight. */
+  function include(uri: string) {
+    const from = Math.max(1, nowSlot + 1);
+    setIncludes((l) => (l.some((x) => x.uri === uri) ? l : [...l, { uri, from, to: from + 7 }]));
+    setFromText(String(from));
+    setToText(String(from + 7));
+    setRanging(uri);
+    setQ("");
+    setAdding(false);
+    setPick(null);
+  }
+
+  function typeRange(uri: string) {
+    setRanging(null);
+    const low = Math.max(1, nowSlot + 1);
+    let a = Math.max(low, Math.round(Number(fromText) || low)); // 0 or blank: the first open slot
+    let b = Math.max(low, Math.round(Number(toText) || a));
+    if (a > b) [a, b] = [b, a];
+    setIncludes((l) => l.map((x) => (x.uri === uri ? { ...x, from: Math.min(a, 999), to: Math.min(b, 999) } : x)));
+  }
+
+  /** Another song in this bridge slot: the one there now stays out of it. */
+  function reroll(r: JukeboxRow) {
+    setAvoid((a) => ({ ...a, [r.slot]: [...(a[r.slot] ?? []), r.trackId] }));
+    if (playing) setNote("Press Re-plan to hear the change. The songs next to it may change too, to keep the flow.");
   }
 
   function choose(g: SongGroup) {
@@ -120,7 +159,7 @@ export default function Plan() {
   }
 
   function start(blind: boolean) {
-    SaicsPlayer.startJukebox(blind ? [] : pins ?? [], completions)
+    SaicsPlayer.startJukebox(blind ? [] : pins ?? [], completions, blind ? { includes: [], avoid: {} } : { includes, avoid })
       .then(() => router.replace("/now-playing"))
       .catch((e) => setError(String(e?.message ?? e)));
   }
@@ -185,10 +224,39 @@ export default function Plan() {
           onScrollToIndexFailed={() => {}}
           ListEmptyComponent={<Narrow>{pins?.length ? "Planning…" : "Pin a song to a slot. The songs between are chosen so each one flows into the next."}</Narrow>}
           keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={error || note ? (
+          ListHeaderComponent={error || note || includes.length || Object.keys(avoid).length ? (
             <View style={{ marginBottom: 8 }}>
               {error ? <Narrow c={color.vermilion}>{error}</Narrow> : null}
               {note ? <Narrow c={color.paperDim}>{note}</Narrow> : null}
+              {includes.map((x) => (
+                <View key={x.uri} style={s.inc}>
+                  <View style={{ flex: 1 }}>
+                    <Serif size={17} numberOfLines={1}>{displayName(versionOf.get(x.uri)?.title ?? x.uri).title}</Serif>
+                    {ranging === x.uri ? (
+                      <View style={s.line}>
+                        <Narrow>Somewhere from slot</Narrow>
+                        <TextInput autoFocus value={fromText} onChangeText={(t) => setFromText(t.replace(/[^0-9]/g, "").slice(0, 3))}
+                          keyboardType="number-pad" selectTextOnFocus accessibilityLabel="First slot" style={s.rangeInput} />
+                        <Narrow>to</Narrow>
+                        <TextInput value={toText} onChangeText={(t) => setToText(t.replace(/[^0-9]/g, "").slice(0, 3))}
+                          keyboardType="number-pad" returnKeyType="done" selectTextOnFocus onSubmitEditing={() => typeRange(x.uri)}
+                          accessibilityLabel="Last slot" style={s.rangeInput} />
+                        <Word label="OK" onPress={() => typeRange(x.uri)} />
+                      </View>
+                    ) : (
+                      <Pressable onPress={() => { setFromText(String(x.from)); setToText(String(x.to)); setRanging(x.uri); }}
+                        accessibilityRole="button" accessibilityLabel={`Included between slots ${x.from} and ${x.to}. Change the range`} hitSlop={8}>
+                        <Mono c={color.paper} style={s.slotTap}>INCLUDED · SOMEWHERE IN SLOTS {x.from}–{x.to}</Mono>
+                      </Pressable>
+                    )}
+                  </View>
+                  <Word label="×" size={22} onPress={() => { setIncludes((l) => l.filter((y) => y.uri !== x.uri)); setRanging(null); }}
+                    accessibilityLabel="Don't include" style={s.step} />
+                </View>
+              ))}
+              {Object.keys(avoid).length ? (
+                <Word label="Undo rerolls" onPress={() => setAvoid({})} accessibilityLabel="Undo every reroll" />
+              ) : null}
             </View>
           ) : undefined}
           renderItem={({ item, index }) => (
@@ -217,7 +285,7 @@ export default function Plan() {
               <View style={{ flex: 1 }}>
                 <Serif size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={1}>{displayName(item.title).title}</Serif>
                 <Mono c={item.pinned ? color.vermilion : color.paperDim}>
-                  {item.slot === nowSlot ? "PLAYING · " : ""}{item.pinned ? "PINNED" : "BRIDGE"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? ` · ${versionLabel(versionOf.get(item.uri)!.version).toUpperCase()}` : ""} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
+                  {item.slot === nowSlot ? "PLAYING · " : ""}{item.pinned ? "PINNED" : item.included ? "INCLUDED" : "BRIDGE"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? ` · ${versionLabel(versionOf.get(item.uri)!.version).toUpperCase()}` : ""} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
                 </Mono>
                 {item.handoff ? (
                   <Mono c={item.handoff === "portal" ? color.paper : color.unread} style={{ marginTop: 2 }}>
@@ -225,6 +293,9 @@ export default function Plan() {
                   </Mono>
                 ) : null}
               </View>
+              {!item.pinned && !item.included && item.slot > nowSlot && item.trackId ? (
+                <Word label="↻" size={22} onPress={() => reroll(item)} accessibilityLabel="Another song here" style={s.step} />
+              ) : null}
               {item.pinned && item.uri && item.slot > nowSlot ? (
                 <View style={s.moves}>
                   <Word label="‹" size={24} onPress={() => move(item.uri!, -1)} accessibilityLabel="Earlier" style={s.step} />
@@ -241,12 +312,13 @@ export default function Plan() {
         <View style={{ paddingHorizontal: 24 }}>
           {shown.length ? <Mono style={{ marginBottom: 4 }}>{portals} PORTAL{portals === 1 ? "" : "S"} · {cuts} CUT{cuts === 1 ? "" : "S"}</Mono> : null}
           <View style={s.bar}>
-            <Word label="Pin a song" onPress={() => setAdding(true)} />
-            <Word label={playing ? "Re-plan" : "Start"} on disabled={!!error || !pins?.length} onPress={() => start(false)} />
+            <Word label="Pin a song" onPress={() => { setAddFor("pin"); setAdding(true); }} />
+            <Word label="Include a song" onPress={() => { setAddFor("include"); setAdding(true); }} />
           </View>
           <View style={s.bar}>
             <Word label="Back" onPress={() => router.back()} />
             {!playing ? <Word label="Go in blind" onPress={() => start(true)} /> : null}
+            <Word label={playing ? "Re-plan" : "Start"} on disabled={!!error || (!pins?.length && !includes.length)} onPress={() => start(false)} />
           </View>
         </View>
       ) : null}
@@ -264,5 +336,7 @@ const s = StyleSheet.create({
   slotTap: { textDecorationLine: "underline" },
   slotInput: { fontFamily: font.mono, fontSize: 22, color: color.vermilion, borderBottomWidth: 1, borderColor: color.vermilion, paddingVertical: 0 },
   moves: { flexDirection: "row", alignItems: "center" },
+  inc: { flexDirection: "row", alignItems: "center", minHeight: 64, paddingVertical: 4, gap: 8 },
+  rangeInput: { fontFamily: font.mono, fontSize: 18, color: color.paper, borderBottomWidth: 1, borderColor: color.paper, paddingVertical: 0, minWidth: 36, textAlign: "center" },
   bar: { flexDirection: "row", justifyContent: "space-between" },
 });

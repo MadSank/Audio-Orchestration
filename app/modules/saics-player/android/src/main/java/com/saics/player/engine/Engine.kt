@@ -127,7 +127,6 @@ class Engine(private val context: Context, private val listener: Listener) {
   private var juke: JukeboxWalk? = null
   private var jukeGen = 0 // the latest setJukebox call; an older plan finishing late is dropped
   private var jukeSkipQueued: Boolean? = null // Next (hard?) pressed before the song could be entered
-  private var songStartMs = 0L // when a different song began (the Jukebox's "Previous within 5 s")
   private var jukeAnnounced = "" // "slot|done" whose "Next: <pinned song>" was said
   private val walker: SongWalk? get() = juke ?: mix
   private var mixOn = false // a station is walking the graph (plain queue otherwise)
@@ -195,15 +194,15 @@ class Engine(private val context: Context, private val listener: Listener) {
     try { block() } catch (e: IllegalArgumentException) { throw IllegalArgumentException(readable(e.message ?: "Can't plan that"), e) }
 
   /** A plan for the Plan screen: any thread but the main one (it takes seconds). Throws IllegalArgumentException for bad pins. */
-  fun planJukebox(pins: Map<Int, String>, completions: Int): JukeboxPlan {
+  fun planJukebox(pins: Map<Int, String>, completions: Int, asks: JukeboxAsks = JukeboxAsks.NONE): JukeboxPlan {
     val g = graph ?: throw IllegalArgumentException("No portals yet: run the PC analysis and rescan the folder")
-    return named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).plan(pins, completions) }
+    return named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).plan(pins, completions, asks = asks) }
   }
 
   /** The pins' checks alone, for refusing a bad Start before anything changes (cheap). */
-  fun validateJukebox(pins: Map<Int, String>) {
+  fun validateJukebox(pins: Map<Int, String>, asks: JukeboxAsks = JukeboxAsks.NONE) {
     val g = graph ?: throw IllegalArgumentException("No portals yet: run the PC analysis and rescan the folder")
-    named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).validate(pins) }
+    named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).validate(pins, asks) }
   }
 
   /**
@@ -213,7 +212,7 @@ class Engine(private val context: Context, private val listener: Listener) {
    */
   fun setJukebox(
     on: Boolean, pins: Map<Int, String> = emptyMap(), completions: Int = JukeboxPlanner.COMPLETIONS,
-    from: Pair<Int, String>? = null, onPlanned: ((String?) -> Unit)? = null,
+    from: Pair<Int, String>? = null, asks: JukeboxAsks = JukeboxAsks.NONE, onPlanned: ((String?) -> Unit)? = null,
   ) = post {
     val g = graph
     val gen = ++jukeGen
@@ -226,13 +225,15 @@ class Engine(private val context: Context, private val listener: Listener) {
       return@post
     }
     val keep = if (from == null) pins else pins.filter { (s, t) -> s > from.first || (s == from.first && t == from.second) }
+    // Resuming mid-ride: includes before the saved slot are over (the history is gone with the restart).
+    val ask = if (from == null) asks else asks.after(from.first, setOf(from.second))
     val exclude = badTracks() + outsidePool(g)
     val idx = jukeIndex
     planner.execute {
       var error: String? = null
       val plan = try {
-        if (keep.isEmpty() && from == null) null
-        else JukeboxPlanner(g, idx, exclude).plan(keep, completions, from?.let { Triple(it.first, it.second, 0) })
+        if (keep.isEmpty() && ask.includes.isEmpty() && from == null) null
+        else JukeboxPlanner(g, idx, exclude).plan(keep, completions, from?.let { Triple(it.first, it.second, 0) }, asks = ask)
       } catch (e: IllegalArgumentException) {
         error = readable(e.message ?: "Can't plan that")
         null
@@ -248,6 +249,7 @@ class Engine(private val context: Context, private val listener: Listener) {
           ?: g.tracks.values.filter { it.walkable && it.id !in exclude && byTrack.containsKey(it.id) }.randomOrNull(rng)?.id
         juke = JukeboxWalk(g, idx, plan, completions, rng, startTrack = first).also { w ->
           w.forever = forever
+          w.asks = asks
           w.pool = pool
           w.blocked = { tid -> byTrack[tid]?.id?.let { it in bad } == true }
         }
@@ -262,17 +264,18 @@ class Engine(private val context: Context, private val listener: Listener) {
   private fun badTracks(): Set<String> = byTrack.filterValues { it.id in bad }.keys
 
     /** A pin moved while the Jukebox plays: re-plan after the song playing. */
-  fun replanJukebox(pins: Map<Int, String>, completions: Int) = post {
+  fun replanJukebox(pins: Map<Int, String>, completions: Int, asks: JukeboxAsks = JukeboxAsks.NONE) = post {
     val w = juke ?: return@post
     val g = graph ?: return@post
     w.completions = completions
+    w.asks = asks
     val job = w.replanJob(pins) ?: return@post
     val idx = jukeIndex
     planner.execute {
       val r = runCatching { JukeboxWalk.planFor(g, idx, job) }
       post {
         r.onSuccess { if (juke === w && !w.applyPlan(job, it)) log("re-plan dropped: the slot moved while planning") }
-          .onFailure { event("error", it.message ?: "Can't plan that") }
+          .onFailure { event("error", readable(it.message ?: "Can't plan that")) }
         lastKey = Long.MIN_VALUE // refresh the card
       }
     }
@@ -440,15 +443,26 @@ class Engine(private val context: Context, private val listener: Listener) {
     intent = Intent(Kind.MOVE, song, move = m)
   }
 
-  fun previous() = post {
+  /** What Previous means in the Jukebox (owner, 2026-12-15). */
+  enum class JukePrev { ONE_MORE, FROM_TOP, FROM_TOP_UNDO }
+
+  /** Previous. In the Jukebox: [juke] ONE_MORE plays this song once more (no seek); FROM_TOP
+   *  takes it to its start, keeping the passes played (FROM_TOP_UNDO also takes back the pass a
+   *  first tap just added). Elsewhere: restart, or the song before within 5 s. */
+  fun previous(juke: JukePrev = JukePrev.ONE_MORE) = post {
     val s = renderer.slot
     val sec = if (s >= 0) renderer.frame.toDouble() / ENGINE_RATE else 0.0
-    val jw = juke
-    if (jw != null && jw.current != null) { // Jukebox: restart, or back one slot within 5 s of the song starting
-      val since = (android.os.SystemClock.elapsedRealtime() - songStartMs) / 1000.0
-      val song = if (since < 5.0) byTrack[jw.back()] else null.also { jw.restart() }
-      songStartMs = android.os.SystemClock.elapsedRealtime() // a second press soon after goes back a slot
-      intent = if (song != null && song.id != current?.id) Intent(Kind.PREVIOUS, song) else current?.let { Intent(Kind.RESTART, it) }
+    val jw = this.juke
+    if (jw != null && jw.current != null) {
+      when (juke) {
+        JukePrev.ONE_MORE -> jw.addPass()
+        JukePrev.FROM_TOP, JukePrev.FROM_TOP_UNDO -> {
+          if (juke == JukePrev.FROM_TOP_UNDO) jw.dropPass()
+          jw.restartTop()
+          intent = current?.let { Intent(Kind.RESTART, it) }
+        }
+      }
+      lastKey = Long.MIN_VALUE // refresh the card (passes, next hand-off)
       return@post
     }
     intent = if (sec < 5.0 && index > 0) {
@@ -880,12 +894,12 @@ class Engine(private val context: Context, private val listener: Listener) {
     val p = jw.plan
     val next = p?.at(jw.slot + 1)
     val key = "${jw.slot}|${jw.done}"
-    if (next != null && next.pinned && !forever && jw.done >= jw.completions - 1 && key != jukeAnnounced) {
+    if (next != null && next.pinned && !forever && jw.done >= jw.passes - 1 && key != jukeAnnounced) {
       jukeAnnounced = key
       event("jukebox-next", byTrack[next.track]?.title ?: next.track)
     }
     return mapOf(
-      "slot" to jw.slot, "done" to jw.done, "completions" to jw.completions, "repeats" to (p?.repeats ?: false),
+      "slot" to jw.slot, "done" to jw.done, "completions" to jw.passes, "extra" to jw.extra, "repeats" to (p?.repeats ?: false),
       "plan" to p?.slots?.map { jukeboxRow(it) },
     )
   }
@@ -895,7 +909,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     val t = graph?.tracks?.get(s.track)
     return mapOf(
       "slot" to s.slot, "trackId" to s.track, "uri" to song?.id, "title" to (song?.title ?: s.track),
-      "pinned" to s.pinned, "bpm" to (t?.bpm ?: 0.0), "camelot" to (t?.camelot ?: ""),
+      "pinned" to s.pinned, "included" to s.included, "bpm" to (t?.bpm ?: 0.0), "camelot" to (t?.camelot ?: ""),
       "handoff" to s.handoff?.kind, "score" to (s.handoff?.score ?: 0.0),
     )
   }
@@ -1053,7 +1067,6 @@ class Engine(private val context: Context, private val listener: Listener) {
     val l = loaded.getOrNull(cs)
     val prev = current
     current = l?.song
-    if (l != null && l.song.id != prev?.id) songStartMs = android.os.SystemClock.elapsedRealtime()
     jumps = 0
     moveRetry = null
     if (l != null) {

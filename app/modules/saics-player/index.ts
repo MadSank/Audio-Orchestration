@@ -64,6 +64,8 @@ export interface JukeboxRow {
   uri: string | null;
   title: string;
   pinned: boolean;
+  /** An "include" the planner placed inside its range. */
+  included?: boolean;
   bpm: number;
   camelot: string;
   /** Into the next slot; null on the last planned slot. */
@@ -75,7 +77,10 @@ export interface JukeboxState {
   slot: number;
   /** Completions finished in the song playing. */
   done: number;
+  /** Passes this song plays: the setting plus any added with Previous. */
   completions: number;
+  /** Passes added to this song with Previous. */
+  extra?: number;
   repeats: boolean;
   plan: JukeboxRow[] | null;
 }
@@ -83,6 +88,19 @@ export interface JukeboxState {
 export interface JukeboxPin {
   uri: string;
   slot: number;
+}
+
+/** A song to play somewhere between two slots (the planner picks where). */
+export interface JukeboxInclude {
+  uri: string;
+  from: number;
+  to: number;
+}
+
+/** The softer asks beside the pins: includes, and rerolled songs kept out of a slot (slot -> track ids). */
+export interface JukeboxAsks {
+  includes: JukeboxInclude[];
+  avoid: Record<string, string[]>;
 }
 
 export interface PlayerState {
@@ -138,6 +156,8 @@ export interface PlayerState {
   /** The saved plan: slot (as a string) -> song uri. */
   jukeboxPins?: Record<string, string>;
   jukeboxCompletions?: number;
+  jukeboxIncludes?: JukeboxInclude[];
+  jukeboxAvoid?: Record<string, string[]>;
   /** Shuffle on: the two-stage shuffle and the portal walk; off: library order, each song whole. */
   shuffle?: boolean;
   /** Speed: plain varispeed, made from the song itself (Normal ×1, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3). */
@@ -250,9 +270,9 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   /** Speed: Normal → Slowed → Sped up → Nightcore → Normal. */
   cycleSpeed(): Promise<void>;
   /** The plan these pins give, one row per slot (rejects with a reason for pins that can't be planned). */
-  planJukebox(pins: JukeboxPin[], completions: number): Promise<JukeboxRow[]>;
+  planJukebox(pins: JukeboxPin[], completions: number, asks: JukeboxAsks): Promise<JukeboxRow[]>;
   /** Start the Jukebox (no pins: Blind); while it plays, re-plan after the song playing. */
-  startJukebox(pins: JukeboxPin[], completions: number): Promise<void>;
+  startJukebox(pins: JukeboxPin[], completions: number, asks: JukeboxAsks): Promise<void>;
   playTrack(uri: string): Promise<void>;
   togglePlay(): Promise<void>;
   next(): Promise<void>;
