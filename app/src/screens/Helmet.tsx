@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { AppState, FlatList, StyleSheet, View } from "react-native";
+import { AppState, FlatList, Share, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -68,6 +68,12 @@ export default function Helmet() {
       setScanning(false);
     }
   }
+  /** What the player did lately, shared only where the owner chooses (it names the songs). */
+  async function report() {
+    const text = await SaicsPlayer.diagnostics().catch((e) => `could not read the player's log: ${e}`);
+    await Share.share({ title: "SAICS problem report", message: `What happened (write it here):\n\n\n---\n${text}` }).catch(() => {});
+  }
+
   async function pick() {
     const uri = await SaicsPlayer.pickFolder();
     if (uri) {
@@ -136,6 +142,7 @@ export default function Helmet() {
           {folder ? <Word label="Rescan" onPress={scan} /> : null}
           <Word label="Set aside" onPress={() => router.push("/aside")} />
           <Word label="Privacy" onPress={() => router.push("/privacy")} />
+          <Word label="Report a problem" onPress={report} />
         </View>
         {batteryOk ? <Mono>BATTERY: UNRESTRICTED</Mono> : (
           <>

@@ -92,7 +92,11 @@ class Feedback(context: Context, private val duck: (Boolean) -> Unit) {
     tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "saics-${System.nanoTime()}")
   }
 
+  /** Every spoken error, for the screen too (the helmet alone is easy to miss). */
+  var onError: ((String) -> Unit)? = null
+
   fun confirm(kind: String, text: String) {
+    if (kind == "error") onError?.invoke(text)
     earcon(kind)
     if (speech) main.postDelayed({ say(text) }, 250)
   }

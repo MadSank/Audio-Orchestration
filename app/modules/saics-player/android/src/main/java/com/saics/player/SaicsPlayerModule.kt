@@ -326,6 +326,7 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("togglePlay") { promise: Promise -> onUiAction(promise) { it.togglePlay(); null } }
     AsyncFunction("next") { promise: Promise -> onUiAction(promise) { it.next(hardCut = false); null } }
     AsyncFunction("previous") { promise: Promise -> onUiAction(promise) { it.previousTap(); null } }
+    AsyncFunction("diagnostics") { promise: Promise -> onService(promise) { it.diagnostics() } }
     AsyncFunction("toggleForever") { promise: Promise -> onService(promise) { it.toggleForever(); null } }
     AsyncFunction("toggleVinyl") { promise: Promise -> onService(promise) { it.toggleVinyl(); null } }
     AsyncFunction("getState") { promise: Promise -> onService(promise) { it.state() } }

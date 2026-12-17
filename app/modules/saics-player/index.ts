@@ -157,6 +157,8 @@ export interface PlayerState {
   jukeboxPins?: Record<string, string>;
   jukeboxCompletions?: number;
   jukeboxIncludes?: JukeboxInclude[];
+  /** The latest error the player spoke (also shown on screen); at = epoch ms. */
+  error?: { text: string; at: number } | null;
   jukeboxAvoid?: Record<string, string[]>;
   /** Shuffle on: the two-stage shuffle and the portal walk; off: library order, each song whole. */
   shuffle?: boolean;
@@ -269,6 +271,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   toggleShuffle(): Promise<void>;
   /** Speed: Normal → Slowed → Sped up → Nightcore → Normal. */
   cycleSpeed(): Promise<void>;
+  /** "Report a problem": what the player did lately, as text the owner may choose to share. */
+  diagnostics(): Promise<string>;
   /** The plan these pins give, one row per slot (rejects with a reason for pins that can't be planned). */
   planJukebox(pins: JukeboxPin[], completions: number, asks: JukeboxAsks): Promise<JukeboxRow[]>;
   /** Start the Jukebox (no pins: Blind); while it plays, re-plan after the song playing. */

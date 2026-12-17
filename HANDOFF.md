@@ -18,6 +18,19 @@ needs are repeated below. Last updated 2026-12-15.
 
 ### Done recently (newest first)
 
+1. **Bug-proofing for the public release (2026-12-17):**
+   - Jukebox includes: several songs sharing a range now all fit (the planner looks ahead).
+     Mid-ride, an include with no room left plays as soon as it can.
+   - `JukeboxFuzzTest`: 6,000 random libraries and requests per run (40,000 checked once)
+     against the planner's rules (pins hold, includes land in range, no song twice, every
+     slot hands off). It found four more bugs, all fixed.
+   - Every spoken error also shows on screen (`src/ErrorLine.tsx`, tap to hide, 12 s).
+   - Helmet screen: "Report a problem" shares the engine's recent log through Android's
+     share sheet. Nothing leaves the phone unless the owner sends it.
+   - Next ideas, not started: Maestro scripts on the phone, a release checklist (empty
+     folder, permissions refused, BT drop, call mid-transition, killed app), closed beta
+     and a staged rollout.
+
 1. **Round 8 rated by the owner (all 272 of Gemini round 2's 5s):** 209 fives, 59 fours.
    - Jumps left where SAICS put them: 117 of 122 are 5s. Landings Gemini had nudged
      by 40-80 ms: about 60% are 5s. The 4s are a doubled beat (the beat the jump leaves and

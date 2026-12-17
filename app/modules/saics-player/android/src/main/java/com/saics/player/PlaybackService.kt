@@ -137,6 +137,12 @@ class PlaybackService : MediaLibraryService() {
       p.onEngineAction = ::onEngineAction
     }
     feedback = Feedback(this) { duck -> player.engine.duck(if (duck) 0.3f else 1f) }
+    feedback.onError = { text ->
+      main.post {
+        lastError = text to System.currentTimeMillis()
+        emitState()
+      }
+    }
     buttons = HelmetButtons(::onButton) { ev ->
       buttonLog.addFirst(ev)
       while (buttonLog.size > 100) buttonLog.removeLast()
@@ -867,6 +873,7 @@ class PlaybackService : MediaLibraryService() {
       "libraryCount" to library.size, "analysing" to lite.pending, "analysingTitle" to lite.current,
       "analysis" to lite.status(),
       "liked" to (t != null && t.uri in liked),
+      "error" to lastError?.let { mapOf("text" to it.first, "at" to it.second.toDouble()) },
       "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.firstOrNull()?.let { u -> library.firstOrNull { it.uri == u }?.title }, "like" to likeSeed?.takeIf { station == LIKE }?.title, "endsAt" to player.engine.endsAtMs.takeIf { it > 0 }?.toDouble(), "upNextMore" to ((upNext?.first?.size ?: 1) - 1).coerceAtLeast(0),
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
@@ -1108,6 +1115,19 @@ class PlaybackService : MediaLibraryService() {
 
   fun emit(name: String, body: Map<String, Any?>) {
     main.post { listener?.invoke(name, body) }
+  }
+
+  /** The latest spoken error and when (epoch ms), shown on screen until dismissed or stale. */
+  private var lastError: Pair<String, Long>? = null
+
+  /** "Report a problem": what the engine and analyser did lately, as text the owner may share. */
+  fun diagnostics(): String = buildString {
+    appendLine("SAICS ${try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }}" +
+      " · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}")
+    appendLine("station=${STATIONS.getOrNull(station)} forever=$forever vinyl=$vinyl shuffle=$shuffle")
+    lastError?.let { appendLine("last error: ${it.first}") }
+    appendLine(player.engine.dump())
+    append(lite.dump())
   }
 
   fun emitState() {
