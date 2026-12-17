@@ -437,7 +437,7 @@ class JukeboxTest {
     assertThrows(IllegalArgumentException::class.java) { planAsks(g, mapOf(1 to "A", 3 to "B"), asks) }
   }
 
-  @Test fun replanDropsIncludesAlreadyPlayedOrPast() {
+  @Test fun replanDropsPlayedIncludesAndMovesLateOnes() {
     val g = graph(track("A"), track("P"), track("Q"), track("S"), track("T"), track("B")).also { tracks = it.tracks }
     val asks = JukeboxAsks(
       includes = listOf(JukeboxAsks.Include("A", 1, 3), JukeboxAsks.Include("S", 1, 1), JukeboxAsks.Include("T", 1, 5)),
@@ -447,7 +447,8 @@ class JukeboxTest {
     w.asks = asks
     w.go("A")
     val job = w.replanJob(mapOf(6 to "B"))!!
-    assertEquals(listOf(JukeboxAsks.Include("T", 2, 5)), job.asks.includes) // A is playing, S's range is over
+    // A is playing (dropped); S's range is over but it hasn't played: it comes next instead
+    assertEquals(listOf(JukeboxAsks.Include("S", 2, 2), JukeboxAsks.Include("T", 2, 5)), job.asks.includes)
     assertEquals(mapOf(4 to setOf("Q")), job.asks.avoid)
   }
 
@@ -498,5 +499,28 @@ class JukeboxTest {
     val m = w.skip(5, false)
     w.go(m.to, m.toBar)
     assertEquals(2, w.passes)
+  }
+
+  @Test fun severalIncludesSharingARangeAllFit() { // owner, 2026-12-17: four songs in 1-8 made no plan
+    val bridges = (1..8).map { track("P$it") }
+    val inc = listOf("S", "T", "U", "V").map { track(it, bpm = 150.0, camelot = "3B") } // cuts score worse: placed late
+    val g = graph(*(bridges + inc).toTypedArray())
+    val asks = JukeboxAsks(includes = listOf("S", "T", "U", "V").map { JukeboxAsks.Include(it, 1, 8) })
+    val p = JukeboxPlanner(g, index(g)).plan(emptyMap(), 2, asks = asks)
+    for (id in listOf("S", "T", "U", "V")) assertTrue(id, p.slots.single { it.track == id }.slot in 1..8)
+    // mid-ride, three slots left for three songs
+    val mid = JukeboxPlanner(g, index(g)).plan(emptyMap(), 2, Triple(5, "P1", 0), asks = JukeboxAsks(
+      includes = listOf("S", "T", "U").map { JukeboxAsks.Include(it, 6, 8) }))
+    assertEquals(listOf("P1"), ids(mid).take(1))
+    assertEquals(setOf("S", "T", "U"), ids(mid).drop(1).toSet())
+  }
+
+  @Test fun midRideIncludesThatNoLongerFitMoveLater() { // at slot 5, four songs left for 6-8
+    val asks = JukeboxAsks(includes = listOf("S", "T", "U", "V").map { JukeboxAsks.Include(it, 1, 8) })
+    val got = asks.after(5, setOf("P1"), pins = setOf(7))
+    assertEquals(listOf(6, 6, 6, 6), got.includes.map { it.from })
+    // open slots from 6: 6, 8, 9, 10 (7 is pinned), so the last one may now land in 10
+    assertEquals(10, got.includes.maxOf { it.to })
+    assertTrue(got.includes.count { it.to == 8 } >= 2)
   }
 }

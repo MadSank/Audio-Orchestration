@@ -226,7 +226,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
     val keep = if (from == null) pins else pins.filter { (s, t) -> s > from.first || (s == from.first && t == from.second) }
     // Resuming mid-ride: includes before the saved slot are over (the history is gone with the restart).
-    val ask = if (from == null) asks else asks.after(from.first, setOf(from.second))
+    val ask = if (from == null) asks else asks.after(from.first, setOf(from.second), keep.keys)
     val exclude = badTracks() + outsidePool(g)
     val idx = jukeIndex
     planner.execute {

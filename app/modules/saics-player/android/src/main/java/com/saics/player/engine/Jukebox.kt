@@ -59,11 +59,20 @@ data class JukeboxSlot(
 data class JukeboxAsks(val includes: List<Include> = emptyList(), val avoid: Map<Int, Set<String>> = emptyMap()) {
   data class Include(val track: String, val from: Int, val to: Int)
 
-  /** What still applies once [slot] is playing [current] (with [played] tracks behind it). */
-  fun after(slot: Int, played: Set<String>): JukeboxAsks = JukeboxAsks(
-    includes.filter { it.track !in played && it.to > slot }.map { it.copy(from = max(it.from, slot + 1)) },
-    avoid.filterKeys { it > slot },
-  )
+  /** What still applies once [slot] is playing, with [played] tracks behind it and [pins] (slots)
+   *  ahead. Includes not played yet start after [slot]; one whose range no longer has room (the
+   *  ride got there first) ends later instead, so it still plays as soon as it can. */
+  fun after(slot: Int, played: Set<String>, pins: Set<Int> = emptySet()): JukeboxAsks {
+    var next = slot + 1
+    val left = includes.filter { it.track !in played }.sortedBy { it.to }.map { inc ->
+      val from = max(inc.from, slot + 1)
+      var at = max(next, from)
+      while (at in pins) at++
+      next = at + 1
+      inc.copy(from = from, to = max(inc.to, at))
+    }
+    return JukeboxAsks(left, avoid.filterKeys { it > slot })
+  }
 
   companion object {
     val NONE = JukeboxAsks()
@@ -172,10 +181,20 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
     /** The songs that may take [slot] after [used] groups: a pin, an include that's due, else
      *  the bridges and any include whose range is open. */
     fun options(slot: Int, used: Set<String>): List<String> {
-      val d = due(slot, used)
-      pins[slot]?.let { return if (d.isEmpty()) listOf(it) else emptyList() }
-      if (d.size > 1) return emptyList()
-      if (d.size == 1) return listOf(d[0].track)
+      // Look ahead: by each include deadline, the open (unpinned) slots from here must hold every
+      // include still to place by then. Too few: this path can't work. Exactly enough: this slot
+      // must take one of them (several includes sharing a range would otherwise all wait for the
+      // last slot, and only one fits there).
+      val left = inc.filter { key(it.track) !in used }
+      var tight: Int? = null
+      for (end in left.map { it.to }.distinct().sorted()) {
+        val need = left.count { it.to <= end }
+        val free = (slot..end).count { pins[it] == null }
+        if (need > free) return emptyList()
+        if (need == free && tight == null) tight = end
+      }
+      pins[slot]?.let { return listOf(it) }
+      tight?.let { end -> return left.filter { it.to <= end && slot >= it.from }.map { it.track } }
       val avoid = asks.avoid[slot].orEmpty()
       val open = inc.filter { slot >= it.from && key(it.track) !in used }.map { it.track }
       return cands.filter { key(it) !in used && it !in avoid } + open
@@ -211,7 +230,7 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
         for (st in states) {
           val x = st.path.last()
           for (y in walkable) {
-            if (key(y) == key(x) || key(y) == after || y in avoid) continue
+            if (key(y) == key(x) || key(y) == after || y in avoid || inc.any { it.track == y }) continue
             val h = hand(x, st.lands.last(), y)
             nxt.add(St(st.value + h.value - 0.5, st.gap + gapOf(x, y), st.path + y, st.lands + h.toBar, st.hs + h, st.used + key(y), true))
           }
@@ -461,7 +480,7 @@ class JukeboxWalk(
     val c = cur ?: return null
     val keep = pins.filter { (s, t) -> s > slot || (s == slot && t == c.id) }
     val played = history.filterNotNull().toSet() + c.id
-    return ReplanJob(keep, slot, c.id, land, completions, excluded(), asks.after(slot, played))
+    return ReplanJob(keep, slot, c.id, land, completions, excluded(), asks.after(slot, played, keep.keys))
   }
 
   /** Installs [plan] if the walk is still where [job] found it; false: dropped (the slot moved). */
