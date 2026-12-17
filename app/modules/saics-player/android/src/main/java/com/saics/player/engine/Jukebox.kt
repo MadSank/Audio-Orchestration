@@ -143,6 +143,9 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
     require(groups.size == groups.toSet().size) { "two pinned songs are versions of the same song" }
     if (current != null) {
       for (s in order) require(s > current.first || (s == current.first && pins[s] == current.second)) { "slot $s has already played" }
+      pins[current.first + 1]?.let { next ->
+        require(key(next) != key(current.second)) { "$next is playing now, so it can't also be next: pin it at least two slots later" }
+      }
     }
     val seen = groups.toMutableSet()
     for (inc in asks.includes) {
@@ -151,6 +154,9 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
       require(t.walkable && inc.track !in exclude) { "${inc.track}: can't be included (it's on Not again, or has no way in or out)" }
       require(inc.from >= 1 && inc.to >= inc.from) { "${inc.track}: the range ${inc.from} to ${inc.to} is empty" }
       require(seen.add(t.key)) { "${inc.track}: already pinned or included (or another version of it is)" }
+      if (current != null && t.key != key(current.second)) {
+        require(inc.to > current.first) { "${inc.track}: its slots (${inc.from} to ${inc.to}) have already played" }
+      }
     }
   }
 
@@ -166,7 +172,8 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
   ): JukeboxPlan {
     check(pins, current, asks)
     val start = current?.first ?: 1
-    val inc = asks.includes
+    // A song playing now (any version of it) has had its include.
+    val inc = asks.includes.filter { current == null || key(it.track) != key(current.second) }
     val last = (pins.keys + start + inc.map { it.to }).max()
     val heldGroups = pins.values.map { key(it) }.toSet() + inc.map { key(it.track) }
     val walkable = graph.tracks.values.filter { it.walkable && it.id !in exclude }.map { it.id }.sorted()
@@ -230,7 +237,7 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
         for (st in states) {
           val x = st.path.last()
           for (y in walkable) {
-            if (key(y) == key(x) || key(y) == after || y in avoid || inc.any { it.track == y }) continue
+            if (key(y) == key(x) || key(y) == after || y in avoid || inc.any { key(it.track) == key(y) }) continue
             val h = hand(x, st.lands.last(), y)
             nxt.add(St(st.value + h.value - 0.5, st.gap + gapOf(x, y), st.path + y, st.lands + h.toBar, st.hs + h, st.used + key(y), true))
           }
