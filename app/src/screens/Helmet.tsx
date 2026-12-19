@@ -196,5 +196,5 @@ function Stepper({ label, value, step, onChange }: { label: string; value?: numb
 const s = StyleSheet.create({
   act: { position: "absolute", left: 148, right: 16, flexDirection: "row", alignItems: "center", gap: 8 },
   settings: { paddingHorizontal: 24, gap: 4 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 },
 });

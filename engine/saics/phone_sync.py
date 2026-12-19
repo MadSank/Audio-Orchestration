@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 
 STATE = "phone_sync.json"
-FILES = {"library.json", "portals.json"}
+FILES = {"library.json", "portals.json", "jukebox.json"}
 DIRS = ("tracks/", "lyrics/", "covers/")
 
 
