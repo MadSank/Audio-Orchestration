@@ -18,6 +18,18 @@ needs are repeated below. Last updated 2026-12-15.
 
 ### Done recently (newest first)
 
+- **Forever's runs (2026-12-20)**: a song that has used all its jumps gets them all back (a jump only
+  after a minute's rest, so a short loop isn't circled), and each of its first three runs has at least
+  one jump if the song has a good one. Only with Forever on: Jukebox completions and a mix's dead ends
+  still reach the end. `RunRules` in `jumps.py`, `RunRules.kt`, `runRules.ts`: keep the three in step.
+  It also fixed stations on the phone never giving jumps back when a song repeated (run 2 had no jump
+  in 294 of 449 songs).
+- **Lyrics by ear (2026-12-20)**: `saics lyrics --listen` writes down songs without lyrics with Whisper
+  large-v3 (`lyrics_heard.py`, transcripts in `.saics/heard/`, resumable). `lyrics_by_ear.py` then
+  picks: an LRCLIB record or another version's lyrics whose words match what was heard, else the
+  transcript itself (first line `[by:heard by SAICS]`, shown in both apps) when confidence is 0.86 or
+  more, else blank. It never touches existing lyrics or overrides.
+
 1. **Bug-proofing for the public release (2026-12-17):**
    - Jukebox includes: several songs sharing a range now all fit (the planner looks ahead).
      Mid-ride, an include with no room left plays as soon as it can.
@@ -83,6 +95,8 @@ needs are repeated below. Last updated 2026-12-15.
   - Pinned rows cut their title short because of the ‹ › × buttons.
 - PC app: Vinyl (port `Vinyl.kt` to an AudioWorklet), Ride mode, the Versions rings.
 - Lyrics:
+  - Some existing LRCLIB lyrics run 6 to 78 s early (seen on First Take and video versions); the
+    owner has not yet said whether to re-time them by ear.
   - Telugu songs find nothing on lrclib.
   - Many versions fail to retime.
   - "The Brave English Ver." gets Japanese lyrics.

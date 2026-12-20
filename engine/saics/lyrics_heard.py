@@ -6,8 +6,14 @@ strict: better a missing line than an invented one.
 
 from __future__ import annotations
 
+import json
+import os
+import queue
 import re
-from pathlib import Path
+import subprocess
+import sys
+import threading
+from pathlib import Path, PurePath
 
 import numpy as np
 
@@ -18,6 +24,9 @@ MIN_VOICE = 0.1  # a segment's voice level, as a share of the song's loud singin
 MAX_REPEATS = 8  # the same line straight after itself
 MAX_LINE_S = 7.0
 MAX_LINE_CHARS = 60
+MIN_SUNG = 0.1  # songs with singing on fewer beats than this are left alone
+SURE_LANG = 0.7  # below this, the runner-up language is tried too
+MAX_FAILS = 3  # in a row: something is wrong with the PC, not with the songs
 REST_S = 8.0  # a rest this long clears the line from the screen
 
 # What Whisper writes over music: the sign-offs of the videos it learned from.
@@ -26,6 +35,7 @@ INVENTED = re.compile(
     r"ご視聴|ご清聴|チャンネル登録|字幕|시청해|구독|MBC 뉴스|^\W*(music|applause|♪)*\W*$",
     re.I,
 )
+_KANA = re.compile(r"[\u3040-\u30ff]")
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 _TOKEN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]|[^\W_]+(?:['’][^\W_]+)*(?:[\u0900-\u0dff]+)*")
 
@@ -137,14 +147,152 @@ def error_rate(truth: str, heard: str) -> float:
     return float(row[-1]) / len(a)
 
 
-def pick_language(probs: dict[str, float]) -> str:
-    """The likeliest language. Sung Hindi is often taken for Urdu or Punjabi, which would put
-    it in another script, so those count as Hindi."""
+# What Whisper calls singing it can't place; no pop song is in these.
+UNLIKELY = {"la", "jw", "nn", "cy", "haw", "mi", "sa", "ln", "yo", "sn", "br", "oc", "bo"}
+NEIGHBOURS = {"ur": "hi", "pa": "hi"}  # sung Hindi heard as these, in another script
+
+
+def _by_language(probs: dict[str, float]) -> list[tuple[str, float]]:
+    """Languages, likeliest first; Urdu and Punjabi count as Hindi."""
     total: dict[str, float] = {}
     for lang, p in probs.items():
-        lang = "hi" if lang in ("ur", "pa") else lang
+        if lang in UNLIKELY and len(probs) > 1:
+            continue
+        lang = NEIGHBOURS.get(lang, lang)
         total[lang] = total.get(lang, 0.0) + p
-    return max(total, key=total.get)
+    return sorted(total.items(), key=lambda x: -x[1])
+
+
+def pick_language(probs: dict[str, float]) -> str:
+    return _by_language(probs)[0][0]
+
+
+def best_language(probs: dict[str, float], hear) -> tuple[str, float]:
+    """`(language, confidence)`. `hear(language)` transcribes and returns its confidence; when the
+    language is unclear the runner-up is heard too and the surer transcript wins."""
+    ranked = _by_language(probs)
+    tries = [ranked[0][0]]
+    if ranked[0][1] < SURE_LANG and len(ranked) > 1:
+        tries.append(ranked[1][0])
+    return max(((lang, hear(lang)) for lang in tries), key=lambda x: x[1])
+
+
+def language_hint(file: str, version: str) -> str | None:
+    """The language the file's name gives away: its version label, else its script."""
+    from saics.lyrics_extras import LANG_OF_SCRIPT, script_of
+
+    labels = (version or "").split("+")
+    if "english" in labels:
+        return "en"
+    if "japanese" in labels:
+        return "ja"
+    if _KANA.search(file):
+        return "ja"
+    return LANG_OF_SCRIPT.get(script_of(PurePath(file).stem))
+
+
+# ── the songs, and their transcripts on disk (.saics/heard/<id>.json) ──
+
+
+def _heard_path(folder: Path, tid: str) -> Path:
+    return Path(folder) / ".saics" / "heard" / f"{tid}.json"
+
+
+def save_heard(folder: Path, tid: str, heard: dict) -> None:
+    from saics.lyrics import _write_atomic
+
+    p = _heard_path(folder, tid)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    _write_atomic(p, json.dumps(heard, ensure_ascii=False))
+
+
+def load_heard(folder: Path, tid: str) -> dict | None:
+    p = _heard_path(folder, tid)
+    return json.loads(p.read_text("utf-8")) if p.exists() else None
+
+
+def wanted(folder: Path) -> list[tuple[str, str, str, float]]:
+    """`(id, file, version, seconds)` of sung songs with no lyrics and not listened to yet;
+    originals first."""
+    from saics.lyrics import load_index
+
+    s = Path(folder) / ".saics"
+    lib = json.loads((s / "library.json").read_text("utf-8"))
+    index = load_index(folder)
+    out = []
+    for t in lib.get("tracks", []):
+        tid, version = t["id"], t.get("version") or "original"
+        bundle = s / "tracks" / f"{tid}.json"
+        if t.get("class", "music") != "music" or "instrumental" in version or not bundle.exists():
+            continue
+        if (s / "lyrics" / f"{tid}.lrc").exists() or _heard_path(folder, tid).exists():
+            continue
+        if index.get(tid, {}).get("status") == "override":  # the owner chose
+            continue
+        b = json.loads(bundle.read_text("utf-8"))
+        sung = b.get("vocal_activity") or []
+        if not sung or sum(v > 0.5 for v in sung) / len(sung) < MIN_SUNG:
+            continue
+        out.append((tid, t["file"], version, float(b["track"]["duration_s"])))
+    return sorted(out, key=lambda w: w[2] != "original")
+
+
+def _stop(p: subprocess.Popen) -> None:
+    if p.poll() is None:
+        if os.name == "nt":  # a venv's python.exe is a launcher: end the real one under it too
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        else:
+            p.kill()
+    p.wait()
+
+
+def listen(folder: Path, log=print, limit_s=lambda dur: max(420.0, 3 * dur), worker=None) -> dict:
+    """Transcribe every `wanted` song in a worker process. Every song is saved as it is done, so
+    a run can be stopped and started again. A song that takes too long or crashes the worker is
+    marked failed and the rest go on."""
+    counts = {"heard": 0, "failed": 0}
+    in_a_row = 0
+    while (todo := {w[0]: w for w in wanted(folder)}) and in_a_row < MAX_FAILS:
+        cmd = worker or [sys.executable, "-W", "ignore", "-m", "saics.lyrics_heard"]
+        p = subprocess.Popen([*cmd, str(folder)], stdout=subprocess.PIPE, text=True,
+                             encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"})  # fmt: skip
+        said: queue.Queue = queue.Queue()
+
+        def read(out=p.stdout, said=said):
+            for line in out:
+                said.put(line.split())
+            said.put(None)
+
+        threading.Thread(target=read, daemon=True).start()
+        now, why = None, None
+        try:
+            while True:
+                try:
+                    word = said.get(timeout=limit_s(todo[now][3]) if now in todo else 420)
+                except queue.Empty:
+                    why = "took too long"
+                    break
+                if word is None:
+                    why = f"the worker stopped ({p.wait()})" if now else None
+                    break
+                if word[:1] == ["start"]:
+                    now = word[1]
+                elif word[:1] == ["done"]:
+                    counts["heard"] += 1
+                    log(f"  {counts['heard']}/{len(todo)} {' '.join(word[2:])}")
+                    now, in_a_row = None, 0
+        finally:
+            _stop(p)
+        if now is None:
+            if why or p.returncode:  # it never got going
+                log(f"listening stopped: {why or f'the worker stopped ({p.returncode})'}")
+            break
+        save_heard(folder, now, {"failed": why})
+        counts["failed"] += 1
+        in_a_row += 1
+        log(f"  failed, going on: {now} {why}")
+    log(f"listened: {counts}")
+    return counts
 
 
 # ── with the models ──
@@ -192,21 +340,73 @@ def _whisper():
     return _MODELS["whisper"]
 
 
-def hear(voice: np.ndarray, language: str | None = None) -> dict:
-    """Whisper's transcript. The language comes from the part with the most singing: the first
-    30 seconds, where Whisper looks, are often an intro."""
+def language_probs(voice: np.ndarray) -> dict[str, float]:
+    """From the three 30-second windows with the most singing (Whisper alone would look only at
+    the first 30 seconds, often an intro)."""
     import whisper
 
     m = _whisper()
-    if language is None:
-        a = int(loudest_window(voice) * SR)
+    left, probs = voice.copy(), []
+    for _ in range(3):
+        a = int(loudest_window(left) * SR)
+        piece = left[a : a + 30 * SR]
+        if not len(piece) or (probs and _rms(piece) < 0.5 * _rms(voice)):
+            break
         mel = whisper.log_mel_spectrogram(
-            whisper.pad_or_trim(voice[a : a + 30 * SR]), m.dims.n_mels, device=m.device
+            whisper.pad_or_trim(piece), m.dims.n_mels, device=m.device
         )
-        _, probs = m.detect_language(mel.half() if m.device.type == "cuda" else mel)
-        language = pick_language(probs)
+        probs.append(m.detect_language(mel.half() if m.device.type == "cuda" else mel)[1])
+        left[a : a + 30 * SR] = 0
+    return {k: sum(p[k] for p in probs) / len(probs) for k in probs[0]}
+
+
+def hear(voice: np.ndarray, language: str) -> dict:
+    """Whisper's transcript."""
+    import whisper
+
+    m = _whisper()
     return whisper.transcribe(
         m, voice, language=language, word_timestamps=True, condition_on_previous_text=False,
         hallucination_silence_threshold=2.0, temperature=(0.0, 0.2, 0.4),
         fp16=m.device.type == "cuda",
     )  # fmt: skip
+
+
+def transcript(path: Path, hint: str | None = None) -> dict:
+    """The lines that were really sung (`keep`), with every word's time and probability."""
+    voice = voice_of(path)
+    probs = {hint: 1.0} if hint else language_probs(voice)
+    got: dict[str, dict] = {}
+
+    def one(lang: str) -> float:
+        got[lang] = hear(voice, lang)
+        return confidence(keep(got[lang]["segments"], voice))
+
+    lang, conf = best_language(probs, one)
+    segs = []
+    for s in keep(got[lang]["segments"], voice):
+        words = [
+            {"word": w["word"], "start": round(float(w["start"]), 2),
+             "end": round(float(w["end"]), 2), "probability": round(float(w["probability"]), 3)}
+            for w in s["words"]
+        ]  # fmt: skip
+        segs.append({"text": s["text"], "words": words})
+    top = {k: round(float(p), 3) for k, p in _by_language(probs)[:4]}
+    return {"model": MODEL, "lang": lang, "hinted": bool(hint), "langs": top,
+            "conf": round(conf, 3), "sec": round(len(voice) / SR, 1), "segs": segs}  # fmt: skip
+
+
+def _work(folder: Path) -> None:
+    import time
+
+    for tid, file, version, _ in wanted(folder):
+        print("start", tid, flush=True)
+        t = time.time()
+        h = transcript(folder / file, language_hint(file, version))
+        save_heard(folder, tid, h)
+        print("done", tid, h["lang"], h["conf"], f"{h['sec']:.0f}s song in {time.time() - t:.0f}s",
+              flush=True)  # fmt: skip
+
+
+if __name__ == "__main__":
+    _work(Path(sys.argv[1]))

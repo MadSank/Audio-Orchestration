@@ -25,6 +25,8 @@ server = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 dev = ["pytest>=8", "ruff>=0.5", "httpx>=0.27"]
 # Romanised Japanese lyrics without Gemini (MIT/BSD; Hindi and Telugu need nothing extra).
 lyrics = ["cutlet>=0.5", "fugashi>=1.3", "unidic-lite>=1.0"]
+# `saics lyrics --listen`: lyrics by ear (MIT; its model, about 3 GB, downloads on first use).
+heard = ["openai-whisper>=20250625"]
 
 [project.scripts]
 saics = "saics.cli:main"

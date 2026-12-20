@@ -1,5 +1,8 @@
 """Lyrics from listening (saics.lyrics_heard): the parts that need no model."""
 
+import json
+import sys
+
 import numpy as np
 import pytest
 
@@ -112,3 +115,79 @@ def test_half_size_weights_except_the_norms():
         torch.float32,
         torch.float16,
     ]
+
+
+def test_the_name_can_tell_the_language():
+    assert H.language_hint("夜に駆ける.mp3", "original") == "ja"
+    assert H.language_hint("夜に駆ける (English Cover).mp3", "english+cover") == "en"
+    assert H.language_hint("तुम ही हो.mp3", "original") == "hi"
+    assert H.language_hint("Song.mp3", "japanese") == "ja"
+    assert H.language_hint("Song.mp3", "slowed+reverb") is None
+
+
+def test_an_unsure_language_is_heard_twice_and_the_surer_one_kept():
+    heard = []
+
+    def hear(lang):
+        heard.append(lang)
+        return {"hi": 0.65, "te": 0.82}.get(lang, 0.9)
+
+    assert H.best_language({"hi": 0.5, "te": 0.3}, hear) == ("te", 0.82)
+    assert heard == ["hi", "te"]
+    heard.clear()
+    assert H.best_language({"en": 0.95, "te": 0.02}, hear) == ("en", 0.9)
+    assert heard == ["en"]
+
+
+def library(tmp_path, rows):
+    """rows: (id, file, version, share of beats with singing)."""
+    s = tmp_path / ".saics"
+    (s / "tracks").mkdir(parents=True)
+    (s / "lyrics").mkdir()
+    (s / "library.json").write_text(json.dumps({"tracks": [
+        {"id": i, "file": f, "version": v, "class": "music"} for i, f, v, _ in rows
+    ]}), "utf-8")  # fmt: skip
+    for i, _, _, share in rows:
+        n = int(share * 100)
+        (s / "tracks" / f"{i}.json").write_text(json.dumps(
+            {"track": {"duration_s": 100.0}, "vocal_activity": [1.0] * n + [0.0] * (100 - n)}
+        ), "utf-8")  # fmt: skip
+    return s
+
+
+def test_wanted_is_sung_songs_without_lyrics(tmp_path):
+    s = library(tmp_path, [
+        ("a1", "Sung.mp3", "original", 0.6), ("b2", "Has.mp3", "original", 0.6),
+        ("c3", "Quiet.mp3", "original", 0.04), ("d4", "Inst.mp3", "instrumental", 0.6),
+        ("e5", "Refused.mp3", "original", 0.6), ("f6", "Heard.mp3", "original", 0.6),
+        ("g7", "Cover.mp3", "cover", 0.6),
+    ])  # fmt: skip
+    (s / "lyrics" / "b2.lrc").write_text("[00:01.00]x\n", "utf-8")
+    (s / "lyrics" / "index.json").write_text(
+        json.dumps({"e5": {"status": "override", "source": "none"}}), "utf-8"
+    )
+    H.save_heard(tmp_path, "f6", {"lang": "en"})
+    assert [w[0] for w in H.wanted(tmp_path)] == ["a1", "g7"]
+
+
+CHILD = """
+import sys, time, json, pathlib
+from saics import lyrics_heard as H
+folder = pathlib.Path(sys.argv[1])
+for tid, *_ in H.wanted(folder):
+    print("start", tid, flush=True)
+    if tid == "stuck": time.sleep(60)
+    if tid == "crash": sys.exit(3)
+    H.save_heard(folder, tid, {"lang": "en", "conf": 0.9})
+    print("done", tid, flush=True)
+"""
+
+
+def test_one_stuck_or_crashing_song_does_not_stop_the_rest(tmp_path):
+    library(tmp_path, [(i, f"{i}.mp3", "original", 0.6) for i in ("a", "stuck", "b", "crash", "z")])
+    got = H.listen(tmp_path, log=lambda *_: None, limit_s=lambda _: 4,
+                   worker=[sys.executable, "-c", CHILD])  # fmt: skip
+    assert got == {"heard": 3, "failed": 2}
+    assert H.wanted(tmp_path) == []
+    assert H.load_heard(tmp_path, "stuck")["failed"]
+    assert H.load_heard(tmp_path, "z")["conf"] == 0.9

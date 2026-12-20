@@ -177,6 +177,7 @@ button { font: inherit; color: inherit; }
   outline: none; caret-color: var(--vermilion);
 }
 .gemini-key input:focus-visible { border-bottom-color: var(--vermilion); }
+.lyric-heard { font-size: 14px; line-height: 1.4; color: var(--unread); }
 .lyric-lock { margin: 0; font-size: 14px; align-self: flex-start; }
 .crate-modes { display: flex; gap: 22px; margin: 4px 0 10px; }
 .crate-modes .word { font-size: 18px; }

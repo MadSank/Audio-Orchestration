@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Source } from "../audio/source";
-import { LYRIC_KINDS, lineAt, lyricFile, parseLrc, type LrcLine, type LyricKind } from "../core/lrc";
+import { heardBySaics, LYRIC_KINDS, lineAt, lyricFile, parseLrc, type LrcLine, type LyricKind } from "../core/lrc";
 
-type Forms = Partial<Record<LyricKind, LrcLine[]>>;
+type Forms = Partial<Record<LyricKind, LrcLine[]>> & { heard?: boolean }; // heard: written down by ear on the PC
 const cache = new Map<string, Forms>(); // track id -> the forms it has (none: an empty object)
 
 /** A song's lyric forms changed (Gemini made new ones): read them again. */
@@ -17,6 +17,7 @@ async function load(source: Source, trackId: string): Promise<Forms> {
       const text = await source.text(`.saics/lyrics/${lyricFile(trackId, kind)}`).catch(() => null);
       const parsed = text ? parseLrc(text) : [];
       if (parsed.length) forms[kind] = parsed;
+      if (text && kind === "orig") forms.heard = heardBySaics(text);
     }),
   );
   return forms;
@@ -56,7 +57,7 @@ export function Lyrics({ trackId, position, source, mode, onKinds, version = 0 }
   }, [trackId, source, version]);
 
   useEffect(() => {
-    onKinds?.(new Set(Object.keys(forms) as LyricKind[]));
+    onKinds?.(new Set(LYRIC_KINDS.filter((k) => forms[k])));
   }, [forms, onKinds]);
 
   const lines = forms[mode] ?? forms.orig ?? null;
@@ -76,6 +77,7 @@ export function Lyrics({ trackId, position, source, mode, onKinds, version = 0 }
       <p className="lyric-now">{at(i)}</p>
       <p className="lyric-next">{at(i + 1)}</p>
       <p className="lyric-next">{at(i + 2)}</p>
+      {forms.heard ? <p className="lyric-heard">heard by SAICS</p> : null}
     </div>
   );
 }

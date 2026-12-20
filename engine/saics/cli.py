@@ -112,6 +112,15 @@ def _lyrics(args) -> int:
     from saics.lyrics import Lrclib, fetch
 
     counts = fetch(Path(args.folder), Lrclib(), force=args.force)
+    if getattr(args, "listen", False):
+        from saics.lyrics_heard import listen
+
+        listen(Path(args.folder))
+    if (Path(args.folder) / ".saics" / "heard").is_dir():
+        from saics.lyrics_by_ear import apply
+
+        heard = apply(Path(args.folder), Lrclib(), force=args.force)
+        counts.update({k: v for k, v in heard.items() if k == "stopped"})
     if not getattr(args, "no_extras", False):
         ask = None  # Gemini through the owner's agy
         if getattr(args, "no_gemini", False):
@@ -211,6 +220,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="romanise by rules only (no English); Gemini isn't asked")  # fmt: skip
     ly.add_argument("--no-extras", action="store_true",
                     help="only fetch; no romanised or English lyrics")  # fmt: skip
+    ly.add_argument("--listen", action="store_true",
+                    help="songs without lyrics: write them down by ear (slow)")  # fmt: skip
     ly.set_defaults(func=_lyrics)
 
     cv = sub.add_parser("covers", help="download album covers into .saics/covers/ (iTunes, Deezer)")

@@ -505,6 +505,8 @@ def retime_versions(folder: Path, min_conf: float = MIN_CONF, log=print) -> int:
                 continue
             if have.get("status") == "override":  # the owner said: no lyrics for this one
                 continue
+            if have.get("source") == "by_ear":  # a person's words, timed to this very file
+                continue
             if have.get("source") == "retimed":  # still valid (stale ones were withdrawn)
                 continue
             vb = loaded(tid)

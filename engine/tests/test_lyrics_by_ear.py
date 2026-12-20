@@ -1,0 +1,166 @@
+import json
+
+import pytest
+
+from saics import lyrics_by_ear as E
+from saics import lyrics_heard as H
+from saics.lyrics import LyricsUnavailable, load_index, parse_lrc
+
+TEXT = [f"line {a} goes {b} and {c}" for a, b, c in zip(
+    "one two three four five six seven eight nine ten".split(),
+    "red blue green pink black white gold grey plum teal".split(),
+    "cat dog fox hen owl pig cow ant bee elk".split(), strict=True)]  # fmt: skip
+
+
+def segs(lines, start=10.0, step=4.0, p=0.95):
+    out = []
+    for k, s in enumerate(lines):
+        t = start + k * step
+        words = [{"word": " " + w, "start": t + 0.4 * i, "end": t + 0.4 * i + 0.35,
+                  "probability": p} for i, w in enumerate(s.split())]  # fmt: skip
+        out.append({"text": s, "words": words})
+    return out
+
+
+def heard(lines=TEXT, conf=0.95, lang="en", **k):
+    return {"lang": lang, "conf": conf, "segs": segs(lines, **k)}
+
+
+def record(lines=TEXT, start=10.0, step=4.0, rid=7, synced=True, **k):
+    r = {"id": rid, "trackName": "Song", "artistName": "Band", "duration": 100.0, **k}
+    if synced:
+        r["syncedLyrics"] = "\n".join(
+            f"[{int(start + i * step) // 60:02d}:{(start + i * step) % 60:05.2f}]{s}"
+            for i, s in enumerate(lines)
+        )
+    else:
+        r["plainLyrics"] = "\n".join(lines)
+    return r
+
+
+def test_align_keeps_order():
+    assert E.align(list("abcd"), list("xbyd")) == [(1, 1), (3, 3)]
+    assert E.align([], ["a"]) == []
+
+
+def test_another_songs_words_do_not_fit():
+    other = [f"nothing here is the same as {w}" for w in "abcdefghij"]
+    assert not E.fits(E.fit([(None, s) for s in other], segs(TEXT)))
+    assert E.fits(E.fit([(None, s) for s in TEXT], segs(TEXT)))
+
+
+def test_a_steady_record_keeps_its_timing_and_moves_as_one():
+    rows = [(10.0 + 4 * k, s) for k, s in enumerate(TEXT)]
+    same = E.fit(rows, segs(TEXT))["lines"]
+    assert same == rows  # already in time: untouched
+    later = E.fit(rows, segs(TEXT, start=70.0))["lines"]
+    assert [t for t, _ in later] == pytest.approx([t + 60 for t, _ in rows], abs=0.5)
+
+
+def test_plain_words_get_their_times_from_the_singing():
+    got = E.fit([(None, s) for s in TEXT], segs(TEXT, step=6.0))["lines"]
+    assert [s for _, s in got] == TEXT
+    assert [t for t, _ in got] == pytest.approx([10 + 6 * k for k in range(10)], abs=0.5)
+
+
+def test_a_verse_the_song_leaves_out_is_left_out():
+    got = E.fit([(None, s) for s in TEXT], segs(TEXT[:3] + TEXT[6:]))["lines"]
+    assert [s for _, s in got] == TEXT[:3] + TEXT[6:]
+
+
+# ── the library ──
+
+
+class Client:
+    def __init__(self, recs=(), down=False):
+        self.recs, self.down, self.asked = list(recs), down, 0
+
+    def search(self, q):
+        self.asked += 1
+        if self.down:
+            raise LyricsUnavailable("no network")
+        return self.recs
+
+
+def library(tmp_path, groups=None, index=None):
+    s = tmp_path / ".saics"
+    (s / "lyrics").mkdir(parents=True)
+    tracks = [{"id": i, "file": f, "version": "original", "class": "music"}
+              for i, f in (("aa", "Band - Song.mp3"), ("bb", "Band - Song (Live).mp3"))]  # fmt: skip
+    (s / "library.json").write_text(json.dumps({"tracks": tracks, "groups": groups or {}}), "utf-8")
+    ix = {"aa": {"file": "Band - Song.mp3", "source": "none", "status": "skipped"}}
+    (s / "lyrics" / "index.json").write_text(json.dumps(index or ix), "utf-8")
+    return s / "lyrics"
+
+
+def run(tmp_path, client, **k):
+    return E.apply(tmp_path, client, log=lambda *_: None, **k)
+
+
+def test_words_people_wrote_come_first(tmp_path):
+    out = library(tmp_path)
+    H.save_heard(tmp_path, "aa", heard(conf=0.5))  # matching is proof enough, however unsure
+    wrong = record(["something else entirely " + w for w in "abcdefghij"], rid=1)
+    assert run(tmp_path, Client([wrong, record(start=40.0)]))["people"] == 1
+    text = (out / "aa.lrc").read_text("utf-8")
+    assert E.BY_EAR not in text
+    assert parse_lrc(text)[0] == (pytest.approx(10.0, abs=0.5), TEXT[0])
+    e = load_index(tmp_path)["aa"]
+    assert (e["source"], e["record_id"], e["status"]) == ("by_ear", 7, "matched")
+
+
+def test_its_own_words_when_sure_are_marked(tmp_path):
+    out = library(tmp_path)
+    H.save_heard(tmp_path, "aa", heard())
+    assert run(tmp_path, Client())["heard"] == 1
+    text = (out / "aa.lrc").read_text("utf-8")
+    assert text.startswith(E.BY_EAR + "\n")
+    assert parse_lrc(text)[0][1] == TEXT[0]
+    assert load_index(tmp_path)["aa"]["source"] == "heard"
+
+
+def test_unsure_failed_or_short_stays_blank_and_is_not_asked_again(tmp_path):
+    for h in (heard(conf=0.8), {"failed": "took too long"}, heard(TEXT[:2])):
+        sub = tmp_path / str(len(list(tmp_path.iterdir())))
+        out = library(sub)
+        H.save_heard(sub, "aa", h)
+        c = Client()
+        assert run(sub, c)["blank"] == 1
+        assert not (out / "aa.lrc").exists()
+        asked = c.asked
+        run(sub, c)
+        assert c.asked == asked
+
+
+def test_existing_lyrics_and_the_owners_choice_are_never_touched(tmp_path):
+    out = library(tmp_path, index={
+        "aa": {"file": "x", "source": "lrclib", "status": "matched"},
+        "bb": {"file": "y", "source": "none", "status": "override"},
+    })  # fmt: skip
+    (out / "aa.lrc").write_text("[00:01.00]mine\n", "utf-8")
+    for i in ("aa", "bb"):
+        H.save_heard(tmp_path, i, heard())
+    run(tmp_path, Client([record()]))
+    assert (out / "aa.lrc").read_text("utf-8") == "[00:01.00]mine\n"
+    assert not (out / "bb.lrc").exists()
+
+
+def test_another_version_in_the_group_lends_its_words(tmp_path):
+    out = library(tmp_path, groups={"g": {"tracks": [{"id": "aa"}, {"id": "bb"}]}})
+    (out / "bb.lrc").write_text(record(start=30.0)["syncedLyrics"], "utf-8")
+    H.save_heard(tmp_path, "aa", heard())
+    c = Client()
+    assert run(tmp_path, c)["people"] == 1
+    assert c.asked == 0 and load_index(tmp_path)["aa"]["anchor"] == "bb"
+
+
+def test_no_network_leaves_the_song_for_next_time(tmp_path):
+    out = library(tmp_path)
+    H.save_heard(tmp_path, "aa", heard())
+    assert "stopped" in run(tmp_path, Client(down=True))
+    assert not (out / "aa.lrc").exists()
+    assert run(tmp_path, Client())["heard"] == 1
+
+
+def test_junk_languages_are_not_believed():
+    assert H.pick_language({"la": 0.5, "en": 0.3, "te": 0.2}) == "en"
