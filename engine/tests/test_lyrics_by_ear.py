@@ -239,3 +239,84 @@ def test_when_the_lines_disagree_nothing_is_moved(tmp_path):
             w["start"] += 13.0 * (k // 3)
     H.save_heard(tmp_path, "aa", h)
     assert E.fix_timing(tmp_path, log=lambda *_: None) == {}
+
+
+def another_edit(tmp_path, cut=0):
+    """A song whose verses come at other times than the lyrics say; the first `cut` lines are
+    not in it at all."""
+    out = existing(tmp_path)
+    h = heard(SONG, start=10.0)
+    for k, s in enumerate(h["segs"]):
+        for w in s["words"]:
+            w["start"] += 13.0 * (k // 3)
+    h["segs"] = h["segs"][cut:]
+    H.save_heard(tmp_path, "aa", h)
+    return out, [s["words"][0]["start"] for s in h["segs"]]
+
+
+def test_a_different_edit_is_timed_line_by_line_in_every_form(tmp_path):
+    out, sung = another_edit(tmp_path)
+    before = (out / "aa.lrc").read_text("utf-8")
+    assert E.fix_edits(tmp_path, Client([]), log=lambda *_: None) == {"aa": "own"}
+    for form in ("", ".roman", ".en"):
+        assert times(out / f"aa{form}.lrc") == pytest.approx(sung, abs=0.6)
+    assert [s for _, s in parse_lrc((out / "aa.lrc").read_text("utf-8"))] == SONG
+    assert (tmp_path / ".saics" / "lyrics-before-timing" / "aa.lrc").read_text("utf-8") == before
+    e = load_index(tmp_path)["aa"]
+    assert e["timed_by_ear"] == "lines" and e["extras_of"] != "old"
+    assert E.fix_edits(tmp_path, Client([]), log=lambda *_: None) == {}
+
+
+def test_lines_that_this_edit_leaves_out_go_from_every_form(tmp_path):
+    out, _ = another_edit(tmp_path, cut=3)
+    E.fix_edits(tmp_path, Client([]), log=lambda *_: None)
+    assert [s for _, s in parse_lrc((out / "aa.lrc").read_text("utf-8"))] == SONG[3:]
+    for form in (".roman", ".en"):
+        assert times(out / f"aa{form}.lrc") == times(out / "aa.lrc")
+
+
+def test_a_record_of_this_very_edit_is_taken_when_it_fits_better(tmp_path):
+    out, sung = another_edit(tmp_path)
+    (out / "aa.lrc").write_text(E.to_lrc([(5.0 * k, s) for k, s in enumerate(SONG[:8])]), "utf-8")
+    right = {"id": 7, "syncedLyrics": E.to_lrc(list(zip(sung, SONG, strict=True)))}
+    assert E.fix_edits(tmp_path, Client([right]), log=lambda *_: None) == {"aa": 7}
+    assert [s for _, s in parse_lrc((out / "aa.lrc").read_text("utf-8"))] == SONG
+    assert load_index(tmp_path)["aa"]["record_id"] == 7
+
+
+def test_edits_leave_lyrics_in_time_other_words_and_overrides_alone(tmp_path):
+    other = ["nothing here is the same as " + w for w in "abcdefghijklmn"]
+    for k, (lines, start, index) in enumerate([
+        (SONG, 10.6, {}), (other, 71.8, {}), (SONG, 71.8, {"status": "override"}),
+    ]):  # fmt: skip
+        sub = tmp_path / str(k)
+        out = existing(sub, **index)
+        before = (out / "aa.lrc").read_text("utf-8")
+        H.save_heard(sub, "aa", heard(lines, start=start))
+        assert E.fix_edits(sub, Client([]), log=lambda *_: None) == {}
+        assert (out / "aa.lrc").read_text("utf-8") == before
+
+
+def test_a_steady_shift_is_enough_when_most_of_the_song_was_not_heard(tmp_path):
+    long = [f"{a} {s}" for a in ("first", "second", "third", "fourth", "fifth") for s in TEXT]
+    long += [f"never heard words number {w} at all here" for w in TEXT * 10]
+    out = existing(tmp_path, lines=long)
+    H.save_heard(tmp_path, "aa", heard(long[:50], start=30.0))
+    assert E.fix_edits(tmp_path, Client([]), log=lambda *_: None) == {"aa": "own"}
+    got = times(out / "aa.lrc")
+    assert len(got) == len(long)
+    assert got[0] == pytest.approx(30, abs=0.6) and got[-1] == pytest.approx(626, abs=2)
+
+
+def test_a_lone_line_where_nobody_sings_goes():
+    lines = [(10.0, "a"), (14.0, "b"), (40.0, "c"), (70.0, "d"), (74.0, "e"), (100.0, "f")]
+    assert E._no_strays(lines, [10.1, 14.2, 70.1, 74.0, 101.0]) == [x for x in lines if x[1] != "c"]
+
+
+def test_lines_before_a_cut_intro_go_instead_of_piling_up_at_the_start(tmp_path):
+    out = existing(tmp_path)
+    H.save_heard(tmp_path, "aa", {**heard(SONG), "segs": segs(SONG, start=-10.0)[3:]})
+    assert list(E.fix_timing(tmp_path, log=lambda *_: None)) == ["aa"]
+    for form in ("", ".roman", ".en"):
+        got = times(out / f"aa{form}.lrc")
+        assert len(got) == len(SONG) - 2 and got[1] > 2  # two lines were over before 0:00

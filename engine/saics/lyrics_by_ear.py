@@ -43,6 +43,10 @@ OFF_S = 1.2  # lyrics this far from the singing are out of time ...
 AGREE = 0.6  # ... if at least this share of the lines heard agree on where they belong
 MIN_PLACED = 0.6  # share of the lines that must sit where their words were heard
 NEAR_S = 2.0
+ALONE_S = 10.0  # a line further than this from its neighbours stands alone
+OWN_BONUS = 0.05  # the words a song already has win near ties
+STEADY_LINES = 20  # when much of a song wasn't heard, this many lines ...
+STEADY_AGREE = 0.8  # ... this much in agreement still say where the rest belongs
 LINE_ROOM_S = 1.5  # ... or when there is this much time for it between lines that were
 
 
@@ -302,6 +306,25 @@ def timing(rows: list[tuple[float, str]], segs: list[dict]) -> tuple[float, floa
     return (speed, shift) if off >= OFF_S and agree >= AGREE else None
 
 
+def _moved(rows, speed: float, shift: float) -> list[tuple[float, str]]:
+    """The lines on this song's clock, without those that were over before it starts."""
+    new = [(round(speed * t + shift, 2), s) for t, s in rows]
+    ends = [t for t, _ in new[1:]] + [float("inf")]
+    return [(max(0.0, t), s) for (t, s), end in zip(new, ends, strict=True) if end > 0]
+
+
+def _no_strays(lines: list[tuple[float, str]], at: list[float]) -> list[tuple[float, str]]:
+    """Without the lone lines in stretches where nothing was heard."""
+    ts = [-1e9, *(t for t, _ in lines), 1e9]
+    return [
+        (t, s)
+        for k, (t, s) in enumerate(lines)
+        if t - ts[k] <= ALONE_S
+        or ts[k + 2] - t <= ALONE_S
+        or any(t - NEAR_S <= a <= t + ALONE_S / 2 for a in at)
+    ]
+
+
 def fix_timing(folder: Path, log=print) -> dict[str, tuple[float, float]]:
     """Puts lyrics from LRCLIB in time with the songs that were listened to: only the times change,
     in all the song's forms, and the files as they were go to `.saics/lyrics-before-timing/`.
@@ -330,7 +353,7 @@ def fix_timing(folder: Path, log=print) -> dict[str, tuple[float, float]]:
             if not (keep / p.name).exists():
                 shutil.copy2(p, keep / p.name)
             rows = parse_lrc(p.read_text("utf-8"))
-            _write_atomic(p, to_lrc([(max(0.0, round(speed * t + shift, 2)), s) for t, s in rows]))
+            _write_atomic(p, to_lrc(_moved(rows, speed, shift)))
         e["timed_by_ear"] = [round(speed, 4), round(shift, 2)]
         if "extras_of" in e:  # the other forms moved too: they needn't be made again
             e["extras_of"] = hashlib.sha1(lrc.read_text("utf-8").encode("utf-8")).hexdigest()
@@ -339,3 +362,113 @@ def fix_timing(folder: Path, log=print) -> dict[str, tuple[float, float]]:
         log(f"  {shift:+7.1f} s x{speed:.2f} {PurePath(e['file']).stem}")
     log(f"lyrics put in time: {len(moved)}")
     return moved
+
+
+def _pick(records, segs: list[dict], floor: float) -> tuple[float, dict, list] | None:
+    """The `(score, record, lines)` that fits this song best, each record tried with its own clock
+    and line by line; nothing that sits worse than `floor`."""
+    best = None
+    at = _heard_words(segs)[1]
+    for c in records:
+        rows = _rows(c)
+        for r in (rows, [(None, s) for _, s in rows]) if rows else ():
+            f = fit(r, segs)
+            if not fits(f) or not f["lines"] or f["placed"] < floor:
+                continue
+            lines = _no_strays(f["lines"], at)
+            score = f["heard"] + f["found"] + f["placed"]
+            if best is None or score > best[0] + 1e-9:
+                best = (score, c, lines)
+    return best
+
+
+def _places(old: list[str], new: list[str]) -> list[int] | None:
+    """Which old line each new one is, in order; None when the words are others."""
+    at, out = 0, []
+    for s in new:
+        while at < len(old) and old[at] != s:
+            at += 1
+        if at == len(old):
+            return None
+        out.append(at)
+        at += 1
+    return out
+
+
+def fix_edits(folder: Path, client, log=print) -> dict[str, int | str]:
+    """For lyrics still out of time after `fix_timing`, because the song is another edit: an LRCLIB
+    record that fits this edit, or the song's own words placed line by line where they were heard
+    (lines the edit leaves out go). Originals go to `.saics/lyrics-before-timing/`; never touches
+    the owner's overrides. Returns `{id: record id or "own"}`."""
+    folder = Path(folder)
+    out, keep = folder / ".saics" / "lyrics", folder / ".saics" / "lyrics-before-timing"
+    index = load_index(folder)
+    done = {}
+    for tid, e in index.items():
+        lrc = out / f"{tid}.lrc"
+        if e.get("source") not in ("lrclib", "retimed") or e.get("status") == "override":
+            continue
+        h = load_heard(folder, tid)
+        if e.get("timed_by_ear") or not h or not h.get("segs") or not lrc.exists():
+            continue
+        segs = h["segs"]
+        rows = parse_lrc(lrc.read_text("utf-8"))
+        sung = [(t, s) for t, s in rows if s]
+        f, start, sure = _starts(sung, segs)
+        if f["n"] < MIN_WORDS or f["heard"] < MIN_HEARD or not sure:
+            continue
+        off = np.array([start[k] - sung[k][0] for k in sure])
+        if float(np.median(np.abs(off))) < OFF_S:
+            continue
+        floor = placed(sung, *_heard_words(segs))
+        own = _pick([{"syncedLyrics": to_lrc(sung)}], segs, floor)
+        best = own and (own[0] + OWN_BONUS, *own[1:])
+        try:
+            for records in _search(client, e["file"].replace("\\", "/")):
+                got = _pick(records, segs, floor)
+                if got and (best is None or got[0] > best[0]):
+                    best = got
+        except LyricsUnavailable as err:
+            log(f"stopped: {err}; run again for the rest")
+            break
+        if best:
+            rid, lines = best[1].get("id", "own"), best[2]
+        else:
+            clock = _clock(sung, start, sure)
+            if clock is None or len(sure) < STEADY_LINES:
+                continue
+            speed, shift = clock
+            x = np.array([sung[k][0] for k in sure])
+            miss = np.abs(x + off - speed * x - shift)
+            if float(np.mean(miss <= 2 * SAME_CLOCK_S)) < STEADY_AGREE:
+                continue
+            rid = "own"
+            lines = _moved(sung, speed, shift)
+        at = _places([s for _, s in rows], [s for _, s in lines]) if rid == "own" else None
+        keep.mkdir(exist_ok=True)
+        remade = {"": to_lrc(lines)}
+        for form in (".roman", ".en"):
+            p = out / f"{tid}{form}.lrc"
+            if p.exists() and at is not None:
+                other = parse_lrc(p.read_text("utf-8"))
+                if len(other) == len(rows):  # else it is made again from the new lines
+                    moved = [(t, other[i][1]) for (t, _), i in zip(lines, at, strict=True)]
+                    remade[form] = to_lrc(moved)
+        for form in ("", ".roman", ".en"):
+            p = out / f"{tid}{form}.lrc"
+            if p.exists() and not (keep / p.name).exists():
+                shutil.copy2(p, keep / p.name)
+        kept = all(x in remade or not (out / f"{tid}{x}.lrc").exists() for x in (".roman", ".en"))
+        for form, text in remade.items():
+            _write_atomic(out / f"{tid}{form}.lrc", text)
+        e["timed_by_ear"] = "lines"
+        if rid != "own":
+            e["record_id"] = rid
+        if "extras_of" in e:
+            new = hashlib.sha1(lrc.read_text("utf-8").encode("utf-8")).hexdigest()
+            e["extras_of"] = new if kept else ""
+        _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
+        done[tid] = rid
+        log(f"  {'own words' if rid == 'own' else 'record'} {PurePath(e['file']).stem}")
+    log(f"lyrics timed for another edit: {len(done)}")
+    return done

@@ -98,7 +98,8 @@ needs are repeated below. Last updated 2026-12-15.
 - Lyrics:
   - LRCLIB lyrics that run early or late are moved by ear (`lyrics_by_ear.fix_timing`, owner's yes
     2026-12-20): times only, originals kept in `.saics/lyrics-before-timing/`. Different edits, where
-    the lines don't agree on one shift, are left alone.
+    the lines don't agree on one shift, get a better-fitting record or are placed line by line
+    (`fix_edits`); lines the edit leaves out go.
   - Telugu songs find nothing on lrclib.
   - Many versions fail to retime.
   - "The Brave English Ver." gets Japanese lyrics.

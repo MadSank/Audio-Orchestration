@@ -118,9 +118,10 @@ def _lyrics(args) -> int:
         listen(Path(args.folder))
         listen(Path(args.folder), have=True)  # to check the timing of the lyrics there are
     if (Path(args.folder) / ".saics" / "heard").is_dir():
-        from saics.lyrics_by_ear import apply, fix_timing
+        from saics.lyrics_by_ear import apply, fix_edits, fix_timing
 
         fix_timing(Path(args.folder))
+        fix_edits(Path(args.folder), Lrclib())
         heard = apply(Path(args.folder), Lrclib(), force=args.force)
         counts.update({k: v for k, v in heard.items() if k == "stopped"})
     if not getattr(args, "no_extras", False):
