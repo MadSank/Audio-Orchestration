@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 from pathlib import Path, PurePath
 
@@ -26,7 +27,8 @@ from saics.lyrics import (
     to_lrc,
 )
 from saics.lyrics_heard import lines as heard_lines
-from saics.lyrics_heard import load_heard, tokens
+from saics.lyrics_heard import load_heard
+from saics.lyrics_heard import tokens as words_of
 
 BY_EAR = "[by:heard by SAICS]"  # first line of the .lrc: the app shows it
 MIN_CONF = 0.86  # below this, some transcripts were mostly wrong (32 songs with known lyrics)
@@ -50,6 +52,42 @@ STEADY_AGREE = 0.8  # ... this much in agreement still say where the rest belong
 LINE_ROOM_S = 1.5  # ... or when there is this much time for it between lines that were
 
 
+TELUGU = re.compile(r"[\u0c15-\u0c39]")
+# Whisper spells Telugu by guess: vowels, breath and length go wrong, the consonants stay.
+_SAME = str.maketrans("ఖఘఛఝఠఢథధఫభణళఱశషటడ", "కగచజటడతదపబనలరససతద")
+# Telugu records against 9 songs: another song's reached 0.09 heard, the right ones 0.26 or more.
+TE_HEARD, TE_FOUND, TE_LINES = 0.2, 0.09, 5
+CUT_S = 3.0  # lines this much further off than the ones before: a cut in the song
+RUN = 3  # consonants in a row that must agree: fewer match by chance
+
+
+def tokens(text: str) -> list[str]:
+    """Words, but single consonants in Telugu."""
+    out: list[str] = []
+    for t in words_of(text):
+        out += TELUGU.findall(t.translate(_SAME)) or [t]
+    return out
+
+
+def _runs(pairs: list[tuple[int, int]], a: list[str]) -> list[tuple[int, int]]:
+    """Without Telugu consonants that agree alone."""
+    out, run = [], []
+    for p in [*pairs, (-9, -9)]:
+        if run and p != (run[-1][0] + 1, run[-1][1] + 1):
+            out += [q for q in run if len(run) >= RUN or not TELUGU.match(a[q[0]])]
+            run = []
+        run.append(p)
+    return out
+
+
+def _bits(toks: list[str]) -> set:
+    """What to look for in a stretch of song: words, or three Telugu consonants in a row."""
+    three = {tuple(toks[i : i + RUN]) for i in range(len(toks) - RUN + 1)}
+    return {t for t in toks if not TELUGU.match(t)} | {
+        b for b in three if all(TELUGU.match(t) for t in b)
+    }
+
+
 def align(a: list[str], b: list[str]) -> list[tuple[int, int]]:
     """The longest run of equal tokens in order, as index pairs."""
     if not a or not b:
@@ -68,16 +106,18 @@ def align(a: list[str], b: list[str]) -> list[tuple[int, int]]:
         else:
             i, j = i - 1, j - 1
             out.append((i, j))
-    return out[::-1]
+    return _runs(out[::-1], a)
 
 
 def _heard_words(segs: list[dict]) -> tuple[list[str], list[float]]:
     words, times = [], []
     for s in segs:
         for w in s["words"]:
-            for t in tokens(w["word"]):
+            toks = tokens(w["word"])
+            a, b = float(w["start"]), float(w.get("end", w["start"]))
+            for i, t in enumerate(toks):
                 words.append(t)
-                times.append(float(w["start"]))
+                times.append(a + (b - a) * i / len(toks))
     return words, times
 
 
@@ -86,13 +126,13 @@ def placed(lines: list[tuple[float, str]], heard: list[str], at: list[float]) ->
     at = np.asarray(at, float)
     n = ok = 0
     for k, (t, text) in enumerate(lines):
-        want = set(tokens(text))
+        want = _bits(tokens(text))
         if not want:
             continue
         end = max(lines[k + 1][0] if k + 1 < len(lines) else t + 6.0, t + 3.0)
         a, b = np.searchsorted(at, (t - NEAR_S, end + NEAR_S))
         n += 1
-        ok += len(want & set(heard[a:b])) >= LINE_HEARD * len(want)
+        ok += len(want & _bits(heard[a:b])) >= LINE_HEARD * len(want)
     return ok / max(1, n)
 
 
@@ -147,12 +187,45 @@ def _starts(rows, segs: list[dict]) -> tuple[dict, dict[int, float], list[int]]:
     return out, start, sure
 
 
+def _follow(rows, start: dict[int, float], sure: list[int]):
+    """`(lines, share of the heard lines that agree with their neighbours, how many do)`: the
+    record's own timing, moved as the heard lines around each line say. Where the song was cut,
+    the lines that weren't heard go."""
+    own = [k for k in sure if rows[k][0] is not None]
+    off = {k: start[k] - rows[k][0] for k in own}
+    good = []
+    for k in own:
+        near = sorted(own, key=lambda o: abs(rows[o][0] - rows[k][0]))[:5]
+        if abs(off[k] - float(np.median([off[o] for o in near]))) <= 2 * SAME_CLOCK_S:
+            good.append(k)
+    if not good:
+        return [], 0.0, 0
+    lines = []
+    for k, (t, text) in enumerate(rows):
+        if t is None:
+            continue
+        a = max((g for g in good if g <= k), default=good[0])
+        b = min((g for g in good if g >= k), default=good[-1])
+        if a != b and abs(off[a] - off[b]) > CUT_S:
+            continue
+        # the middle of what the nearest agreeing lines say: one line's start is not exact
+        near = sorted(good, key=lambda o: abs(rows[o][0] - t))[:5]
+        say = [off[o] for o in near if abs(off[o] - off[a]) <= CUT_S]
+        new = round(t + float(np.median(say)), 2)
+        if new >= 0 and (not lines or new >= lines[-1][0]):
+            lines.append((new, text))
+    return lines, len(good) / len(own), len(good)
+
+
 def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
     """How well a record's lines fit what was heard, and the lines timed to this song. `rows` are
     `(seconds or None, line)`."""
     heard, at = _heard_words(segs)
     out, start, sure = _starts(rows, segs)
     if not sure:
+        return out
+    if sum(bool(TELUGU.search(s)) for _, s in rows) > len(rows) / 2:
+        out["lines"], out["placed"], out["telugu"] = _follow(rows, start, sure)
         return out
     own = [k for k in sure if rows[k][0] is not None]
     if len(own) >= 5 and len(own) == len(sure):
@@ -188,6 +261,13 @@ def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
 
 
 def fits(f: dict) -> bool:
+    if "telugu" in f:
+        return (
+            f["heard"] >= TE_HEARD
+            and f["found"] >= TE_FOUND
+            and f["telugu"] >= TE_LINES
+            and f["placed"] >= MIN_PLACED
+        )
     return (
         f["n"] >= MIN_WORDS
         and f["heard"] >= MIN_HEARD
@@ -270,7 +350,7 @@ def apply(folder: Path, client, force: bool = False, log=print) -> dict:
                 break
             if best:
                 c, f = best
-                text = to_lrc(f["lines"])
+                text = to_lrc([x for x in f["lines"] if x[0] < h.get("sec", 1e9)])
                 entry.update(source="by_ear", record_id=c.get("id"), anchor=c.get("tid"),
                              status="matched", by_ear="people",
                              conf=round(f["heard"], 3))  # fmt: skip

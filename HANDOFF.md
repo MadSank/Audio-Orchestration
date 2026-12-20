@@ -100,7 +100,9 @@ needs are repeated below. Last updated 2026-12-15.
     2026-12-20): times only, originals kept in `.saics/lyrics-before-timing/`. Different edits, where
     the lines don't agree on one shift, get a better-fitting record or are placed line by line
     (`fix_edits`); lines the edit leaves out go.
-  - Telugu songs find nothing on lrclib.
+  - Telugu: Whisper misspells the vowels, so records are matched by consonants (`lyrics_by_ear.tokens`,
+    `_follow`, which also follows cuts). LRCLIB has most Telugu songs, but the search often misses them
+    because of messy file names and spellings ("Seheri" is "Sehari" there): search by hand.
   - Many versions fail to retime.
   - "The Brave English Ver." gets Japanese lyrics.
 - Public release plan: `docs/superpowers/specs/2026-12-07-public-release-design.md`.

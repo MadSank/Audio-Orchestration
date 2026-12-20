@@ -320,3 +320,46 @@ def test_lines_before_a_cut_intro_go_instead_of_piling_up_at_the_start(tmp_path)
     for form in ("", ".roman", ".en"):
         got = times(out / f"aa{form}.lrc")
         assert len(got) == len(SONG) - 2 and got[1] > 2  # two lines were over before 0:00
+
+
+# Telugu: Whisper misspells the vowels, so whole words don't match
+TE = ["కమల వదన రమణి", "పడవ నడిపె మనిషి", "గగన వీధి మెరుపు", "చలన గమన తరుణి", "జలధి తీర నగరి",
+      "దివిన వెలిగె రవి", "బడికి కదిలె సుధ", "మరల మురిసె లలిత", "సరస వచన జవరి", "హరిత వనపు పికము"]  # fmt: skip
+MISHEARD = str.maketrans("ిీుెే", "ాోాిా")
+
+
+def misheard(lines, **k):
+    return segs([s.translate(MISHEARD) for s in lines], **k)
+
+
+def test_telugu_matches_by_its_consonants():
+    rows = [(14.0 + 4 * k, s) for k, s in enumerate(TE)]
+    f = E.fit(rows, misheard(TE))
+    assert E.fits(f)
+    assert [s for _, s in f["lines"]] == TE
+    assert [t for t, _ in f["lines"]] == pytest.approx([10 + 4 * k for k in range(10)], abs=0.6)
+
+
+def test_another_telugu_song_does_not_fit():
+    other = ["నీలి మేఘం తాకే గాలి", "ఎవరో పిలిచే రాగం ఇది", "నువ్వు నేను కలిసే చోటు"] * 3
+    assert not E.fits(E.fit([(10.0 + 4 * k, s) for k, s in enumerate(other)], misheard(TE)))
+
+
+def test_a_cut_in_the_middle_is_followed_and_the_cut_lines_go():
+    extra = ["నీలి మేఘం తాకే గాలి", "ఎవరో పిలిచే రాగం ఇది"]
+    record = [*TE[:5], *extra, *TE[5:]]
+    f = E.fit([(10.0 + 4 * k, s) for k, s in enumerate(record)], misheard(TE))
+    assert E.fits(f)
+    assert [s for _, s in f["lines"]] == TE
+    assert [t for t, _ in f["lines"]] == pytest.approx([10 + 4 * k for k in range(10)], abs=0.6)
+
+
+def test_telugu_lines_that_were_not_heard_keep_the_records_place():
+    chorus = ["నీలి మేఘం తాకే గాలి", "ఎవరో పిలిచే రాగం ఇది"]
+    record = [*TE[:3], *chorus, *TE[3:6], *chorus, *TE[6:], *chorus, *chorus, *chorus]
+    said = misheard(record, start=10.0)
+    heard_only = [g for g, s in zip(said, record, strict=True) if s in TE]
+    f = E.fit([(14.0 + 4 * k, s) for k, s in enumerate(record)], heard_only)
+    assert E.fits(f)
+    assert [s for _, s in f["lines"]] == record
+    assert f["lines"][-1][0] == pytest.approx(10 + 4 * (len(record) - 1), abs=0.6)
