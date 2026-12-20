@@ -83,7 +83,7 @@ export class ForeverWalk {
     const here = bar >= this.stopAt ? [] : (this.byFrom.get(bar) ?? []);
     while (this.recent.length && this.t - this.recent[0][0] >= 60) this.recent.shift();
     const fresh = new Set(this.recent.map((r) => r[1]));
-    if (this.forever && here.length) this.rules.giveBack(this.t);
+    if (this.forever && here.length) this.rules.giveBack(this.t, () => this.rng.nextDouble());
     if (this.lastBack != null && bar === this.lastBack) {
       const usable = here.filter((j) => j.toBar < bar && this.rules.uses(j) < AVOID_MAX_USES);
       const notFresh = usable.filter((j) => !fresh.has(j.toBar));

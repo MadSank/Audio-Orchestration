@@ -211,9 +211,9 @@ def load_heard(folder: Path, tid: str) -> dict | None:
     return json.loads(p.read_text("utf-8")) if p.exists() else None
 
 
-def wanted(folder: Path) -> list[tuple[str, str, str, float]]:
+def wanted(folder: Path, have: bool = False) -> list[tuple[str, str, str, float]]:
     """`(id, file, version, seconds)` of sung songs with no lyrics and not listened to yet;
-    originals first."""
+    originals first. `have`: those with lyrics instead, to check their timing."""
     from saics.lyrics import load_index
 
     s = Path(folder) / ".saics"
@@ -225,7 +225,7 @@ def wanted(folder: Path) -> list[tuple[str, str, str, float]]:
         bundle = s / "tracks" / f"{tid}.json"
         if t.get("class", "music") != "music" or "instrumental" in version or not bundle.exists():
             continue
-        if (s / "lyrics" / f"{tid}.lrc").exists() or _heard_path(folder, tid).exists():
+        if (s / "lyrics" / f"{tid}.lrc").exists() != have or _heard_path(folder, tid).exists():
             continue
         if index.get(tid, {}).get("status") == "override":  # the owner chose
             continue
@@ -246,15 +246,17 @@ def _stop(p: subprocess.Popen) -> None:
     p.wait()
 
 
-def listen(folder: Path, log=print, limit_s=lambda dur: max(420.0, 3 * dur), worker=None) -> dict:
+def listen(folder: Path, log=print, limit_s=lambda dur: max(420.0, 3 * dur), worker=None,
+           have: bool = False) -> dict:  # fmt: skip
     """Transcribe every `wanted` song in a worker process. Every song is saved as it is done, so
     a run can be stopped and started again. A song that takes too long or crashes the worker is
     marked failed and the rest go on."""
     counts = {"heard": 0, "failed": 0}
     in_a_row = 0
-    while (todo := {w[0]: w for w in wanted(folder)}) and in_a_row < MAX_FAILS:
+    while (todo := {w[0]: w for w in wanted(folder, have)}) and in_a_row < MAX_FAILS:
         cmd = worker or [sys.executable, "-W", "ignore", "-m", "saics.lyrics_heard"]
-        p = subprocess.Popen([*cmd, str(folder)], stdout=subprocess.PIPE, text=True,
+        cmd = [*cmd, str(folder), *(["have"] if have else [])]
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True,
                              encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"})  # fmt: skip
         said: queue.Queue = queue.Queue()
 
@@ -396,17 +398,23 @@ def transcript(path: Path, hint: str | None = None) -> dict:
             "conf": round(conf, 3), "sec": round(len(voice) / SR, 1), "segs": segs}  # fmt: skip
 
 
-def _work(folder: Path) -> None:
+def _work(folder: Path, have: bool = False) -> None:
     import time
 
-    for tid, file, version, _ in wanted(folder):
+    from saics.lyrics_extras import LANG_OF_SCRIPT, script_of
+
+    for tid, file, version, _ in wanted(folder, have):
         print("start", tid, flush=True)
         t = time.time()
-        h = transcript(folder / file, language_hint(file, version))
+        hint = language_hint(file, version)
+        if have and not hint:
+            text = (folder / ".saics" / "lyrics" / f"{tid}.lrc").read_text("utf-8")
+            hint = LANG_OF_SCRIPT.get(script_of(text))
+        h = transcript(folder / file, hint)
         save_heard(folder, tid, h)
         print("done", tid, h["lang"], h["conf"], f"{h['sec']:.0f}s song in {time.time() - t:.0f}s",
               flush=True)  # fmt: skip
 
 
 if __name__ == "__main__":
-    _work(Path(sys.argv[1]))
+    _work(Path(sys.argv[1]), "have" in sys.argv[2:])

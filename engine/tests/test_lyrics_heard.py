@@ -191,3 +191,23 @@ def test_one_stuck_or_crashing_song_does_not_stop_the_rest(tmp_path):
     assert H.wanted(tmp_path) == []
     assert H.load_heard(tmp_path, "stuck")["failed"]
     assert H.load_heard(tmp_path, "z")["conf"] == 0.9
+
+
+def test_wanted_can_ask_for_the_songs_that_have_lyrics(tmp_path):
+    s = tmp_path / ".saics"
+    (s / "lyrics").mkdir(parents=True)
+    (s / "tracks").mkdir()
+    ids = ("aa", "bb", "cc")
+    (s / "library.json").write_text(
+        json.dumps({"tracks": [{"id": i, "file": i + ".mp3", "class": "music"} for i in ids]}),
+        "utf-8",
+    )
+    for i in ids:
+        (s / "tracks" / f"{i}.json").write_text(
+            json.dumps({"vocal_activity": [1.0], "track": {"duration_s": 9}}), "utf-8"
+        )
+    (s / "lyrics" / "aa.lrc").write_text("[00:01.00]a\n", "utf-8")
+    (s / "lyrics" / "cc.lrc").write_text("[00:01.00]c\n", "utf-8")
+    H.save_heard(tmp_path, "cc", {"failed": "x"})
+    assert [w[0] for w in H.wanted(tmp_path)] == ["bb"]
+    assert [w[0] for w in H.wanted(tmp_path, have=True)] == ["aa"]

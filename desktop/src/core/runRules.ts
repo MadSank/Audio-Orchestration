@@ -3,18 +3,24 @@ import type { Jump } from "./bundle";
 export const FIRST_RUNS = 3;
 /** A jump taken this recently doesn't come back yet (no circling a short loop). */
 export const JUMP_REST_S = 60;
+/** After this long without an ending, each time the jumps run out the song may end, with this chance. */
+export const END_AFTER_S = 600;
+export const END_CHANCE = 1 / 3;
 
 /**
  * Port of RunRules.kt (itself engine/saics/jumps.py RunRules; keep all three in step). Which jumps
  * are used up, and the owner's rules for Forever (2026-12-20): a song that runs out of jumps gets
  * them all back; a run through it (top to end) may go without a jump, but never because they ran
- * out, and never in its first FIRST_RUNS runs.
+ * out, and never in its first FIRST_RUNS runs; now and then a looping song ends (END_AFTER_S).
  */
 export class RunRules {
   private used = new Map<string, number>();
   private at = new Map<string, number>();
   private run = 1;
   private taken = 0;
+  private since: number | null = null; // when this run began
+  private rolled = false; // this time the jumps ran out: asked whether to end
+  private ending = false; // ... and it ends
   private good: Jump[];
   private roomy: Jump[];
   /** Jumps the walk can ever take: none before a minute is up, unless a jump lands before it. */
@@ -45,11 +51,19 @@ export class RunRules {
     this.used.set(j.label, this.uses(j) + 1);
     this.at.set(j.label, t);
     this.taken++;
+    this.rolled = false;
   }
 
-  /** Every jump was used: all of them are new again, but for one only just taken. */
-  giveBack(t: number): void {
+  /** Every jump was used: all of them are new again, but for one only just taken; or, now and then,
+   *  the song is left to end. `rnd` gives a random number from 0 to 1. */
+  giveBack(t: number, rnd: () => number): void {
+    this.since ??= t;
     if (!this.reach.size || ![...this.reach].every((k) => this.used.has(k))) return;
+    if (!this.rolled && t - this.since >= END_AFTER_S) {
+      this.rolled = true;
+      this.ending = rnd() < END_CHANCE;
+    }
+    if (this.ending) return;
     for (const k of [...this.used.keys()]) if (t - this.at.get(k)! >= JUMP_REST_S) this.used.delete(k);
   }
 
@@ -76,6 +90,8 @@ export class RunRules {
   fresh(): void {
     this.used.clear();
     this.taken = 0;
+    this.since = null;
+    this.rolled = this.ending = false;
   }
 
   /** The song came on (again): its first run. */

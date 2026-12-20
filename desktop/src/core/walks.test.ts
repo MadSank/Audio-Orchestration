@@ -110,11 +110,25 @@ describe("ForeverWalk", () => {
 
   it("gives all the jumps back when they run out, in Forever", () => {
     for (let seed = 0; seed < 10; seed++) {
-      const got = runs(inForever([jump(52, 20, 0.9, "long")], seed), 1, 3000);
-      expect(got.length).toBe(1); // one good jump: the song never ends
-      expect(got[0].length).toBeGreaterThan(10);
+      const got = runs(inForever([jump(52, 20, 0.9, "long")], seed), 1, 600);
+      expect(got.length).toBe(1); // one good jump: the song loops on
+      expect(got[0].length).toBeGreaterThan(2);
     }
     expect(runs(inForever([jump(52, 46, 0.9, "short")], 0), 4).slice(0, 4).map((r) => r.length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("lets a looping song end now and then", () => {
+    const lasted: number[] = [];
+    for (let seed = 0; seed < 40; seed++) {
+      const got = runs(inForever([jump(52, 20, 0.9, "long")], seed), 3);
+      expect(got.length).toBe(4); // it ended, and again
+      for (const r of got.slice(0, 3)) expect(r.length).toBeGreaterThan(1);
+      lasted.push(got[0][got[0].length - 1]);
+    }
+    lasted.sort((a, b) => a - b);
+    expect(lasted[0]).toBeGreaterThan(300);
+    expect(lasted[20]).toBeGreaterThan(600);
+    expect(lasted[20]).toBeLessThan(1500);
   });
 
   it("has a jump in each of the first three runs, and may go without later", () => {

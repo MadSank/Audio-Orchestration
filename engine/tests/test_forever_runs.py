@@ -4,7 +4,7 @@ three runs."""
 
 import numpy as np
 
-from saics.jumps import FIRST_RUNS, JUMP_REST_S, forever_path
+from saics.jumps import END_AFTER_S, FIRST_RUNS, JUMP_REST_S, forever_path
 from saics.mixwalk import ForeverSteps, MixWalk, TrackInfo
 from saics.schema import Jump, Section
 
@@ -38,10 +38,23 @@ def runs(t, seed, count, limit_s=20000.0):
 
 def test_all_jumps_come_back_when_they_run_out():
     for seed in range(10):
-        got, t = runs(track([(52, 20, 0.9)]), seed, 1, limit_s=3000)
-        assert len(got) == 1 and t >= 3000, "one good jump: the song loops and never ends"
+        got, t = runs(track([(52, 20, 0.9)]), seed, 1, limit_s=END_AFTER_S)
+        assert len(got) == 1 and t >= END_AFTER_S, "one good jump: the song loops on"
         times = [x[0] for x in got[0]]
         assert min(np.diff(times)) >= JUMP_REST_S
+
+
+def test_a_looping_song_ends_now_and_then():
+    """Owner, 2026-12-20: "it can end now and then"."""
+    lasted = []
+    for seed in range(40):
+        got, t = runs(track([(52, 20, 0.9)]), seed, 1)
+        assert len(got) == 2, "it ended"
+        assert t > END_AFTER_S and got[0]
+        lasted.append(t)
+        again, _ = runs(track([(52, 20, 0.9)]), seed, 3)
+        assert all(len(r) > 1 for r in again[:3]), "every run loops on again"
+    assert 12 * 60 < np.median(lasted) < 25 * 60 and max(lasted) > 20 * 60
 
 
 def test_they_do_not_come_back_while_another_is_left():

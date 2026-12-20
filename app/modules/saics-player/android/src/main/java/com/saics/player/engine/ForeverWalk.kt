@@ -71,7 +71,7 @@ class ForeverWalk(
     val here = if (bar >= stopAt) emptyList() else byFrom[bar].orEmpty()
     while (recent.isNotEmpty() && t - recent.first().first >= 60.0) recent.removeFirst()
     val fresh = recent.mapTo(HashSet()) { it.second }
-    if (forever && here.isNotEmpty()) rules.giveBack(t)
+    if (forever && here.isNotEmpty()) rules.giveBack(t) { rng.nextDouble() }
     if (lastBack != null && bar == lastBack) {
       val usable = here.filter { it.toBar < bar && rules.uses(it) < AVOID_MAX_USES }
       val options = usable.filter { it.toBar !in fresh }.ifEmpty { usable }

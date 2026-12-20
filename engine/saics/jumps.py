@@ -54,6 +54,10 @@ AVOID_MAX_USES = 1
 # it may go without one, but never because they ran out and never in its first three runs.
 FIRST_RUNS = 3
 JUMP_REST_S = 60.0  # a jump taken this recently doesn't come back yet (no circling a short loop)
+# "It can end now and then": after this long without an ending, each time the jumps run out the song
+# may play on to its end instead (another version, or the top again) with this chance.
+END_AFTER_S = 600.0
+END_CHANCE = 1 / 3
 
 
 @dataclass
@@ -300,6 +304,8 @@ class RunRules:
         self.at: dict = {}  # label -> when last taken
         self.run = 1  # runs through the song since it came on
         self.taken = 0  # jumps in this run
+        self.since: float | None = None  # when this run began
+        self.rolled = self.ending = False  # this time the jumps ran out: asked; let it end
         limit = bar_t[last_back if last_back is not None else self.n]
         good = [j for j in jumps if j[2] >= TAKE_MIN and j[0] < self.n]
         self.roomy = [j for j in good if limit - bar_t[j[1]] >= min_tail_s]
@@ -321,10 +327,19 @@ class RunRules:
         self.used[label] = self.used.get(label, 0) + 1
         self.at[label] = t
         self.taken += 1
+        self.rolled = False
 
-    def give_back(self, t: float) -> None:
-        """Every jump was used: all of them are new again, but for one only just taken."""
+    def give_back(self, t: float, rnd) -> None:
+        """Every jump was used: all of them are new again, but for one only just taken; or, now
+        and then (END_AFTER_S), the song is left to end. `rnd()` is a random number from 0 to 1."""
+        if self.since is None:
+            self.since = t
         if self.reach and all(k in self.used for k in self.reach):
+            if not self.rolled and t - self.since >= END_AFTER_S:
+                self.rolled = True
+                self.ending = rnd() < END_CHANCE
+            if self.ending:
+                return
             self.used = {k: n for k, n in self.used.items() if t - self.at[k] < JUMP_REST_S}
 
     def must(self, bar: int):
@@ -350,6 +365,8 @@ class RunRules:
         """Every jump is new again, in the same run."""
         self.used.clear()
         self.taken = 0
+        self.since = None
+        self.rolled = self.ending = False
 
     def new_visit(self) -> None:
         """The song came on (again): its first run."""
@@ -411,7 +428,7 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
         here = by_from.get(bar, [])
         fresh = {b for (tt, b) in recent if t - tt < 60.0}
         if here:
-            rules.give_back(t)
+            rules.give_back(t, rng.random)
         used = rules.used
         # (a)/(b) The last backward jump before the outro is always taken: no ending.
         if last_back is not None and bar == last_back:

@@ -129,12 +129,22 @@ class ForeverWalkTest {
 
   @Test fun inForeverTheJumpsComeBackWhenTheyRunOut() {
     repeat(10) { seed ->
-      val got = runs(inForever(seed, Bundle.Jump(52, 20, 0.9, "repeat", "long")), 1, 3000.0)
-      assertEquals("one good jump: the song never ends", 1, got.size)
-      assertTrue(got[0].size > 10)
+      val got = runs(inForever(seed, Bundle.Jump(52, 20, 0.9, "repeat", "long")), 1, RunRules.END_AFTER_S)
+      assertEquals("one good jump: the song loops on", 1, got.size)
+      assertTrue(got[0].size > 2)
     }
     assertEquals("a short loop isn't circled", listOf(1, 1, 1, 1),
       runs(inForever(0, Bundle.Jump(52, 46, 0.9, "repeat", "short")), 4).take(4).map { it.size })
+  }
+
+  @Test fun aLoopingSongEndsNowAndThen() {
+    val lasted = (0 until 40).map { seed ->
+      val got = runs(inForever(seed, Bundle.Jump(52, 20, 0.9, "repeat", "long")), 3)
+      assertEquals("it ended, and again", 4, got.size)
+      assertTrue(got.take(3).all { it.size > 1 })
+      got[0].last()
+    }
+    assertTrue(lasted.min() > RunRules.END_AFTER_S - 300 && lasted.sorted()[20] in 600.0..1500.0)
   }
 
   @Test fun theFirstThreeRunsHaveAJumpAndLaterOnesMayNot() {
