@@ -9,7 +9,8 @@ import kotlin.random.Random
  *
  * Endings follow the owner's priority: (a) the last backward repeat jump before the outro is
  * always taken ("avoid the ending", at most AVOID_MAX_USES times), (b) else a break loop,
- * (c) else another version of the song group, (d) else repeat-one after a short gap.
+ * (c) else another version of the song group, (d) else repeat-one after a short gap. With Forever on
+ * ([forever]) the owner's rules for runs count too ([RunRules]).
  */
 class ForeverWalk(
   private val barT: DoubleArray,
@@ -44,7 +45,11 @@ class ForeverWalk(
   private var landed = -2
   private var nextAt = uniform()
   private val recent = ArrayDeque<Pair<Double, Int>>() // (time, bar) of bars played
-  private val used = HashMap<String, Int>() // jump label -> times taken this visit (at most once)
+  private val rules = RunRules(barT, byFrom.values.flatten(), lastBack, pace.first)
+
+  /** Forever is on: jumps that ran out come back, and the first runs always have one. Off for the
+   *  Jukebox's completions and a mix's dead ends, which must reach the end of the song. */
+  var forever = false
 
   /** Jukebox final stretch: no jumps from this bar on (jukebox.py ForeverSteps.stop_at). */
   var stopAt = Int.MAX_VALUE
@@ -55,6 +60,7 @@ class ForeverWalk(
   fun reset(bar: Int) {
     landed = if (bar in 1 until n) sec[bar] else -2 // bar 0 = a fresh start, as in forever_path
     nextAt = t + uniform()
+    if (bar <= 0) rules.fresh() // from the top: every jump is new again
   }
 
   /**
@@ -65,8 +71,9 @@ class ForeverWalk(
     val here = if (bar >= stopAt) emptyList() else byFrom[bar].orEmpty()
     while (recent.isNotEmpty() && t - recent.first().first >= 60.0) recent.removeFirst()
     val fresh = recent.mapTo(HashSet()) { it.second }
+    if (forever && here.isNotEmpty()) rules.giveBack(t)
     if (lastBack != null && bar == lastBack) {
-      val usable = here.filter { it.toBar < bar && (used[it.label] ?: 0) < AVOID_MAX_USES }
+      val usable = here.filter { it.toBar < bar && rules.uses(it) < AVOID_MAX_USES }
       val options = usable.filter { it.toBar !in fresh }.ifEmpty { usable }
       if (options.isNotEmpty()) {
         val j = options.maxWithOrNull(
@@ -79,7 +86,7 @@ class ForeverWalk(
     if (t >= nextAt && here.isNotEmpty() && bar < n && sec[bar] != landed) {
       val limit = lastBack ?: n
       val options = here.filter {
-        it.toBar !in fresh && it.label !in used && it.score >= TAKE_MIN &&
+        it.toBar !in fresh && rules.uses(it) == 0 && it.score >= TAKE_MIN &&
           barT[limit] - barT[it.toBar] >= pace.first
       }
       if (options.isNotEmpty()) {
@@ -87,13 +94,14 @@ class ForeverWalk(
         return take(j, "pacing")
       }
     }
+    if (forever && here.isNotEmpty()) rules.must(bar)?.let { return take(it, "a jump every run") }
     if (bar >= n) return Step.End
     played(bar)
     return Step.Play(bar, null, "")
   }
 
   private fun take(j: Bundle.Jump, why: String): Step {
-    used[j.label] = (used[j.label] ?: 0) + 1
+    rules.take(j, t)
     landed = sec[j.toBar]
     nextAt = t + uniform()
     played(j.toBar)
@@ -102,13 +110,13 @@ class ForeverWalk(
 
   /** Jukebox restart: every jump is new again (jukebox.py ForeverSteps.reset_bans). */
   fun resetBans() {
-    used.clear()
+    rules.newVisit()
     recent.clear()
   }
 
   /** The song was left (a portal, a skip) and is playing again: every jump is new again. */
   fun newVisit() {
-    used.clear()
+    rules.newVisit()
   }
 
   /** A bar played without a walk decision (keeps the clock and the recent list right). */
@@ -124,7 +132,7 @@ class ForeverWalk(
   /** Repeat-one: the gap counts as played time, then the walk starts over at bar 0. */
   fun repeatOne() {
     t += REPEAT_ONE_GAP_S
-    used.clear() // from the top: every jump is new again
+    rules.again() // from the top: every jump is new again
     landed = -2
     nextAt = t + uniform()
   }

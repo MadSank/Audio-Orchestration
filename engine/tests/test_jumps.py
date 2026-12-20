@@ -64,7 +64,8 @@ def test_break_loop_when_there_is_no_repeat_jump():
     bar_t, sections = _song()
     _, log = forever_path(bar_t, sections, [_jump(50, 10, "break", 0.7)], minutes=6, outro=56)
     assert log[0]["kind"] == "break" and log[0]["why"] == "avoid the ending"
-    assert all([e["kind"] for e in one].count("break") <= AVOID_MAX_USES for one in _passes(log))
+    # the song's only jump: it comes back when a minute is up (owner, 2026-12-20)
+    assert np.diff([e["at_s"] for e in log if e["kind"] == "break"]).min() >= 60
 
 
 def test_version_switch_then_repeat_one():

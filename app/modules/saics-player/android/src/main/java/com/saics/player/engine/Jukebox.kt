@@ -405,6 +405,7 @@ class JukeboxWalk(
       val (id, h) = target()
       if (bar == h.at) return MixWalk.Decision.Leave(Move(h.kind, id, h.toBar, bar, h.pair, h.score, h.offsetMs))
     }
+    w.forever = forever // only then: otherwise its completions must be able to come
     return when (val r = w.step(bar)) {
       is ForeverWalk.Step.Play -> r.jump?.let { MixWalk.Decision.Jump(it, r.why) } ?: MixWalk.Decision.Carry
       ForeverWalk.Step.End -> MixWalk.Decision.Carry

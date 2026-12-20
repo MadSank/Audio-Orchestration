@@ -254,9 +254,14 @@ class MixWalk(private val graph: PortalGraph, private val rng: Random = Random(S
   }
 
   private fun foreverBar(bar: Int): Decision {
+    walk?.forever = forever
     return when (val r = walk?.step(bar)) {
       null -> Decision.Carry
-      ForeverWalk.Step.End -> Decision.Leave(songEnd(bar))
+      ForeverWalk.Step.End -> {
+        val m = songEnd(bar)
+        if (m.kind == "end") walk?.repeatOne() // the song repeats: every jump is new again
+        Decision.Leave(m)
+      }
       is ForeverWalk.Step.Play -> {
         val j = r.jump
         if (j == null) {

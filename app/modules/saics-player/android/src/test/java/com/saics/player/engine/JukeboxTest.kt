@@ -16,6 +16,7 @@ class JukeboxTest {
   private val kinds = (0 until 4).map { if (it % 2 == 1) "chorus" else "verse" }
   private val barT = DoubleArray(n + 1) { it * 2.0 }
   private val back = Bundle.Jump(47, 15, 0.9, "repeat", "back")
+  private val short = listOf(Bundle.Jump(47, 40, 0.9, "repeat", "short")) // too short to circle: the song still reaches its end
 
   private fun edge(from: Int, to: String, toBar: Int, score: Double) =
     PortalGraph.Edge(from, to, toBar, score, "chorus → chorus", false)
@@ -279,7 +280,7 @@ class JukeboxTest {
   @Test fun foreverHoldsTheSlot() {
     val g = three()
     val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
-    w.go("A")
+    w.go("A", jumps = short)
     w.forever = true
     repeat(3) { assertEquals("end", w.play().first.kind) }
     assertEquals(1, w.slot)
@@ -339,7 +340,7 @@ class JukeboxTest {
   @Test fun foreverDoesNotUseUpCompletions() { // I3
     val g = three()
     val w = walk(g, plan(g, mapOf(1 to "A", 3 to "B")))
-    w.go("A")
+    w.go("A", jumps = short)
     w.forever = true
     repeat(3) { assertEquals("end", w.play().first.kind) }
     w.forever = false

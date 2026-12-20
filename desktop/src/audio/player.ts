@@ -393,6 +393,7 @@ export class Player {
       const buffer = await this.ctx.decodeAudioData(bytes);
       const barT = bundle && bundle.downbeats.length > 1 ? barTimes(bundle, buffer.duration) : null;
       const walk = bundle && barT ? new ForeverWalk(barT, bundle.sections, bundle.jumps, bundle.outroBar, bundle.loopable && !t.notLoopable, this.rng.nextSeed()) : null;
+      if (walk) walk.forever = true; // only asked in Forever
       return { track: t, buffer, bundle, barT, walk, gain: dbToGain(bundle?.gainDb ?? 0) };
     })();
     p.catch(() => {

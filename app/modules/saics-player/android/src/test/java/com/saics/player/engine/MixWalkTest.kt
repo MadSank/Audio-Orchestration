@@ -243,4 +243,24 @@ class MixWalkTest {
       assertEquals("seed $seed", other, w.newSong(4)?.to)
     }
   }
+
+  @Test fun aStationInForeverGivesTheJumpsBackOnEveryRepeat() { // owner, 2026-12-20: later runs had none
+    val g = graph(track("a"), track("b"))
+    val w = MixWalk(g, Random(1)).also { it.forever = true }
+    // "short" keeps the ending away once a run; the others come a minute in, too early for the pacing,
+    // so there are always some left and only the repeat itself can give "short" back.
+    w.go(g, "a", listOf(Bundle.Jump(60, 54, 0.9, "repeat", "short"), Bundle.Jump(29, 9, 0.9, "repeat", "x"), Bundle.Jump(30, 10, 0.9, "repeat", "y"), Bundle.Jump(8, 24, 0.9, "repeat", "z")))
+    repeat(6) { run ->
+      var bar = 0
+      val jumps = ArrayList<String>()
+      while (true) {
+        when (val d = w.step(bar)) {
+          MixWalk.Decision.Carry -> bar++
+          is MixWalk.Decision.Jump -> { jumps.add(d.jump.label); bar = d.jump.toBar + 1 }
+          is MixWalk.Decision.Leave -> { assertEquals("end", d.move.kind); break }
+        }
+      }
+      assertEquals("run ${run + 1}", listOf("short"), jumps)
+    }
+  }
 }

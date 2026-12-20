@@ -262,6 +262,7 @@ export class MixWalk {
   }
 
   private foreverBar(bar: number): Decision {
+    if (this.walk) this.walk.forever = this.forever;
     const r = this.walk?.step(bar);
     if (!r) return { kind: "carry" };
     if (r.kind === "end") return { kind: "leave", move: this.songEnd(bar) };

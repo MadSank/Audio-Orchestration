@@ -84,6 +84,49 @@ describe("ForeverWalk", () => {
     expect(ended).toBe(true);
     expect(taken.some((j) => j.why === "avoid the ending")).toBe(false);
   });
+
+  // Owner, 2026-12-20 (engine/tests/test_forever_runs.py checks the same on the Python side).
+  const bars = Array.from({ length: 65 }, (_, i) => i * 4);
+  const secs8: Section[] = [0, 1, 0, 1, 2, 0, 1, 3].map((group, k) => ({ startBar: k * 8, endBar: k * 8 + 8, group }));
+  const inForever = (js: Jump[], seed: number) => Object.assign(new ForeverWalk(bars, secs8, js, 56, true, seed), { forever: true });
+  function runs(w: ForeverWalk, count: number, seconds = 20000): number[][] {
+    const out: number[][] = [[]];
+    let t = 0;
+    let bar = 0;
+    while (out.length <= count && t < seconds) {
+      const s = w.step(bar);
+      if (s.kind === "end") {
+        w.repeatOne();
+        out.push([]);
+        bar = 0;
+        continue;
+      }
+      if (s.jump) out[out.length - 1].push(t);
+      t += bars[s.bar + 1] - bars[s.bar];
+      bar = s.bar + 1;
+    }
+    return out;
+  }
+
+  it("gives all the jumps back when they run out, in Forever", () => {
+    for (let seed = 0; seed < 10; seed++) {
+      const got = runs(inForever([jump(52, 20, 0.9, "long")], seed), 1, 3000);
+      expect(got.length).toBe(1); // one good jump: the song never ends
+      expect(got[0].length).toBeGreaterThan(10);
+    }
+    expect(runs(inForever([jump(52, 46, 0.9, "short")], 0), 4).slice(0, 4).map((r) => r.length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("has a jump in each of the first three runs, and may go without later", () => {
+    let without = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const got = runs(inForever([jump(16, 40, 0.8, "on")], seed), 8);
+      for (const r of got.slice(0, 3)) expect(r.length).toBeGreaterThan(0);
+      without += got.slice(3, 8).filter((r) => !r.length).length;
+      expect(runs(inForever([jump(16, 40, 0.5, "poor")], seed), 3).flat()).toEqual([]);
+    }
+    expect(without).toBeGreaterThan(0);
+  });
 });
 
 describe("Bundle", () => {

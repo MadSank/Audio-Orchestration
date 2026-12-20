@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from saics import seams
-from saics.jumps import AVOID_MAX_USES, REPEAT_ONE_GAP_S, TAKE_MIN
+from saics.jumps import AVOID_MAX_USES, REPEAT_ONE_GAP_S, TAKE_MIN, RunRules
 from saics.seams import seam_trim_db
 
 DWELL = (60.0, 90.0)
@@ -106,7 +106,8 @@ class ForeverSteps:
         self.landed = -2
         self.next_at = self._pace()
         self.recent: list = []
-        self.used: dict = {}
+        self.rules = RunRules(t.bar_t, t.jumps, self.last_back, pace[0])
+        self.forever = False  # Forever is on: the owner's rules for runs (RunRules) count
 
     def _pace(self) -> float:
         return float(self.rng.uniform(*self.pace))
@@ -117,8 +118,14 @@ class ForeverSteps:
 
     def reset_bans(self) -> None:
         """The song went back to its top (a Jukebox completion): every jump is new again."""
-        self.used.clear()
+        self.rules.new_visit()
         self.recent.clear()
+
+    def repeat_one(self) -> None:
+        """Forever's ending: after a short gap the song starts over, every jump new again."""
+        self.time += REPEAT_ONE_GAP_S
+        self.rules.again()
+        self.land(0)
 
     def plain(self, bar: int) -> None:
         """Bar played without a walk decision (keeps the clock and the recent list right)."""
@@ -134,9 +141,11 @@ class ForeverSteps:
         here = self.by_from.get(bar, [])
         self.recent = [(a, b) for a, b in self.recent if self.time - a < 60.0]
         fresh = {b for _, b in self.recent}
-        use = lambda j: self.used.get(j[4], 0)  # noqa: E731
         if self.stop_at is not None and bar >= self.stop_at:
             here = []
+        if self.forever and here:
+            self.rules.give_back(self.time)
+        use = lambda j: self.rules.used.get(j[4], 0)  # noqa: E731
         if self.last_back is not None and bar == self.last_back:
             usable = [j for j in here if j[1] < bar and use(j) < AVOID_MAX_USES]
             options = [j for j in usable if j[1] not in fresh] or usable
@@ -160,13 +169,15 @@ class ForeverSteps:
                 return self._take(
                     max(options, key=lambda j: j[2] + float(self.rng.uniform(0, 0.02)))
                 )
+        if self.forever and here and (j := self.rules.must(bar)) is not None:
+            return self._take(j)
         if bar >= t.n:
             return "end"
         self._played(bar)
         return None
 
     def _take(self, j):
-        self.used[j[4]] = self.used.get(j[4], 0) + 1
+        self.rules.take(j[4], self.time)
         self.landed = int(self.sec[j[1]])
         self.next_at = self.time + self._pace()
         self._played(j[1])
@@ -312,9 +323,13 @@ class MixWalk:
         return None
 
     def _forever_bar(self, bar: int):
+        self.walk.forever = self.forever
         r = self.walk.step(bar)
         if r == "end":
-            return self._song_end(bar)
+            m = self._song_end(bar)
+            if m.kind == "end":  # the song repeats
+                self.walk.repeat_one()
+            return m
         if r is None:
             self._track_chorus(bar)
             self._advance(bar)

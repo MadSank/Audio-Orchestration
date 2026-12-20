@@ -160,6 +160,7 @@ describe("JukeboxWalk", () => {
   const use = (g: PortalGraph) => ((tracks = g), g);
   const walk = (g: PortalGraph, p: JukeboxPlan | null, completions = 2, pace: [number, number] = [60, 120], seed = 0) =>
     new JukeboxWalk(g, index(g), p, completions, new Rng(seed), pace);
+  const short = [{ ...back, fromBar: 47, toBar: 40, label: "short" }]; // too short to circle: the song still reaches its end
   const go = (w: JukeboxWalk, id: string, bar = 0, jumps: Jump[] = [back]) => w.enter(tracks.get(id)!, barT, secs, jumps, null, true, bar, null, 0);
 
   /** Steps until the walk leaves or loops: the move, and the jumps taken (from, to). */
@@ -282,7 +283,7 @@ describe("JukeboxWalk", () => {
   it("holds the slot in Forever", () => {
     const g = three();
     const w = walk(g, plan(g, { 1: "A", 3: "B" }));
-    go(w, "A");
+    go(w, "A", 0, short);
     w.forever = true;
     for (let i = 0; i < 3; i++) expect(play(w)[0].kind).toBe("end");
     expect(w.slot).toBe(1);
@@ -344,7 +345,7 @@ describe("JukeboxWalk", () => {
   it("Forever doesn't use up completions", () => {
     const g = three();
     const w = walk(g, plan(g, { 1: "A", 3: "B" }));
-    go(w, "A");
+    go(w, "A", 0, short);
     w.forever = true;
     for (let i = 0; i < 3; i++) expect(play(w)[0].kind).toBe("end");
     w.forever = false;

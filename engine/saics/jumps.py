@@ -50,6 +50,10 @@ REPEAT_ONE_GAP_S = 1.5  # (d) silence between the end and the restart
 # once per visit to a song, the "avoid the ending" loop included. Leaving the song (a portal, a
 # skip) or starting it over from the top gives them all back.
 AVOID_MAX_USES = 1
+# Owner, 2026-12-20, Forever only: a song that runs out of jumps gets them all back; a run through
+# it may go without one, but never because they ran out and never in its first three runs.
+FIRST_RUNS = 3
+JUMP_REST_S = 60.0  # a jump taken this recently doesn't come back yet (no circling a short loop)
 
 
 @dataclass
@@ -285,6 +289,74 @@ def outro_bar(sections: list, n_bars: int) -> int:
 # ── Forever walk ──────────────────────────────────────────────────────────────
 
 
+class RunRules:
+    """Which jumps are used up, and the owner's rules for Forever (FIRST_RUNS above). Jumps are
+    `(from_bar, to_bar, score, kind, label)`. Same rules in ForeverWalk.kt and foreverWalk.ts."""
+
+    def __init__(self, bar_t, jumps: list, last_back: int | None, min_tail_s: float = 60.0):
+        self.bar_t, self.last_back = bar_t, last_back
+        self.n = len(bar_t) - 1
+        self.used: dict = {}  # label -> times taken
+        self.at: dict = {}  # label -> when last taken
+        self.run = 1  # runs through the song since it came on
+        self.taken = 0  # jumps in this run
+        limit = bar_t[last_back if last_back is not None else self.n]
+        good = [j for j in jumps if j[2] >= TAKE_MIN and j[0] < self.n]
+        self.roomy = [j for j in good if limit - bar_t[j[1]] >= min_tail_s]
+        self.good = good
+        # Jumps the walk can ever take: none before a minute is up, unless a jump lands before it.
+        can = self.roomy + [
+            j for j in jumps if j[0] == last_back and j[1] < j[0] and j not in self.roomy
+        ]
+        low = next((b for b in range(self.n) if bar_t[b] - bar_t[0] >= min_tail_s), self.n)
+        while True:
+            reach = [j for j in can if j[0] >= low]
+            down = min([low, *(j[1] for j in reach)])
+            if down == low:
+                break
+            low = down
+        self.reach = {j[4] for j in reach}
+
+    def take(self, label: str, t: float) -> None:
+        self.used[label] = self.used.get(label, 0) + 1
+        self.at[label] = t
+        self.taken += 1
+
+    def give_back(self, t: float) -> None:
+        """Every jump was used: all of them are new again, but for one only just taken."""
+        if self.reach and all(k in self.used for k in self.reach):
+            self.used = {k: n for k, n in self.used.items() if t - self.at[k] < JUMP_REST_S}
+
+    def must(self, bar: int):
+        """The jump to take at `bar` because this early run would otherwise have none."""
+        if self.run > FIRST_RUNS or self.taken:
+            return None
+        if self.last_back is not None and bar <= self.last_back:
+            return None  # the jump before the ending is still to come
+        for pool in (self.roomy, self.good):
+            ahead = [j for j in pool if j[0] >= bar and j[4] not in self.used]
+            if ahead:
+                if max(j[0] for j in ahead) != bar:
+                    return None  # a later one can still come by itself
+                return max((j for j in ahead if j[0] == bar), key=lambda j: j[2])
+        return None
+
+    def again(self) -> None:
+        """From the top, by itself: a new run, every jump new again."""
+        self.fresh()
+        self.run += 1
+
+    def fresh(self) -> None:
+        """Every jump is new again, in the same run."""
+        self.used.clear()
+        self.taken = 0
+
+    def new_visit(self) -> None:
+        """The song came on (again): its first run."""
+        self.fresh()
+        self.run = 1
+
+
 def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float, seed: int = 0,
                  pace=(60.0, 120.0), outro: int | None = None, loopable: bool = True,
                  has_versions: bool = False) -> tuple:  # fmt: skip
@@ -317,7 +389,10 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
     state = {"bar": 0, "start": 0, "landed": -2, "next": rng.uniform(*pace)}
     t = 0.0
     recent: list = []  # (out_time, bar) of played bars, to avoid landing in the last 60 s
-    used: dict = {}  # jump label -> times taken this time through the song (at most once each)
+    every = [j for js in by_from.values() for j in js]
+    by_label = {j.label: j for j in every}
+    rules = RunRules(bar_t, [(j.from_bar, j.to_bar, j.score, j.kind, j.label) for j in every],
+                     last_back, pace[0])  # fmt: skip
 
     def take(j: Jump, why: str):
         bar = state["bar"]
@@ -326,7 +401,7 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
         log.append({"at_s": round(t, 2), "from": src, "to": dst or src, "kind": j.kind,
                     "why": why, "from_s": round(float(bar_t[min(bar, n)]), 2),
                     "to_s": round(float(bar_t[j.to_bar]), 2)})  # fmt: skip
-        used[j.label] = used.get(j.label, 0) + 1
+        rules.take(j.label, t)
         state.update(
             bar=j.to_bar, start=j.to_bar, landed=sec[j.to_bar], next=t + rng.uniform(*pace)
         )
@@ -335,6 +410,9 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
         bar = state["bar"]
         here = by_from.get(bar, [])
         fresh = {b for (tt, b) in recent if t - tt < 60.0}
+        if here:
+            rules.give_back(t)
+        used = rules.used
         # (a)/(b) The last backward jump before the outro is always taken: no ending.
         if last_back is not None and bar == last_back:
             # A loop that is used up (taken AVOID_MAX_USES times) is no longer an option: the
@@ -359,6 +437,9 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
                 j = max(options, key=lambda j: j.score + rng.uniform(0, 0.02))
                 take(j, "pacing")
                 continue
+        if here and (m := rules.must(bar)) is not None:
+            take(by_label[m[4]], "a jump every run")
+            continue
         if bar >= n:  # the ending arrived: (c) another version, else (d) repeat one
             segs.append((bar_t[state["start"]], bar_t[n]))
             if has_versions:
@@ -370,7 +451,7 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
                         "why": "song end"})  # fmt: skip
             segs.append(("gap", REPEAT_ONE_GAP_S))
             t += REPEAT_ONE_GAP_S
-            used.clear()  # from the top: every jump is new again
+            rules.again()  # from the top: every jump is new again
             state.update(bar=0, start=0, landed=-2, next=t + rng.uniform(*pace))
             continue
         recent.append((t, bar))

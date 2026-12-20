@@ -343,8 +343,10 @@ def test_slots_count_skips():
     assert left[-1]["to"] == plan.track_at(5)
 
 
-def skip_walk(a_portals):
+def skip_walk(a_portals, a_jumps=None):
     g = three(a_portals=a_portals)
+    if a_jumps is not None:
+        g["A"].jumps = a_jumps
     return jukebox.JukeboxWalk(g, jukebox.plan_queue(g, {1: "A", 3: "B"}))
 
 
@@ -386,8 +388,11 @@ def test_back_replays_previous_slot():
     assert w.back() == "A" and (w.slot, w.cur.id, w.done) == (1, "A", 0)
 
 
+SHORT = [(47, 40, 0.9, "repeat", "short")]  # too short to circle: the song still reaches its end
+
+
 def test_forever_holds_the_slot():
-    w = skip_walk([])
+    w = skip_walk([], SHORT)
     w.forever = True
     for _ in range(3):
         m, _ = play(w)
@@ -397,7 +402,7 @@ def test_forever_holds_the_slot():
 
 
 def test_forever_does_not_use_up_completions():
-    w = skip_walk([])
+    w = skip_walk([], SHORT)
     w.forever = True
     for _ in range(3):
         m, _ = play(w)

@@ -103,6 +103,51 @@ class ForeverWalkTest {
     assertTrue(taken.none { it.why == "avoid the ending" })
   }
 
+  // Owner, 2026-12-20 (engine/tests/test_forever_runs.py checks the same on the Python side).
+  private val bars = DoubleArray(65) { it * 4.0 }
+  private val secs8 = listOf(0, 1, 0, 1, 2, 0, 1, 3).mapIndexed { k, g -> Bundle.Section(k * 8, k * 8 + 8, g) }
+  private fun inForever(seed: Int, vararg j: Bundle.Jump) =
+    ForeverWalk(bars, secs8, j.toList(), 56, true, seed.toLong()).also { it.forever = true }
+
+  /** When each jump was taken, per run through the song. */
+  private fun runs(w: ForeverWalk, count: Int, seconds: Double = 20000.0): List<List<Double>> {
+    val out = mutableListOf(mutableListOf<Double>())
+    var t = 0.0
+    var bar = 0
+    while (out.size <= count && t < seconds) {
+      when (val s = w.step(bar)) {
+        ForeverWalk.Step.End -> { w.repeatOne(); out.add(mutableListOf()); bar = 0 }
+        is ForeverWalk.Step.Play -> {
+          if (s.jump != null) out.last().add(t)
+          t += bars[s.bar + 1] - bars[s.bar]
+          bar = s.bar + 1
+        }
+      }
+    }
+    return out
+  }
+
+  @Test fun inForeverTheJumpsComeBackWhenTheyRunOut() {
+    repeat(10) { seed ->
+      val got = runs(inForever(seed, Bundle.Jump(52, 20, 0.9, "repeat", "long")), 1, 3000.0)
+      assertEquals("one good jump: the song never ends", 1, got.size)
+      assertTrue(got[0].size > 10)
+    }
+    assertEquals("a short loop isn't circled", listOf(1, 1, 1, 1),
+      runs(inForever(0, Bundle.Jump(52, 46, 0.9, "repeat", "short")), 4).take(4).map { it.size })
+  }
+
+  @Test fun theFirstThreeRunsHaveAJumpAndLaterOnesMayNot() {
+    var without = 0
+    repeat(30) { seed ->
+      val got = runs(inForever(seed, Bundle.Jump(16, 40, 0.8, "repeat", "on")), 8)
+      assertTrue("seed $seed: $got", got.take(3).all { it.isNotEmpty() })
+      without += got.subList(3, 8).count { it.isEmpty() }
+      assertTrue("a poor jump is never forced", runs(inForever(seed, Bundle.Jump(16, 40, 0.5, "repeat", "poor")), 3).all { it.isEmpty() })
+    }
+    assertTrue(without > 0)
+  }
+
   @Test fun bundleBarTimesRunTheLastBarToTheEndOfTheAudio() {
     val b = Bundle(doubleArrayOf(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5), intArrayOf(0, 4, 8),
       emptyList(), emptyList(), null, true, 0.0)

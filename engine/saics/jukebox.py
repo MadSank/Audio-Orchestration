@@ -359,7 +359,10 @@ class JukeboxWalk:
             if not self.forever:  # Forever holds the song without using up its completions
                 self.done += 1
             if self.forever or self.done < self.completions:
-                self.steps.reset_bans()
+                if self.forever:
+                    self.steps.repeat_one()
+                else:
+                    self.steps.reset_bans()
                 return Move("loop", c.id, 0, bar, "loop")
             tid, h = self.target()  # the planned exit didn't happen: cut at the end
             return Move("cut", tid, h.to_bar, bar, "cut")
@@ -369,6 +372,7 @@ class JukeboxWalk:
             tid, h = self.target()
             if bar == h.at:
                 return Move(h.kind, tid, h.to_bar, bar, h.pair, h.score, h.offset_ms)
+        self.steps.forever = self.forever  # only then: a completion must be able to come
         r = self.steps.step(bar)
         return None if r == "end" else r
 

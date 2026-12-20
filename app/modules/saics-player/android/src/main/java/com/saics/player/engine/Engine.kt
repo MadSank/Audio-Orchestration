@@ -1114,7 +1114,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     val times = l.bundle.barTimes(l.pcm.frames.toDouble() / ENGINE_RATE)
     val loopable = l.bundle.loopable && !l.song.notLoopable
     if (l.walk == null) {
-      l.walk = ForeverWalk(times, l.bundle.sections, l.bundle.jumps, l.bundle.outroBar, loopable, rng.nextLong())
+      l.walk = ForeverWalk(times, l.bundle.sections, l.bundle.jumps, l.bundle.outroBar, loopable, rng.nextLong()).also { it.forever = true } // only asked in Forever
       if (l.landBar >= 0) l.walk?.reset(l.landBar)
     }
     val info = graph?.tracks?.get(l.song.trackId)

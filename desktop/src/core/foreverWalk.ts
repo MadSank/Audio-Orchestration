@@ -1,5 +1,6 @@
 import type { Jump, Section } from "./bundle";
 import { Rng } from "./rng";
+import { RunRules } from "./runRules";
 
 /**
  * Port of ForeverWalk.kt (itself a port of engine/saics/jumps.py `forever_path`; keep all three in
@@ -8,7 +9,7 @@ import { Rng } from "./rng";
  * Endings follow the owner's priority: (a) the last backward repeat jump before the outro is taken
  * ("avoid the ending", at most AVOID_MAX_USES times a visit), (b) else a break loop, (c) else
  * another version of the song, (d) else repeat-one after a short gap. Each jump is taken at most
- * once a visit (owner, 2026-11-17).
+ * once a visit (owner, 2026-11-17). With Forever on the rules for runs count too (RunRules).
  */
 export type Step = { kind: "play"; bar: number; jump: Jump | null; why: string } | { kind: "end" };
 
@@ -26,7 +27,10 @@ export class ForeverWalk {
   private landed = -2;
   private nextAt: number;
   private recent: [number, number][] = [];
-  private used = new Map<string, number>();
+  private rules: RunRules;
+  /** Forever is on: jumps that ran out come back, and the first runs always have one. Off for the
+   *  Jukebox's completions and a mix's dead ends, which must reach the end of the song. */
+  forever = false;
   /** Jukebox final stretch: no jumps from this bar on (jukebox.py ForeverSteps.stop_at). */
   stopAt = Number.MAX_SAFE_INTEGER;
 
@@ -60,6 +64,7 @@ export class ForeverWalk {
       const brk = back.filter((j) => j.kind === "break").map((j) => j.fromBar);
       this.lastBack = rep.length ? Math.max(...rep) : brk.length ? Math.max(...brk) : null;
     }
+    this.rules = new RunRules(barT, [...this.byFrom.values()].flat(), this.lastBack, pace[0], TAKE_MIN);
     this.nextAt = this.uniform();
   }
 
@@ -71,14 +76,16 @@ export class ForeverWalk {
   reset(bar: number): void {
     this.landed = bar >= 1 && bar < this.n ? this.sec[bar] : -2;
     this.nextAt = this.t + this.uniform();
+    if (bar <= 0) this.rules.fresh(); // from the top: every jump is new again
   }
 
   step(bar: number): Step {
     const here = bar >= this.stopAt ? [] : (this.byFrom.get(bar) ?? []);
     while (this.recent.length && this.t - this.recent[0][0] >= 60) this.recent.shift();
     const fresh = new Set(this.recent.map((r) => r[1]));
+    if (this.forever && here.length) this.rules.giveBack(this.t);
     if (this.lastBack != null && bar === this.lastBack) {
-      const usable = here.filter((j) => j.toBar < bar && (this.used.get(j.label) ?? 0) < AVOID_MAX_USES);
+      const usable = here.filter((j) => j.toBar < bar && this.rules.uses(j) < AVOID_MAX_USES);
       const notFresh = usable.filter((j) => !fresh.has(j.toBar));
       const options = notFresh.length ? notFresh : usable;
       if (options.length) {
@@ -94,7 +101,7 @@ export class ForeverWalk {
     if (this.t >= this.nextAt && here.length && bar < this.n && this.sec[bar] !== this.landed) {
       const limit = this.lastBack ?? this.n;
       const options = here.filter(
-        (j) => !fresh.has(j.toBar) && !this.used.has(j.label) && j.score >= TAKE_MIN && this.barT[limit] - this.barT[j.toBar] >= this.pace[0],
+        (j) => !fresh.has(j.toBar) && this.rules.uses(j) === 0 && j.score >= TAKE_MIN && this.barT[limit] - this.barT[j.toBar] >= this.pace[0],
       );
       if (options.length) {
         let best = options[0];
@@ -109,13 +116,15 @@ export class ForeverWalk {
         return this.take(best, "pacing");
       }
     }
+    const must = this.forever && here.length ? this.rules.must(bar) : null;
+    if (must) return this.take(must, "a jump every run");
     if (bar >= this.n) return { kind: "end" };
     this.played(bar);
     return { kind: "play", bar, jump: null, why: "" };
   }
 
   private take(j: Jump, why: string): Step {
-    this.used.set(j.label, (this.used.get(j.label) ?? 0) + 1);
+    this.rules.take(j, this.t);
     this.landed = this.sec[j.toBar];
     this.nextAt = this.t + this.uniform();
     this.played(j.toBar);
@@ -124,13 +133,13 @@ export class ForeverWalk {
 
   /** Jukebox restart: every jump is new again (jukebox.py ForeverSteps.reset_bans). */
   resetBans(): void {
-    this.used.clear();
+    this.rules.newVisit();
     this.recent = [];
   }
 
   /** Back in a song it played before (a portal, a skip): every jump is new again. */
   newVisit(): void {
-    this.used.clear();
+    this.rules.newVisit();
   }
 
   /** A bar played without a walk decision (keeps the clock and the recent list right). */
@@ -146,7 +155,7 @@ export class ForeverWalk {
   /** Repeat-one: the gap counts as played time, then the walk starts over at bar 0. */
   repeatOne(): void {
     this.t += REPEAT_ONE_GAP_S;
-    this.used.clear();
+    this.rules.again();
     this.landed = -2;
     this.nextAt = this.t + this.uniform();
   }

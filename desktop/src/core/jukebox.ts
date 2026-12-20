@@ -383,6 +383,7 @@ export class JukeboxWalk {
       const [id, h] = this.target();
       if (bar === h.at) return { kind: "leave", move: mv(h.kind, id, h.toBar, bar, h.pair, h.score, h.offsetMs) };
     }
+    w.forever = this.forever; // only then: otherwise its completions must be able to come
     const r = w.step(bar);
     if (r.kind === "play" && r.jump) return { kind: "jump", jump: r.jump, why: r.why };
     return { kind: "carry" };
