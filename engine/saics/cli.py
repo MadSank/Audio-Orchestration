@@ -116,9 +116,11 @@ def _lyrics(args) -> int:
         from saics.lyrics_heard import listen
 
         listen(Path(args.folder))
+        listen(Path(args.folder), have=True)  # to check the timing of the lyrics there are
     if (Path(args.folder) / ".saics" / "heard").is_dir():
-        from saics.lyrics_by_ear import apply
+        from saics.lyrics_by_ear import apply, fix_timing
 
+        fix_timing(Path(args.folder))
         heard = apply(Path(args.folder), Lrclib(), force=args.force)
         counts.update({k: v for k, v in heard.items() if k == "stopped"})
     if not getattr(args, "no_extras", False):
@@ -221,7 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     ly.add_argument("--no-extras", action="store_true",
                     help="only fetch; no romanised or English lyrics")  # fmt: skip
     ly.add_argument("--listen", action="store_true",
-                    help="songs without lyrics: write them down by ear (slow)")  # fmt: skip
+                    help="songs without lyrics: write them down; time the rest by ear")  # fmt: skip
     ly.set_defaults(func=_lyrics)
 
     cv = sub.add_parser("covers", help="download album covers into .saics/covers/ (iTunes, Deezer)")

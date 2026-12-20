@@ -8,7 +8,9 @@ transcript shows they are this song's, timed by the transcript; else the transcr
 
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
 from pathlib import Path, PurePath
 
 import numpy as np
@@ -37,6 +39,8 @@ EARLY_S = 0.35  # Whisper starts a line about this much before the records do
 IN_TIME_S = 0.75  # a record this close to the song already is left as it is
 SAME_CLOCK_S = 0.7  # a synced record this steady against the song keeps its own timing, shifted
 LINE_HEARD = 0.34  # a record's line is in this song when this share of it was heard ...
+OFF_S = 1.2  # lyrics this far from the singing are out of time ...
+AGREE = 0.6  # ... if at least this share of the lines heard agree on where they belong
 MIN_PLACED = 0.6  # share of the lines that must sit where their words were heard
 NEAR_S = 2.0
 LINE_ROOM_S = 1.5  # ... or when there is this much time for it between lines that were
@@ -112,9 +116,8 @@ def _clock(rows, start: dict[int, float], sure: list[int]) -> tuple[float, float
     return float(speed), float(shift)
 
 
-def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
-    """How well a record's lines fit what was heard, and the lines timed to this song. `rows` are
-    `(seconds or None, line)`."""
+def _starts(rows, segs: list[dict]) -> tuple[dict, dict[int, float], list[int]]:
+    """How well the words agree, where each line starts by ear, and which lines were heard."""
     heard, at = _heard_words(segs)
     owner, words = [], []
     for k, (_, text) in enumerate(rows):
@@ -125,7 +128,7 @@ def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
     out = {"heard": len(pairs) / max(1, len(heard)), "found": len(pairs) / max(1, len(words)),
            "n": len(heard), "lines": []}  # fmt: skip
     if len(pairs) < 2:
-        return out
+        return out, {}, []
     first = {}
     size = [0] * len(rows)
     for n, k in enumerate(owner):
@@ -137,6 +140,14 @@ def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
     xs, ts = np.array([i for i, _ in pairs], float), np.array([at[j] for _, j in pairs])
     start = {k: float(np.interp(n, xs, ts)) + EARLY_S for k, n in first.items()}
     sure = [k for k in first if hits[k] >= LINE_HEARD * size[k]]
+    return out, start, sure
+
+
+def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
+    """How well a record's lines fit what was heard, and the lines timed to this song. `rows` are
+    `(seconds or None, line)`."""
+    heard, at = _heard_words(segs)
+    out, start, sure = _starts(rows, segs)
     if not sure:
         return out
     own = [k for k in sure if rows[k][0] is not None]
@@ -150,7 +161,7 @@ def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
             out["placed"] = placed(out["lines"], heard, at)
             return out
     lines, sure_set = [], set(sure)
-    for k in sorted(first):
+    for k in sorted(start):
         if k not in sure_set:
             before = max((s for s in sure if s < k), default=None)
             after = min((s for s in sure if s > k), default=None)
@@ -270,3 +281,61 @@ def apply(folder: Path, client, force: bool = False, log=print) -> dict:
         log(f"  {entry['by_ear']:6} {PurePath(file).stem}")
     log(f"lyrics by ear: {counts}")
     return counts
+
+
+def timing(rows: list[tuple[float, str]], segs: list[dict]) -> tuple[float, float] | None:
+    """`(speed, shift)` that puts out-of-time lyrics right, or None: in time already, other words,
+    or lines that don't agree on one answer (a different edit of the song)."""
+    f, start, sure = _starts(rows, segs)
+    if f["n"] < MIN_WORDS or f["heard"] < MIN_HEARD or f["found"] < MIN_FOUND:
+        return None
+    clock = _clock(rows, start, sure)
+    if clock is None:
+        return None
+    x, y = np.array([rows[k][0] for k in sure]), np.array([start[k] for k in sure])
+    speed, shift = clock
+    if abs(speed - 1) < 0.01:  # the same recording: only moved
+        near = np.abs(y - speed * x - shift) <= SAME_CLOCK_S
+        speed, shift = 1.0, float(np.median((y - x)[near]))
+    off = float(np.median(np.abs(y - x)))
+    agree = float(np.mean(np.abs(y - speed * x - shift) <= 2 * SAME_CLOCK_S))
+    return (speed, shift) if off >= OFF_S and agree >= AGREE else None
+
+
+def fix_timing(folder: Path, log=print) -> dict[str, tuple[float, float]]:
+    """Puts lyrics from LRCLIB in time with the songs that were listened to: only the times change,
+    in all the song's forms, and the files as they were go to `.saics/lyrics-before-timing/`.
+    Never touches the owner's overrides. Returns `{id: (speed, shift)}`."""
+    folder = Path(folder)
+    out, keep = folder / ".saics" / "lyrics", folder / ".saics" / "lyrics-before-timing"
+    index = load_index(folder)
+    moved = {}
+    for tid, e in index.items():
+        lrc = out / f"{tid}.lrc"
+        if e.get("source") not in ("lrclib", "retimed") or e.get("status") == "override":
+            continue
+        h = load_heard(folder, tid)
+        if e.get("timed_by_ear") or not h or not h.get("segs") or not lrc.exists():
+            continue
+        sung = [(t, s) for t, s in parse_lrc(lrc.read_text("utf-8")) if s]
+        m = timing(sung, h["segs"])
+        if m is None:
+            continue
+        speed, shift = m
+        keep.mkdir(exist_ok=True)
+        for form in ("", ".roman", ".en"):
+            p = out / f"{tid}{form}.lrc"
+            if not p.exists():
+                continue
+            if not (keep / p.name).exists():
+                shutil.copy2(p, keep / p.name)
+            rows = parse_lrc(p.read_text("utf-8"))
+            _write_atomic(p, to_lrc([(max(0.0, round(speed * t + shift, 2)), s) for t, s in rows]))
+        e["timed_by_ear"] = [round(speed, 4), round(shift, 2)]
+        if "extras_of" in e:  # the other forms moved too: they needn't be made again
+            e["extras_of"] = hashlib.sha1(lrc.read_text("utf-8").encode("utf-8")).hexdigest()
+        _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
+        moved[tid] = m
+        log(f"  {shift:+7.1f} s x{speed:.2f} {PurePath(e['file']).stem}")
+    log(f"lyrics put in time: {len(moved)}")
+    return moved
