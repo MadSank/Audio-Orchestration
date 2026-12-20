@@ -164,3 +164,22 @@ def test_no_network_leaves_the_song_for_next_time(tmp_path):
 
 def test_junk_languages_are_not_believed():
     assert H.pick_language({"la": 0.5, "en": 0.3, "te": 0.2}) == "en"
+
+
+CHORUS = ["come on and dance with me tonight", "all around the burning floor"]
+SONG = TEXT[:3] + CHORUS + TEXT[3:6] + CHORUS + TEXT[6:] + CHORUS
+
+
+def test_a_slowed_version_with_a_missed_chorus_uses_the_records_clock():
+    rows = [(10.0 + 4 * k, s) for k, s in enumerate(SONG)]
+    true = [5.0 + 1.25 * t for t, _ in rows]
+    every = segs(SONG, start=true[0], step=5.0)
+    got = E.fit(rows, every[:3] + every[5:8] + every[10:])  # two choruses weren't heard
+    assert [t for t, _ in got["lines"]] == pytest.approx(true, abs=0.8)
+    assert got["placed"] >= 0.7
+
+
+def test_lines_far_from_where_they_were_heard_do_not_fit():
+    f = {"heard": 0.9, "found": 0.9, "n": 100, "lines": [(1.0, "a")], "placed": 0.3}
+    assert not E.fits(f)
+    assert E.fits({**f, "placed": 0.9})

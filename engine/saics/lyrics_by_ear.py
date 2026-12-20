@@ -37,6 +37,8 @@ EARLY_S = 0.35  # Whisper starts a line about this much before the records do
 IN_TIME_S = 0.75  # a record this close to the song already is left as it is
 SAME_CLOCK_S = 0.7  # a synced record this steady against the song keeps its own timing, shifted
 LINE_HEARD = 0.34  # a record's line is in this song when this share of it was heard ...
+MIN_PLACED = 0.6  # share of the lines that must sit where their words were heard
+NEAR_S = 2.0
 LINE_ROOM_S = 1.5  # ... or when there is this much time for it between lines that were
 
 
@@ -69,6 +71,45 @@ def _heard_words(segs: list[dict]) -> tuple[list[str], list[float]]:
                 words.append(t)
                 times.append(float(w["start"]))
     return words, times
+
+
+def placed(lines: list[tuple[float, str]], heard: list[str], at: list[float]) -> float:
+    """Share of the lines whose words were heard while the line is the one shown."""
+    at = np.asarray(at, float)
+    n = ok = 0
+    for k, (t, text) in enumerate(lines):
+        want = set(tokens(text))
+        if not want:
+            continue
+        end = max(lines[k + 1][0] if k + 1 < len(lines) else t + 6.0, t + 3.0)
+        a, b = np.searchsorted(at, (t - NEAR_S, end + NEAR_S))
+        n += 1
+        ok += len(want & set(heard[a:b])) >= LINE_HEARD * len(want)
+    return ok / max(1, n)
+
+
+def _clock(rows, start: dict[int, float], sure: list[int]) -> tuple[float, float] | None:
+    """`(speed, shift)` taking the record's times to this song's, from the lines that agree; lines
+    matched to the wrong repeat of a chorus are outvoted."""
+    own = [k for k in sure if rows[k][0] is not None]
+    if len(own) < 5:
+        return None
+    x, y = np.array([rows[k][0] for k in own]), np.array([start[k] for k in own])
+    best, votes = None, 0
+    for i in range(len(own)):
+        for j in range(i + 1, len(own)):
+            if x[j] - x[i] < 20:
+                continue
+            speed = (y[j] - y[i]) / (x[j] - x[i])
+            if not 0.6 <= speed <= 1.7:
+                continue
+            near = np.abs(y - speed * x - (y[i] - speed * x[i])) <= SAME_CLOCK_S
+            if near.sum() > votes:
+                best, votes = near, int(near.sum())
+    if best is None or votes < max(5, 0.25 * len(own)):
+        return None
+    speed, shift = np.polyfit(x[best], y[best], 1)
+    return float(speed), float(shift)
 
 
 def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
@@ -106,6 +147,7 @@ def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
             mid = mid if abs(mid) > IN_TIME_S else 0.0
             out["lines"] = [(round(max(0.0, t + mid), 2), s) for t, s in rows]
             out["shift"] = round(mid, 2)
+            out["placed"] = placed(out["lines"], heard, at)
             return out
     lines, sure_set = [], set(sure)
     for k in sorted(first):
@@ -119,12 +161,24 @@ def fit(rows: list[tuple[float | None, str]], segs: list[dict]) -> dict:
                 continue
             start[k] = start[before] + room * (k - before)
         lines.append((round(start[k], 2), rows[k][1]))
-    out["lines"] = lines
+    out["lines"], out["placed"] = lines, placed(lines, heard, at)
+    clock = _clock(rows, start, sure)
+    if clock:
+        speed, shift = clock
+        timed = [(round(speed * t + shift, 2), s) for t, s in rows if speed * t + shift >= 0]
+        good = placed(timed, heard, at)
+        if good >= out["placed"] - 0.05:  # the record's own timing is smoother: it wins ties
+            out["lines"], out["placed"] = timed, good
     return out
 
 
 def fits(f: dict) -> bool:
-    return f["n"] >= MIN_WORDS and f["heard"] >= MIN_HEARD and f["found"] >= MIN_FOUND
+    return (
+        f["n"] >= MIN_WORDS
+        and f["heard"] >= MIN_HEARD
+        and f["found"] >= MIN_FOUND
+        and f.get("placed", 0) >= MIN_PLACED
+    )
 
 
 def _rows(record: dict) -> list[tuple[float | None, str]]:
@@ -134,7 +188,7 @@ def _rows(record: dict) -> list[tuple[float | None, str]]:
 
 
 def _best(candidates, segs: list[dict]) -> tuple[dict, dict] | None:
-    """The `(candidate, fit)` whose words are this song's, if any; a synced one before a plain."""
+    """The `(candidate, fit)` whose words are this song's, if any; on a tie, the better timed."""
     got = []
     for c in candidates:
         rows = _rows(c)
@@ -142,7 +196,7 @@ def _best(candidates, segs: list[dict]) -> tuple[dict, dict] | None:
             continue
         f = fit(rows, segs)
         if fits(f) and f["lines"]:
-            got.append((round(f["heard"] + f["found"], 1), bool(c.get("syncedLyrics")), c, f))
+            got.append((round(f["heard"] + f["found"], 1), f["placed"], c, f))
     if not got:
         return None
     _, _, c, f = max(got, key=lambda g: g[:2])
