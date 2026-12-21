@@ -80,3 +80,11 @@ Answer the questionnaire as a music player. There is no user content, no chat, n
 - **Covers and lyrics on the phone**: the phone shows them only when the music folder brings them (from the PC). The website fetches them itself, and the phone doesn't yet.
 - **Rule-based romanisation on the phone**: the website has it; the phone has only the forms the PC made.
 - **Test on API 37** (Android 17 hardens background audio): use the emulator with the helmet `adb` presses from CLAUDE.md.
+
+## Checked 2026-12-22
+
+- **The bundle builds**: 113 MB, for arm64-v8a, armeabi-v7a, x86 and x86_64. It is signed with the debug key until the upload key exists. `play-check` reports 0 FAIL and 1 WARN (portrait).
+- **Target SDK 36**, as Play requires of new apps.
+- **16 KB pages**: every arm64 native library is aligned to at least 16 KB.
+- **No network calls** in the app's own code (checked by searching it). "Report a problem" only opens Android's share sheet.
+- **Google Drive** backing up `C:\saics` makes Gradle fail (read-only folders, locked files). Exclude the build folders from Drive, or pause it while building.
