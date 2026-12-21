@@ -211,3 +211,12 @@ def test_wanted_can_ask_for_the_songs_that_have_lyrics(tmp_path):
     H.save_heard(tmp_path, "cc", {"failed": "x"})
     assert [w[0] for w in H.wanted(tmp_path)] == ["bb"]
     assert [w[0] for w in H.wanted(tmp_path, have=True)] == ["aa"]
+
+
+def test_two_languages_heard_keep_the_surer_lines_wherever_they_overlap():
+    english = [seg(5, 9, "found a place", 0.9), seg(47, 51, "wandering dark city", 0.6),
+               seg(138, 140, "going crazy", 0.4), seg(200, 205, "tore down the gates", 0.9)]  # fmt: skip
+    japanese = [seg(46.5, 51, "迷う暗い街", 0.9), seg(51.5, 56, "明かりの", 0.9),
+                seg(137, 140, "君一つない", 0.7), seg(199, 205, "tore down gates", 0.7)]  # fmt: skip
+    got = [s["text"].strip() for s in H.merge(english, japanese)]
+    assert got == ["found a place", "迷う暗い街", "明かりの", "君一つない", "tore down the gates"]

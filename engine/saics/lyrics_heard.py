@@ -89,6 +89,17 @@ def keep(segments: list[dict], voice: np.ndarray) -> list[dict]:
     return out
 
 
+def merge(a: list[dict], b: list[dict], overlap_s: float = 0.3) -> list[dict]:
+    """Two transcripts of one song in two languages, as one: where lines overlap, the surer."""
+    kept: list[dict] = []
+    for s in sorted(a + b, key=lambda s: -confidence([s])):
+        x, y = s["words"][0]["start"], s["words"][-1]["end"]
+        if all(min(y, k["words"][-1]["end"]) - max(x, k["words"][0]["start"]) <= overlap_s
+               for k in kept):  # fmt: skip
+            kept.append(s)
+    return sorted(kept, key=lambda s: s["words"][0]["start"])
+
+
 def _text(words: list[dict]) -> str:
     return re.sub(r"\s+", " ", "".join(w["word"] for w in words)).strip()
 
@@ -385,8 +396,13 @@ def transcript(path: Path, hint: str | None = None) -> dict:
         return confidence(keep(got[lang]["segments"], voice))
 
     lang, conf = best_language(probs, one)
+    kept = keep(got[lang]["segments"], voice)
+    both = sorted(got)
+    if len(got) == 2 and "en" in got:  # English and another language: songs sung in both
+        kept = merge(*(keep(got[k]["segments"], voice) for k in both))
+        conf = confidence(kept)
     segs = []
-    for s in keep(got[lang]["segments"], voice):
+    for s in kept:
         words = [
             {"word": w["word"], "start": round(float(w["start"]), 2),
              "end": round(float(w["end"]), 2), "probability": round(float(w["probability"]), 3)}
@@ -395,6 +411,7 @@ def transcript(path: Path, hint: str | None = None) -> dict:
         segs.append({"text": s["text"], "words": words})
     top = {k: round(float(p), 3) for k, p in _by_language(probs)[:4]}
     return {"model": MODEL, "lang": lang, "hinted": bool(hint), "langs": top,
+            **({"heard_in": both} if len(got) == 2 and "en" in got else {}),
             "conf": round(conf, 3), "sec": round(len(voice) / SR, 1), "segs": segs}  # fmt: skip
 
 
