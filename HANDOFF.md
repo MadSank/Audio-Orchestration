@@ -18,6 +18,11 @@ needs are repeated below. Last updated 2026-12-22.
 
 ### Done recently (newest first)
 
+- **Strangers' music folders** (2026-12-22, emulator only): a phone without the PC's song map went
+  silent at a song's end with Shuffle on (`UpNext.queueLeads`); songs read while a station plays now join
+  it; the beat model no longer holds over 1 GB; songs over 20 minutes are skipped with the reason; 24 and
+  32 bit files are read as what they are. Store bundles built before commit 940d0ac have the silence bug.
+  Start the emulator with `-no-audio`: its music plays on the owner's PC.
 - **A stranger's first run (2026-12-22)**, tried on an Android 17 emulator: permissions are asked once, on
   the Welcome screen, never at launch; an empty folder says so; titles and data stop growing at 1.3 times
   the phone's font size (`obi.tsx`), reading text doesn't; `scaleFor` (`src/scale.ts`) fits wide, low
