@@ -44,7 +44,8 @@ class Engine(private val context: Context, private val listener: Listener) {
     @Volatile var notLoopable: Boolean = false,
   )
 
-  private class Loaded(val song: Song, val pcm: Pcm, val bundle: Bundle?) {
+  /** [full]: the analysis as read; [bundle]: the same without the jumps the listener stopped. */
+  private class Loaded(val song: Song, val pcm: Pcm, val bundle: Bundle?, val full: Bundle?) {
     var barFrames: IntArray? = null // bar starts (frames); last entry = end of audio
     private var provisional = true
     var walk: ForeverWalk? = null
@@ -115,8 +116,27 @@ class Engine(private val context: Context, private val listener: Listener) {
   private var endRetry = -1 // slot whose song end couldn't be handed over yet (next song loading)
   private var jumpPending: String? = null // the scheduled Forever jump, announced once executed
   private var jumpHeard: String? = null // the same jump for Last ride: "from s|to s|song"
-  /** Jumps the listener stopped (Last ride). They count at once, also in a song already loaded. */
+  /** Jumps the listener stopped (Last ride). */
   @Volatile var jumpBans = JumpBans()
+    private set
+
+  /** Counts at once: a song already loaded gets its jumps, and its walk from here on, anew. */
+  fun setJumpBans(bans: JumpBans) {
+    jumpBans = bans
+    post {
+      for (s in loaded.indices) {
+        val l = loaded[s] ?: continue
+        val b = l.full?.let { bans.filter(l.song.id, it) } ?: continue
+        if (b.jumps == l.bundle?.jumps) continue
+        val n = Loaded(l.song, l.pcm, b, l.full)
+        loaded[s] = n
+        if (s == renderer.slot) {
+          n.landBar = maxOf(0, n.barAt(renderer.frame))
+          initWalk(n)
+        }
+      }
+    }
+  }
   private var executedSeen = 0
   private var starvedSeen = 0
   private val bad = Bans() // songs that wouldn't open or decode just now (the bans run out)
@@ -1196,8 +1216,8 @@ class Engine(private val context: Context, private val listener: Listener) {
       return null
     }
     val (pcm, job) = opened
-    val bundle = song.bundleUri?.let { readText(it) }?.let { Bundle.parse(it) }?.let { jumpBans.filter(song.id, it) }
-    loaded[free] = Loaded(song, pcm, bundle)
+    val bundle = song.bundleUri?.let { readText(it) }?.let { Bundle.parse(it) }
+    loaded[free] = Loaded(song, pcm, bundle?.let { jumpBans.filter(song.id, it) }, bundle)
     slots[free].pcm = pcm
     slots[free].gain = Math.pow(10.0, song.gainDb.coerceIn(-30.0, MAX_BOOST_DB) / 20).toFloat()
     decoder.execute(job)

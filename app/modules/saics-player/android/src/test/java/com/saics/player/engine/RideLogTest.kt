@@ -19,6 +19,19 @@ class RideLogTest {
     assertEquals(listOf("b"), l.map { it.uri }) // parked for longer: a new ride
   }
 
+  @Test fun aJumpAlwaysHasItsSongAboveIt() {
+    val l = RideLog.add(listOf(song(0)), jump(40 * min)) // paused for long, then the same song goes on
+    assertEquals(listOf("song", "jump"), l.map { it.kind })
+    assertEquals(40 * min, l.first().at)
+    assertEquals(3, RideLog.add(listOf(song(0, "b")), jump(min)).size) // the song's own line came late
+  }
+
+  @Test fun aLongStretchWithNothingToListIsNotABreak() {
+    val l = RideLog.add(listOf(song(0)), jump(50 * min), playedAt = 49 * min)
+    assertEquals(0L, l.first().at)
+    assertEquals(2, l.size)
+  }
+
   @Test fun theSameSongPlayingOnIsNotListedAgain() {
     var l = RideLog.add(emptyList(), song(0))
     l = RideLog.add(l, jump(min))

@@ -2,7 +2,7 @@
 
 This file brings a new session up to speed, for example one running in the cloud from the
 phone. `CLAUDE.md` is kept on the owner's PC only (it isn't in git), so the rules a session
-needs are repeated below. Last updated 2026-12-22.
+needs are repeated below. Last updated 2026-12-23.
 
 ## Where things stand
 
@@ -18,9 +18,17 @@ needs are repeated below. Last updated 2026-12-22.
 
 ### Done recently (newest first)
 
+- **Open on 2026-12-23**: the laptop blue-screens (see `docs/public-release/FOR_OWNER.md`), so app builds and
+  the emulator wait for the owner to turn Turbo off. Still to build and then check on the emulator: the
+  one-line titles, the Welcome line about the buttons, and a stopped jump taking effect, and being allowed
+  again, in the song playing (`Engine.setJumpBans`). Then the phone version (arm64), the store bundle, and
+  store screenshots with made-up song names. The phone also needs `saics sync-phone` for round 9's 33 songs.
+  The rating pages stay off until the owner asks.
+- **Store files** (2026-12-23): `docs/public-release/store/` (icon, banner, the script that draws them) and
+  `TESTERS.md` for the 14-day test.
 - **Last ride** (2026-12-23): `RideLog.kt` keeps the songs, jumps and mixes heard since a 30-minute break;
   `last-ride.tsx` (from the Helmet screen) shows them, with "Never again" for a jump. `JumpBans` stores a
-  stopped jump by song and seconds; the engine leaves it out at once. On the phone only: the PC's
+  stopped jump by song and seconds; the engine leaves it out at once (a jump already due still plays). On the phone only: the PC's
   `jump_feedback.csv` doesn't hear of it.
 - **Learn the buttons** (2026-12-23): on the Helmet screen, presses say what they do instead of doing it
   (`HelmetTour.kt`). It ends after 30 s without a press, off the screen, or once all nine are heard. Its

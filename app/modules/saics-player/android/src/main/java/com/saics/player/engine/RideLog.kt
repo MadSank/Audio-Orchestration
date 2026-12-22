@@ -7,13 +7,16 @@ object RideLog {
   /** kind: "song", "jump" (from and to in seconds of the song) or "mix" (into this song, on the beat). */
   data class Entry(val at: Long, val kind: String, val uri: String, val from: Double = 0.0, val to: Double = 0.0)
 
-  const val BREAK_MS = 30 * 60_000L // songs over 20 minutes aren't played, so this is a real stop
+  const val BREAK_MS = 30 * 60_000L
   const val MAX = 500
 
-  fun add(list: List<Entry>, e: Entry): List<Entry> {
-    val ride = if (list.isNotEmpty() && e.at - list.last().at > BREAK_MS) emptyList() else list
-    if (e.kind == "song" && ride.lastOrNull { it.kind == "song" }?.uri == e.uri) return ride
-    return (ride + e).takeLast(MAX)
+  /** [playedAt]: when music last played, so a long stretch without a jump or a new song isn't a break. */
+  fun add(list: List<Entry>, e: Entry, playedAt: Long = 0): List<Entry> {
+    val ride = if (list.isNotEmpty() && e.at - maxOf(list.last().at, playedAt) > BREAK_MS) emptyList() else list
+    val sameSong = ride.lastOrNull { it.kind == "song" }?.uri == e.uri
+    if (e.kind == "song" && sameSong) return ride
+    val song = if (e.kind == "jump" && !sameSong) listOf(Entry(e.at, "song", e.uri)) else emptyList()
+    return (ride + song + e).takeLast(MAX)
   }
 }
 

@@ -63,6 +63,10 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
           <Word label={online ? "Find lyrics online: on" : "Find lyrics online: off"} on={online} onPress={toggleOnline} />
           <Narrow c={color.paper}>For the songs you play, their title and artist are sent to LRCLIB, nothing else.</Narrow>
         </View>
+        <View style={{ gap: 6 }}>
+          <Mono>WITH A HEADSET OR HELMET</Mono>
+          <Narrow c={color.paper}>Three buttons do everything. Once you're in, swipe left twice and tap "Learn the buttons".</Narrow>
+        </View>
         <Word label="Choose music folder" on onPress={start} />
         <Word label="Privacy" onPress={() => router.push("/privacy")} />
         {note ? <Narrow c={color.vermilion} accessibilityLiveRegion="polite">{note}</Narrow> : null}

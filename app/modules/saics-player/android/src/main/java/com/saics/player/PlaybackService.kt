@@ -586,8 +586,10 @@ class PlaybackService : MediaLibraryService() {
   private fun countHeard() {
     if (!player.isPlaying) return
     val t = currentTrack() ?: return
+    val now = System.currentTimeMillis()
+    if (t.uri != heardUri || now - playedAt > RideLog.BREAK_MS) rode("song", t.uri)
+    playedAt = now
     if (t.uri != heardUri) {
-      rode("song", t.uri)
       if (upNext?.first?.firstOrNull() == t.uri) upNextArrived() // Play next: a pick has come
       heardUri = t.uri
       heardS = 0.0
@@ -621,10 +623,11 @@ class PlaybackService : MediaLibraryService() {
   // ── Last ride: what was heard, and jumps to stop ───────────────────────────
 
   private var ride: List<RideLog.Entry> = emptyList()
+  private var playedAt = 0L // when music last played (epoch ms)
 
   private fun rode(kind: String, uri: String, from: Double = 0.0, to: Double = 0.0) {
     val was = ride
-    ride = RideLog.add(ride, RideLog.Entry(System.currentTimeMillis(), kind, uri, from, to))
+    ride = RideLog.add(ride, RideLog.Entry(System.currentTimeMillis(), kind, uri, from, to), playedAt)
     if (ride === was) return
     prefs.edit().putString("ride", JSONArray(ride.map {
       JSONObject().put("at", it.at).put("kind", it.kind).put("uri", it.uri).put("from", it.from).put("to", it.to)
@@ -642,7 +645,7 @@ class PlaybackService : MediaLibraryService() {
   /** Never again (or once more) for one jump, on this phone. */
   fun stopJump(uri: String, from: Double, to: Double, stop: Boolean) {
     val bans = player.engine.jumpBans.with(uri, from, to, stop)
-    player.engine.jumpBans = bans
+    player.engine.setJumpBans(bans)
     prefs.edit().putString("jumpBans", JSONArray(bans.list.map { JSONObject().put("uri", it.uri).put("from", it.from).put("to", it.to) }).toString()).apply()
   }
 
@@ -655,7 +658,7 @@ class PlaybackService : MediaLibraryService() {
 
   private fun loadRide() {
     ride = saved("ride") { RideLog.Entry(it.getLong("at"), it.getString("kind"), it.getString("uri"), it.getDouble("from"), it.getDouble("to")) }
-    player.engine.jumpBans = JumpBans(saved("jumpBans") { JumpBans.Ban(it.getString("uri"), it.getDouble("from"), it.getDouble("to")) })
+    player.engine.setJumpBans(JumpBans(saved("jumpBans") { JumpBans.Ban(it.getString("uri"), it.getDouble("from"), it.getDouble("to")) }))
   }
 
   private fun loadHeard() {
