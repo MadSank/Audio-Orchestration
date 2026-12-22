@@ -71,7 +71,7 @@ class SaicsPlayerModule : Module() {
   }
 
   /** A playback action from the app screen: it may start the phone speaker (testing at home);
-   *  helmet keys, call-end focus regain and resumption never may (PlaybackService.guardSpeaker). */
+   *  helmet keys, call-end focus regain and resumption may only while no headset has ever been connected (SpeakerRule). */
   private fun onUiAction(promise: Promise, block: (PlaybackService) -> Any?) =
     onService(promise) { svc ->
       svc.allowSpeakerBriefly()

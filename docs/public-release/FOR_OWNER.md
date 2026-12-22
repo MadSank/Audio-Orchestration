@@ -7,7 +7,7 @@ Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 1. **Push the Telugu and two-language lyrics code?** Two commits are local only: `1f2fff6` (Telugu matched by consonants) and `0362991` (songs in English and another language heard in both). You said to push when you're sure they work. Play Seheri and Stranger Than Heaven on the phone, and say "push" when they're right.
 2. **Lyrics and covers on the phone for strangers.** Today a phone without your PC shows none. My suggestion for version 1: leave it out, so the store form can say "no data collected". Say if you want them.
 
-3. **Play without headphones, for strangers.** The app never starts music on the phone speaker from a button press, the lock screen or the notification: only a tap inside the app can. That's right for your helmet. But someone with no headphones who presses Play on the lock screen gets silence and no reason why, and a Play reviewer could call that broken. My suggestion: keep the rule until a headset or helmet has been used once, and let the speaker play for people who have never connected one. I haven't changed it, because it's one of your hard rules.
+3. **Play without headphones, for strangers.** Decided 2026-12-22 (go): on a phone that has never had a headset connected, buttons may use the speaker. From the first headset on, your rule holds as before. Your own phone counts as having had one.
 
 ## Things to do
 

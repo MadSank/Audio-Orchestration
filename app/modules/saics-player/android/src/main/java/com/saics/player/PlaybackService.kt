@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -28,6 +29,7 @@ import com.saics.player.engine.NotAgain
 import com.saics.player.engine.UpNext
 import com.saics.player.engine.LikeThis
 import com.saics.player.engine.Voice
+import com.saics.player.engine.SpeakerRule
 import com.saics.player.engine.Speed
 import com.saics.player.engine.Versus
 import com.saics.player.engine.JukeboxAsks
@@ -118,8 +120,12 @@ class PlaybackService : MediaLibraryService() {
   private val live by lazy { LiveCard(this) }
   private val lite by lazy { LiteAnalyzer(this) { setLibrary(library) } }
 
-  /** Playback started from the app screen may use the phone speaker (owner testing at home);
-   *  anything else (helmet keys, focus regain after a call, resumption) never may. */
+  /** Playback started from the app screen may use the phone speaker; anything else (helmet keys,
+   *  focus regain after a call, resumption) never may once a headset has been connected. */
+  private val speakerRule by lazy {
+    val saved = if (prefs.contains("headsetSeen")) prefs.getBoolean("headsetSeen", true) else null
+    SpeakerRule(saved, usedBefore = prefs.contains("library")) { prefs.edit().putBoolean("headsetSeen", it).apply() }
+  }
   private var uiPlayUntil = 0L
   fun allowSpeakerBriefly() {
     uiPlayUntil = SystemClock.elapsedRealtime() + 3000
@@ -128,6 +134,7 @@ class PlaybackService : MediaLibraryService() {
 
   override fun onCreate() {
     super.onCreate()
+    if (hasPrivateOutput()) speakerRule.headset() else speakerRule.headsetSeen // decided before a library is saved
     player = SaicsPlayer(this).also { p ->
       p.resolve = { item ->
         library.firstOrNull { it.uri == item.mediaId }?.toSong()
@@ -191,6 +198,7 @@ class PlaybackService : MediaLibraryService() {
   override fun dump(fd: java.io.FileDescriptor?, writer: java.io.PrintWriter, args: Array<out String>?) {
     writer.println(player.engine.dump())
     writer.println("live card: ${live.status}")
+    writer.println("headset seen: ${speakerRule.headsetSeen}")
     writer.println(lite.dump())
     // Newest first: what the helmet buttons sent and what they did (for adb-driven button tests).
     buttonLog.take(12).forEach { e ->
@@ -994,12 +1002,17 @@ class PlaybackService : MediaLibraryService() {
   }
 
   private fun guardSpeaker() {
-    if (hasPrivateOutput() || SystemClock.elapsedRealtime() < uiPlayUntil) return
+    if (speakerRule.mayPlay(hasPrivateOutput(), SystemClock.elapsedRealtime() < uiPlayUntil)) return
     player.pause()
+    Toast.makeText(this, "SAICS: no headset connected. Press Play in the app to use the phone speaker.", Toast.LENGTH_LONG).show()
     emit("onAction", mapOf("action" to "speaker-blocked"))
   }
 
   private val deviceCallback = object : AudioDeviceCallback() {
+    override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+      if (added.any { it.type in PRIVATE_OUTPUTS }) speakerRule.headset()
+    }
+
     override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
       // Helmet off or out of range: pause (becoming-noisy also does this; belt and braces).
       if (removed.any { it.type in PRIVATE_OUTPUTS } && !hasPrivateOutput() && player.isPlaying) player.pause()

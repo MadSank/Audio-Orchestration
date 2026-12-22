@@ -137,6 +137,7 @@ needs the phone, the music or Gemini as a short note for the owner to run on the
    feedback. The mapping lives in `MediaSession.Callback.onMediaButtonEvent`.
 2. **Never lose the buttons in the background:** a foreground `mediaPlayback` service and
    audio focus. Pause on Bluetooth disconnect, and never fall back to the phone speaker.
+   Once any headset has been used, that is: on a phone that has never had one connected, buttons may start the speaker (`SpeakerRule`, owner 2026-12-22).
 3. **Never delete or modify the user's audio files.** Triage only moves files to
    `_set_aside/` (reversible with `--undo`), and analysis writes only inside `.saics/`.
 4. **The version chains' sound is frozen:** `versions.py` must pass its golden tests

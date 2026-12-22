@@ -253,7 +253,7 @@ A single press waits for the multi-press window (≤ 700 ms), which is acceptabl
 - Battery-optimisation exemption prompt with OEM-specific steps.
 - Media3 playback resumption.
 - **Audio focus:** duck for navigation prompts; pause and auto-resume for calls and intercom; pause when another media app starts.
-- **Bluetooth disconnect:** pause immediately, and never fall back to the phone speaker.
+- **Bluetooth disconnect:** pause immediately, and never fall back to the phone speaker. Once any headset has been used, that is: on a phone that has never had one connected, buttons may start the speaker (`SpeakerRule`, owner 2026-12-22).
 
 **Button test screen** (Settings → Button test) shows and speaks every received key event with its interpretation and inter-press timing.
 
@@ -547,7 +547,7 @@ Each edge stores its score breakdown and its **chosen transition style**:
 - [x] Screens (first pass, tokens only, no design export yet): Home/Stations with mini Now Playing, Library, Button test (live key log, window tuning, simulate).
 - [x] `adb` key events with the screen off: every mapping row acts as specified (manual run, not yet instrumented tests).
 - [x] Real Cardo buttons confirmed working by the owner (short test, not yet the 30-minute bag ride).
-- [x] Never the phone speaker: helmet keys / call-end focus regain / resumption can't start playback without a private output (BT, wired, USB); pause when the last one disappears. Verified on device (speaker-only: helmet Play stays paused, on-screen Play works).
+- [x] Never the phone speaker: helmet keys / call-end focus regain / resumption can't start playback without a private output (BT, wired, USB); pause when the last one disappears. Verified on device (speaker-only: helmet Play stays paused, on-screen Play works). Since 2026-12-22 this holds from the first headset ever connected on (`SpeakerRule`).
 - [x] Loudness to -14 LUFS from each bundle's `gain_db` (cut via volume, boost ≤ +10 dB via `LoudnessEnhancer`); shown per track in Library.
 - [ ] Forever = REPEAT_ONE for now; Next-in-Forever switches version only when the group has one (not yet verified on device). Voice search, Set-aside / Song groups review, Ride mode, Now Playing visualiser: still to do.
 - Windows build notes: `LongPathsEnabled=1` (owner set it), SDK CMake 3.31.6 (ninja 1.12) and a short CMake staging dir, both written by `app/plugins/withShortCxxPath.js` at prebuild; gesture-handler is kept out of the native build (`app/react-native.config.js`).
