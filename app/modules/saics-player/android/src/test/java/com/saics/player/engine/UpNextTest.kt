@@ -26,4 +26,21 @@ class UpNextTest {
     assertEquals(listOf("a", "b", "c", "x", "d"), UpNext.insert(q, 1, "x", key, waiting = 1))
     assertEquals(listOf("a", "b", "c", "d", "x"), UpNext.insert(q, 1, "x", key, waiting = 9))
   }
+
+  @Test fun songsReadWhileMusicPlaysJoinSomewhereAfterTheOnePlaying() {
+    val places = HashSet<Int>()
+    for (seed in 0..40) {
+      val out = UpNext.join(q, 1, listOf("x", "y", "c"), key, kotlin.random.Random(seed))
+      assertEquals(listOf("a", "b"), out.take(2)) // what has played, and the song playing
+      assertEquals(q, out.filter { it in q }) // the rest keep their order, and "c" isn't doubled
+      assertEquals(6, out.size)
+      places.add(out.indexOf("x"))
+    }
+    assertEquals(setOf(2, 3, 4, 5), places)
+  }
+
+  @Test fun songsJoinAfterThePicksWaiting() {
+    for (seed in 0..40) assertEquals("c", UpNext.join(q, 1, listOf("x"), key, kotlin.random.Random(seed), waiting = 1)[2])
+    assertEquals(listOf("a", "b", "c", "d", "x"), UpNext.join(q, 3, listOf("x"), key, kotlin.random.Random(1)))
+  }
 }

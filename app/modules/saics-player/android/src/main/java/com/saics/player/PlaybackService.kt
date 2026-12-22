@@ -1042,7 +1042,27 @@ class PlaybackService : MediaLibraryService() {
     library = lite.merge(tracks)
     player.engine.setLibrary(library.map { it.toSong() })
     prefs.edit().putString("library", JSONArray(library.map { it.toJson() }).toString()).apply()
+    welcomeNewSongs()
     emitState()
+  }
+
+  /**
+   * A shuffled station holds the songs read when it started. On a new phone that is the first few, and
+   * they went round for ever: songs read since (or found by a rescan) join what's still to come.
+   */
+  private fun welcomeNewSongs() {
+    if (station !in 0..3 || !shuffle || player.mediaItemCount == 0) return
+    val here = currentTrack()?.uri ?: return
+    val key = { t: Track -> t.group.ifEmpty { t.uri } }
+    val byUri = library.associateBy { it.uri }
+    val queue = (0 until player.mediaItemCount).mapNotNull { byUri[player.getMediaItemAt(it).mediaId] }
+    val at = queue.indexOfFirst { it.uri == here }
+    if (at < 0) return
+    val pool = stationPool(station)
+    val grown = UpNext.join(queue, at, stationQueue(station, pool, null), key, kotlin.random.Random.Default, waiting = if (upNext?.second == false) upNext?.first?.size ?: 0 else 0)
+    if (grown.size == queue.size) return
+    if (upNext?.second != true) player.engine.setMix(walks(station), pool.map { it.trackId }.filter { it.isNotEmpty() }.toSet(), ordered = false)
+    player.replaceUpcoming(grown.map { it.toMediaItem() })
   }
 
   private fun saveState() {

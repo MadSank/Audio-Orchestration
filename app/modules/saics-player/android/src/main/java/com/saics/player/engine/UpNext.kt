@@ -11,4 +11,13 @@ object UpNext {
     val pos = minOf(rest.size, at + 1 + waiting)
     return rest.take(pos) + t + rest.drop(pos)
   }
+
+  /** The queue with `songs` shuffled in after `index` (the song playing) and the `waiting` picks; ones already queued stay put. */
+  fun <T> join(queue: List<T>, index: Int, songs: List<T>, key: (T) -> String, rng: kotlin.random.Random, waiting: Int = 0): List<T> {
+    val out = queue.toMutableList()
+    val from = minOf(queue.size, index + 1 + waiting)
+    val here = queue.mapTo(HashSet(), key)
+    for (t in songs) if (here.add(key(t))) out.add(rng.nextInt(from, out.size + 1), t)
+    return out
+  }
 }

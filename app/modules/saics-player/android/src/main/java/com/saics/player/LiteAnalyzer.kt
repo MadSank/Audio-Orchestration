@@ -183,6 +183,16 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
           release()
         }
       }
+      // Before the memory check: such a file would wait for room it can never have.
+      if (known != null && known > MAX_MS) {
+        put(name, JSONObject().put("skipped", "length ${known / 1000} s"))
+        log("$name: skipped, ${known / 1000} s")
+        stage = ""
+        current = null
+        pending--
+        if (pending <= 0) closeModel()
+        return
+      }
       // The whole song decoded, then as floats: about 12 bytes a frame on the heap the music shares.
       // Without that much free, wait: an out-of-memory crash takes the music down with it.
       val need = (known ?: MAX_MS) / 1000.0 * ENGINE_RATE * BYTES_PER_FRAME
@@ -194,18 +204,11 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         } else {
           put(name, before) // not an attempt
         }
+        closeModel() // it may be a long wait
         log("$name: waiting for memory (needs ${(need / 1e6).toInt()} MB)")
         stage = ""
         current = null
         work.postDelayed({ analyse(t, name) }, MEMORY_RETRY_MS)
-        return
-      }
-      if (known != null && known > MAX_MS) {
-        put(name, JSONObject().put("skipped", "length ${known / 1000} s"))
-        log("$name: skipped, ${known / 1000} s")
-        stage = ""
-        current = null
-        pending--
         return
       }
       val opened = Decoder.open(context, Uri.parse(t.uri)) ?: throw IllegalStateException("won't open")
@@ -263,7 +266,12 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     val env = OrtEnvironment.getEnvironment()
     val s = session ?: env.createSession(
       context.assets.open(MODEL).use { it.readBytes() },
-      OrtSession.SessionOptions().apply { setIntraOpNumThreads(MODEL_THREADS) },
+      OrtSession.SessionOptions().apply {
+        setIntraOpNumThreads(MODEL_THREADS)
+        // Its cache kept 1.4 GB for as long as songs were being read, and Android closes apps that big.
+        setCPUArenaAllocator(false)
+        setMemoryPatternOptimization(false)
+      },
     ).also { session = it }
     return block { x, frames ->
       val buf = ByteBuffer.allocateDirect(x.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
