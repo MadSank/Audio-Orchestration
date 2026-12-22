@@ -2,7 +2,7 @@
 
 This file brings a new session up to speed, for example one running in the cloud from the
 phone. `CLAUDE.md` is kept on the owner's PC only (it isn't in git), so the rules a session
-needs are repeated below. Last updated 2026-12-15.
+needs are repeated below. Last updated 2026-12-22.
 
 ## Where things stand
 
@@ -18,6 +18,12 @@ needs are repeated below. Last updated 2026-12-15.
 
 ### Done recently (newest first)
 
+- **A stranger's first run (2026-12-22)**, tried on an Android 17 emulator: permissions are asked once, on
+  the Welcome screen, never at launch; an empty folder says so; titles and data stop growing at 1.3 times
+  the phone's font size (`obi.tsx`), reading text doesn't; `scaleFor` (`src/scale.ts`) fits wide, low
+  screens. A call pauses and resumes the music. The phone spells Hindi and Telugu lyrics in English
+  letters itself (`src/romanise.ts`, a copy of the website's; the PC's own version wins).
+  Before an upload: `python app/tools/bundle-check.py --private <email>`.
 - **Phone without a PC (2026-12-22)**: a phone that has never had a headset may play from its speaker
   on a button press (`SpeakerRule.kt`). "Find lyrics online" (off by default) looks up lyrics
   for the song playing: `app/src/Lookups.tsx`, with `app/src/online.ts` a copy of

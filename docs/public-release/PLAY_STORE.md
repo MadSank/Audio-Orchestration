@@ -72,16 +72,12 @@ Answer the questionnaire as a music player. There is no user content, no chat, n
 ## The two decisions (settled 2026-12-08)
 
 1. **Battery: Spotify's way.** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is gone, so there's nothing to justify in the Permissions declaration. When SAICS isn't exempt, the helmet screen says "Playback stops with the screen off? Set SAICS's battery use to Unrestricted." Its "Battery settings" button opens SAICS's own page in Android's settings. `play-check` now fails if the permission comes back.
-2. **Portrait stays.** On phones the lock holds. On tablets and foldables, Android 16 and later ignore it for apps targeting SDK 36, so the app may still turn there. Look at it on a large-screen emulator before the April 2027 deadline for foldable screenshots. `play-check` keeps this as a warning.
-
-## Not done yet
-
-- **Rule-based romanisation on the phone**: the website has it; the phone has only the forms the PC made.
+2. **Portrait stays.** On phones the lock holds. On tablets and foldables, Android 16 and later ignore it for apps targeting SDK 36, so the app may still turn there. Checked at 1280 x 800 both ways up on 2026-12-22: layouts go by the screen's height when it is wide (`src/scale.ts`). Foldable screenshots are due by April 2027. `play-check` keeps this as a warning.
 
 ## Checked 2026-12-22
 
-- **The bundle builds**: 113 MB, for arm64-v8a, armeabi-v7a, x86 and x86_64. It is signed with the debug key until the upload key exists. `play-check` reports 0 FAIL and 1 WARN (portrait). Rebuilt at 17:59 with covers from the files, no iTunes, and the text fixes; the same code was checked on an Android 17 emulator. The bundle itself has not been installed from Play.
-- **To fix in the final build**: three libraries (`libreact_codegen_rnscreens`, `rnsvg`, `safeareacontext`) hold the build PC's Gradle folder (`C:/Users/ASUS/...`). No name or email is in the bundle. Compile them with `-ffile-prefix-map`, or build with `GRADLE_USER_HOME` outside the user folder.
+- **The bundle builds**: 113 MB, for arm64-v8a, armeabi-v7a, x86 and x86_64. It is signed with the debug key until the upload key exists. `play-check` reports 0 FAIL and 1 WARN (portrait). Rebuilt in the evening with the first-run and large-screen fixes; the same code was checked on an Android 17 emulator. The bundle itself has not been installed from Play.
+- **The build PC's folders are out of the bundle** (2026-12-22): `plugins/withShortCxxPath.js` replaces them with `~`, and `tools/bundle-check.py` fails if they come back.
 - **Build with `-Pkotlin.incremental=false`**: with the cache, Gradle once failed on code that compiles.
 - **Target SDK 36**, as Play requires of new apps.
 - **16 KB pages**: every arm64 native library is aligned to at least 16 KB.
