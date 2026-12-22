@@ -80,7 +80,9 @@ Answer the questionnaire as a music player. There is no user content, no chat, n
 
 ## Checked 2026-12-22
 
-- **The bundle builds**: 113 MB, for arm64-v8a, armeabi-v7a, x86 and x86_64. It is signed with the debug key until the upload key exists. `play-check` reports 0 FAIL and 1 WARN (portrait).
+- **The bundle builds**: 113 MB, for arm64-v8a, armeabi-v7a, x86 and x86_64. It is signed with the debug key until the upload key exists. `play-check` reports 0 FAIL and 1 WARN (portrait). Rebuilt at 17:59 with covers from the files, no iTunes, and the text fixes; the same code was checked on an Android 17 emulator. The bundle itself has not been installed from Play.
+- **To fix in the final build**: three libraries (`libreact_codegen_rnscreens`, `rnsvg`, `safeareacontext`) hold the build PC's Gradle folder (`C:/Users/ASUS/...`). No name or email is in the bundle. Compile them with `-ffile-prefix-map`, or build with `GRADLE_USER_HOME` outside the user folder.
+- **Build with `-Pkotlin.incremental=false`**: with the cache, Gradle once failed on code that compiles.
 - **Target SDK 36**, as Play requires of new apps.
 - **16 KB pages**: every arm64 native library is aligned to at least 16 KB.
 - **Network calls**: only the lyrics look-up (LRCLIB), and only with "Find lyrics online" on (off by default; with it off, nothing was looked up on the test phone). "Report a problem" only opens Android's share sheet.
