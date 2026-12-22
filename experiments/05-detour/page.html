@@ -33,7 +33,7 @@
   const rater = new URLSearchParams(location.search).get("rater") || "owner";
   const NAMES = {
     plain: "the ordinary jump, no coming back", resume: "a detour, back to where it left",
-    between: "a detour, back a little further on (your 0:58)", onward: "a detour, back as if the song had kept going",
+    between: "a detour, back a little further on", onward: "a detour, back as if the song had kept going",
   };
   const audio = new Audio();
   let todo = [], total = 0, keep = [], playing = -1;

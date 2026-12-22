@@ -3,10 +3,10 @@
     python make_clips.py "<MusicFolder>"      (engine venv; one song at a time, about a minute)
 
 Jumps Gemini rated 3 or lower mostly because the music behind them changes suddenly (the owner:
-"use the ones that gemini reasoned as bad due to sudden bg change"). The one nearest the owner's own
-example (0:55 to 1:43) comes first, then the four that measure most different from what the song
-would have played, mixed with five that same_chords found: Gemini's words often weren't in the
-audio. Reads Gemini's answers, the bundles and the features; writes only out/.
+"use the ones that gemini reasoned as bad due to sudden bg change"): the four that measure most
+different from what the song would have played, mixed with six that same_chords found, because
+Gemini's words often weren't in the audio. Reads Gemini's answers, the bundles and the features;
+writes only out/.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ HERE = Path(__file__).resolve().parent
 GEMINI = HERE.parents[1] / "eval/results/gemini_jumps"
 OUT = HERE / "out"
 SONGS, LEAD, TAIL, SEED = 10, 8.0, 8.0, 5
-EXAMPLE = (55.0, 103.0)
 ON_BAR_S = 0.12
 FROM_GEMINI = 4
 MAX_OWN_DB = 6.0  # the song itself leaps more than this just there
@@ -130,17 +129,13 @@ def main(folder: str) -> None:
     OUT.mkdir(exist_ok=True)
     tracks = json.loads((root / ".saics/library.json").read_text("utf-8"))["tracks"]
     lib = {t["file"]: t for t in tracks}
-    said = faulted()
-    near = min(said, key=lambda j: abs(j["from"] - EXAMPLE[0]) + abs(j["to"] - EXAMPLE[1]))
-    first = try_song(root, lib, near | {"source": "example"})
-    chosen = [first]
-    used = {lib[near["song"]]["group"]}
+    chosen, used = [], set()
     tried = []
-    for p in said:
-        if p is not near and (t := try_song(root, lib, p)):
+    for p in faulted():
+        if t := try_song(root, lib, p):
             tried.append({k: v for k, v in t.items() if k != "y"})
     for p in sorted(tried, key=lambda t: -t["change_db"]):
-        if len(chosen) < 1 + FROM_GEMINI and lib[p["song"]]["group"] not in used:
+        if len(chosen) < FROM_GEMINI and lib[p["song"]]["group"] not in used:
             used.add(lib[p["song"]]["group"])
             chosen.append(try_song(root, lib, p))
     for p in searched(root, lib):
@@ -149,10 +144,10 @@ def main(folder: str) -> None:
         if lib[p["song"]]["group"] not in used and (t := try_song(root, lib, p)):
             used.add(lib[p["song"]]["group"])
             chosen.append(t)
-    theirs, found = chosen[1 : 1 + FROM_GEMINI], chosen[1 + FROM_GEMINI :]
+    theirs, found = chosen[:FROM_GEMINI], chosen[FROM_GEMINI:]
     mixed = [t for pair in zip_longest(found, theirs) for t in pair if t]
     made = []
-    for i, c in enumerate([first, *mixed]):
+    for i, c in enumerate(mixed):
         y, plans, p = c.pop("y"), c["plans"], c["plans"]["plain"]
         home, away = loud(cut(y, p["leave"] - LEAD, p["leave"])), loud(cut(y, *p["visit"]))
         order = rng.sample(WAYS, len(WAYS))

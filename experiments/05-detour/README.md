@@ -12,8 +12,8 @@ louder or quieter than the song around it. Three ways back:
 - **onward**: as if the song had kept playing underneath.
 
 **The test.** Ten songs, each as the ordinary jump and the three detours, in a hidden order. For each clip:
-keep it, or not. The first is the jump nearest the owner's example. Four are jumps Gemini faulted for a
-sudden change of background. Five come from `same_chords`: the same chords as the song would have played,
+keep it, or not. Four are jumps Gemini faulted for a
+sudden change of background. Six come from `same_chords`: the same chords as the song would have played,
 beat for beat, with the most different sound behind them.
 
 ```powershell
@@ -25,7 +25,7 @@ Answers go to `eval/results/detour.jsonl`, apart from the jump ratings.
 
 **Found while building it.** Gemini's reasons often don't match the sound. Of the 28 jumps it faulted mainly
 for the background that could be measured, most land somewhere that sounds nearly the same as what the song
-was about to play (under 2 dB a band apart, 0.5 in the example), even where it wrote "drums vanish". The
+was about to play (under 2 dB a band apart), even where it wrote "drums vanish". The
 `same_chords` places are 8 to 14 dB apart. So the Gemini clips may sound like nothing happened.
 
 **Limits.** Ten songs are few, and "different" is measured from averages, not heard. Nothing here touches the
