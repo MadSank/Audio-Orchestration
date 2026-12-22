@@ -37,3 +37,12 @@ export function includeAnywhere(list: Include[], uri: string, from: number): Inc
   const shared = (x: Include) => x.to - x.from + 1 === width(list.length);
   return [...list.map((x) => (shared(x) ? { ...x, from, to } : x)), { uri, from, to }];
 }
+
+type Row = { slot: number; trackId: string; pinned: boolean };
+
+/** More than half of the slots that could have changed kept their song. */
+export function tooAlike(before: Row[], after: Row[]): boolean {
+  const had = new Map(before.map((r) => [r.slot, r.trackId]));
+  const free = after.filter((r) => !r.pinned);
+  return free.filter((r) => had.get(r.slot) === r.trackId).length > free.length / 2;
+}

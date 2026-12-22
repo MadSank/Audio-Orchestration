@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { includeAnywhere, placePin } from "../src/slots.ts";
+import { includeAnywhere, placePin, tooAlike } from "../src/slots.ts";
 
 const pins = [{ uri: "a", slot: 1 }, { uri: "killa", slot: 3 }, { uri: "b", slot: 7 }];
 
@@ -53,4 +53,12 @@ test("a range you typed stays as typed", () => {
   for (let i = 0; i < 6; i++) l = includeAnywhere(l, `s${i}`, 1);
   assert.deepEqual([l[0].from, l[0].to], [3, 5]);
   assert.deepEqual([l[1].from, l[1].to], [1, 14]);
+});
+
+test("Reroll all draws again when most slots kept their song", () => {
+  const plan = (ids, pinned = []) => [...ids].map((trackId, i) => ({ slot: i + 1, trackId, pinned: pinned.includes(i + 1) }));
+  assert.equal(tooAlike(plan("abcdefgh"), plan("abcdegfh")), true); // two swapped: what the owner's plan did
+  assert.equal(tooAlike(plan("abcdefgh"), plan("badcefgh")), false);
+  assert.equal(tooAlike(plan("abcd", [1, 3]), plan("axcd", [1, 3])), false); // pins can't move, so they don't count
+  assert.equal(tooAlike(plan("ab", [1, 2]), plan("ab", [1, 2])), false); // nothing could change
 });

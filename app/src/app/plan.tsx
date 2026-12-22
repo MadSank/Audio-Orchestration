@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { JUKEBOX, type JukeboxInclude, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
-import { includeAnywhere, placePin } from "../slots";
+import { includeAnywhere, placePin, tooAlike } from "../slots";
 import { keyColor, Mono, Narrow, Serif, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font, target } from "../theme/tokens";
@@ -33,6 +33,7 @@ export default function Plan() {
   const [avoid, setAvoid] = useState<Record<string, string[]>>({}); // rerolled songs kept out of a slot
   const [seed, setSeed] = useState(newSeed); // another seed, another good order
   const lastReroll = useRef<JukeboxRow | null>(null);
+  const rerolling = useRef<{ before: JukeboxRow[]; left: number } | null>(null); // Reroll all: draws left
   const [ranging, setRanging] = useState<string | null>(null); // uri whose include range is being typed
   const [fromText, setFromText] = useState("");
   const [toText, setToText] = useState("");
@@ -71,6 +72,13 @@ export default function Plan() {
     SaicsPlayer.planJukebox(pins, completions, { includes, avoid, seed })
       .then((r) => {
         if (!live) return;
+        const all = rerolling.current;
+        if (all && all.left > 0 && tooAlike(all.before, r)) { // hardly a new order: draw again
+          all.left--;
+          setSeed(newSeed());
+          return;
+        }
+        rerolling.current = null;
         setRows(r);
         setError(null);
         // An included song with nowhere else to go stays where it is: take that reroll back and say so.
@@ -85,7 +93,7 @@ export default function Plan() {
           setNote(`${displayName(was.title).title} has nowhere else to go. Give it more slots to move in.`);
         }
       })
-      .catch((e) => { if (live) setError(String(e?.message ?? e)); });
+      .catch((e) => { if (live) { rerolling.current = null; setError(String(e?.message ?? e)); } });
     return () => { live = false; };
   }, [pins, includes, avoid, seed, completions, playing]);
 
@@ -160,6 +168,7 @@ export default function Plan() {
 
   /** Another order for every song that isn't pinned. */
   function rerollAll() {
+    rerolling.current = playing ? null : { before: rows, left: 2 };
     setSeed(newSeed());
     setNote(playing ? "Press Re-plan to hear the new order." : null);
   }

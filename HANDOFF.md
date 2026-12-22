@@ -18,6 +18,9 @@ needs are repeated below. Last updated 2026-12-22.
 
 ### Done recently (newest first)
 
+- **Jukebox includes** (2026-12-22): included songs come in any order, a new one each ride
+  (`JukeboxAsks.seed`), share a stretch of slots that grows with them, and can be rerolled; Reroll all
+  draws again when most slots kept their song (`tooAlike`). More randomness than `WOBBLE` 0.35 costs portals.
 - **Strangers' music folders** (2026-12-22, emulator only): a phone without the PC's song map went
   silent at a song's end with Shuffle on (`UpNext.queueLeads`); songs read while a station plays now join
   it; the beat model no longer holds over 1 GB; songs over 20 minutes are skipped with the reason; 24 and
