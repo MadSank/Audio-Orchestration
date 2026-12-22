@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
+import android.net.Uri
 import android.os.Looper
 import android.os.PowerManager
 import androidx.media3.common.AudioAttributes
@@ -30,6 +31,12 @@ class SaicsPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMai
   var onEngineAction: (String, String) -> Unit = { _, _ -> }
   /** The song now playing (may be another version than the queue item). */
   var itemFor: (Engine.Song) -> MediaItem? = { null }
+
+  /** The cover of the song playing, for the notification and the lock screen. */
+  var coverFor: (Engine.Song) -> Uri? = { null }
+
+  /** What the session shows has changed (a cover arrived). */
+  fun refresh() = invalidateState()
 
   val engine = Engine(context, this)
   private val main = Handler(Looper.getMainLooper())
@@ -111,6 +118,11 @@ class SaicsPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMai
       }
     } else if (idx >= 0) {
       lastQueueId = items[idx].mediaId
+    }
+    val cover = cur?.let { coverFor(it) }
+    if (cover != null && idx in list.indices) {
+      val m = list[idx]
+      list[idx] = m.buildUpon().setMediaMetadata(m.mediaMetadata.buildUpon().setArtworkUri(cover).build()).build()
     }
     val playlist = list.mapIndexed { i, m ->
       MediaItemData.Builder("$i:${m.mediaId}").setMediaItem(m).setIsSeekable(false)

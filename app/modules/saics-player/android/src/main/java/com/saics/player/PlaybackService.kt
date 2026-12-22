@@ -26,6 +26,7 @@ import com.saics.player.engine.Arc
 import com.saics.player.engine.Heard
 import com.saics.player.engine.HelmetMap
 import com.saics.player.engine.NotAgain
+import com.saics.player.engine.OnlineFiles
 import com.saics.player.engine.UpNext
 import com.saics.player.engine.LikeThis
 import com.saics.player.engine.Voice
@@ -38,6 +39,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /** One playable song from the music folder (plus its song group / version from .saics). */
 data class Track(
@@ -113,6 +115,11 @@ class PlaybackService : MediaLibraryService() {
   var announceTitles = false
   /** Round 4 experiments (Not again, Tempo arc): off until switched on in the app. */
   var experiments = false
+
+  /** Look up lyrics and covers for the songs played (their titles and artists go to LRCLIB and
+   *  iTunes; app/src/Lookups.tsx does it): off until the user switches it on. */
+  var online = false
+  val onlineFiles by lazy { OnlineFiles(File(filesDir, "online")) }
   val buttonLog = ArrayDeque<Map<String, Any?>>()
   var listener: ((String, Map<String, Any?>) -> Unit)? = null
 
@@ -141,6 +148,7 @@ class PlaybackService : MediaLibraryService() {
           ?: Track(item.mediaId, item.mediaMetadata.title?.toString() ?: "", "", "", "").toSong()
       }
       p.itemFor = { song -> library.firstOrNull { it.uri == song.id }?.toMediaItem() }
+      p.coverFor = { song -> onlineFiles.cover(song.trackId)?.let { Uri.fromFile(it) } }
       p.onEngineAction = ::onEngineAction
     }
     feedback = Feedback(this) { duck -> player.engine.duck(if (duck) 0.3f else 1f) }
@@ -886,7 +894,7 @@ class PlaybackService : MediaLibraryService() {
       "analysis" to lite.status(),
       "liked" to (t != null && t.uri in liked),
       "error" to lastError?.let { mapOf("text" to it.first, "at" to it.second.toDouble()) },
-      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "upNext" to upNext?.first?.firstOrNull()?.let { u -> library.firstOrNull { it.uri == u }?.title }, "like" to likeSeed?.takeIf { station == LIKE }?.title, "endsAt" to player.engine.endsAtMs.takeIf { it > 0 }?.toDouble(), "upNextMore" to ((upNext?.first?.size ?: 1) - 1).coerceAtLeast(0),
+      "notAgain" to (t != null && NotAgain.key(t.uri, t.group) in hidden), "experiments" to experiments, "online" to online, "upNext" to upNext?.first?.firstOrNull()?.let { u -> library.firstOrNull { it.uri == u }?.title }, "like" to likeSeed?.takeIf { station == LIKE }?.title, "endsAt" to player.engine.endsAtMs.takeIf { it > 0 }?.toDouble(), "upNextMore" to ((upNext?.first?.size ?: 1) - 1).coerceAtLeast(0),
       "versionIndex" to versions.indexOfFirst { it.uri == t?.uri } + 1, "versionCount" to versions.size,
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
@@ -1041,7 +1049,7 @@ class PlaybackService : MediaLibraryService() {
     prefs.edit()
       .putBoolean("forever", foreverSetting.saved).putBoolean("vinyl", vinyl).putInt("station", station).putBoolean("shuffle", shuffle)
       .putBoolean("tts", feedback.speech).putBoolean("earcons", feedback.earcons)
-      .putBoolean("announceTitles", announceTitles).putBoolean("experiments", experiments)
+      .putBoolean("announceTitles", announceTitles).putBoolean("experiments", experiments).putBoolean("online", online)
       .putLong("multiWindowMs", buttons.multiWindowMs).putLong("tripleWindowMs", buttons.tripleWindowMs)
       .apply()
   }
@@ -1051,13 +1059,14 @@ class PlaybackService : MediaLibraryService() {
     (map["earcons"] as? Boolean)?.let { feedback.earcons = it }
     (map["announceTitles"] as? Boolean)?.let { announceTitles = it }
     (map["experiments"] as? Boolean)?.let { experiments = it; session?.notifyChildrenChanged("root", STATIONS.size, null); emitState() } // Android Auto: the station list changed
+    (map["online"] as? Boolean)?.let { online = it; emitState() }
     (map["multiWindowMs"] as? Number)?.let { buttons.multiWindowMs = it.toLong().coerceIn(200, 2000) }
     (map["tripleWindowMs"] as? Number)?.let { buttons.tripleWindowMs = it.toLong().coerceIn(300, 3000) }
     saveSettings()
   }
 
   fun settings(): Map<String, Any?> = mapOf(
-    "tts" to feedback.speech, "earcons" to feedback.earcons, "announceTitles" to announceTitles, "experiments" to experiments,
+    "tts" to feedback.speech, "earcons" to feedback.earcons, "announceTitles" to announceTitles, "experiments" to experiments, "online" to online,
     "multiWindowMs" to buttons.multiWindowMs, "tripleWindowMs" to buttons.tripleWindowMs,
   )
 
@@ -1077,6 +1086,7 @@ class PlaybackService : MediaLibraryService() {
     feedback.earcons = prefs.getBoolean("earcons", true)
     announceTitles = prefs.getBoolean("announceTitles", false)
     experiments = prefs.getBoolean("experiments", false)
+    online = prefs.getBoolean("online", false)
     buttons.multiWindowMs = prefs.getLong("multiWindowMs", 700)
     buttons.tripleWindowMs = prefs.getLong("tripleWindowMs", 1000)
     liked = prefs.getStringSet("liked", emptySet())?.toSet() ?: emptySet()

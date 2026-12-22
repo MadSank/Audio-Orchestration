@@ -18,6 +18,15 @@ needs are repeated below. Last updated 2026-12-15.
 
 ### Done recently (newest first)
 
+- **Phone without a PC (2026-12-22)**: a phone that has never had a headset may play from its speaker
+  on a button press (`SpeakerRule.kt`). "Find them online" (off by default) looks up lyrics and a cover
+  for the song playing: `app/src/Lookups.tsx`, with `app/src/online.ts` a copy of
+  `desktop/src/web/online.ts` (`app/tools/online.test.mjs` checks they're the same), kept by
+  `OnlineFiles.kt` in the app's own storage. Lyrics from `.saics/` win.
+- **Parked: looser jumps for songs the phone reads itself** (local branch `phone-top-up`, 2026-12-22):
+  `lite.top_up` in all three languages, tested. Of 160 songs, those with no jump went from 25% to 12%,
+  but Gemini scored 36 added jumps 76 on average (19% under 60) against 89 (none) for 18 normal ones,
+  and neither the finder's mark nor its threshold told the good from the bad. Wait for round 9's ratings.
 - **More jumps a song (2026-12-22)**: the owner usually heard one and wants at least 4 or 5. The jumps
   were there; the walk waited 60-120 s and never landed on anything heard in the last minute, which
   ruled out every jump back of less than a minute. Now `PACE` is 25-50 s and `HEARD_S` 30 s

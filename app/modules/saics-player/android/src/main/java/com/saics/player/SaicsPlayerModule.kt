@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.util.Base64
 import android.view.KeyEvent
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -224,13 +225,13 @@ class SaicsPlayerModule : Module() {
       promise.resolve(out)
     }
 
-    /** The song's synced lyrics (.lrc text) from .saics/lyrics/, or null when it has none. */
+    /** The song's synced lyrics (.lrc text) from .saics/lyrics/, else the ones looked up online, or
+     *  null when it has none. */
     AsyncFunction("getLyrics") { trackId: String, kind: String?, promise: Promise ->
       val folder = prefs.getString("folder", null)
       val doc = prefs.getString("saicsDoc", null)
-      if (folder == null || doc == null) return@AsyncFunction promise.resolve(null)
-      val tree = Uri.parse(folder)
-      val text = try {
+      val text = if (folder == null || doc == null) null else try {
+        val tree = Uri.parse(folder)
         LyricsFiles.find(doc, trackId, kind ?: "orig") { children(tree, it) }?.let { id ->
           context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))
             ?.bufferedReader()?.use { it.readText() }
@@ -238,7 +239,24 @@ class SaicsPlayerModule : Module() {
       } catch (e: Exception) {
         null // unreadable: no lyrics
       }
-      promise.resolve(text)
+      if (text != null || (kind ?: "orig") != "orig") return@AsyncFunction promise.resolve(text)
+      onService(promise) { it.onlineFiles.lyrics(trackId) }
+    }
+
+    // ── lyrics and covers looked up online (app/src/Lookups.tsx), only when switched on ───
+    AsyncFunction("onlineWants") { trackId: String, promise: Promise ->
+      onService(promise) { mapOf("lyrics" to !it.onlineFiles.lyricsAsked(trackId), "cover" to !it.onlineFiles.coverAsked(trackId)) }
+    }
+    AsyncFunction("saveOnlineLyrics") { trackId: String, text: String?, promise: Promise ->
+      onService(promise) { it.onlineFiles.saveLyrics(trackId, text); null }
+    }
+    /** The cover as base64, or null when the song has none. */
+    AsyncFunction("saveOnlineCover") { trackId: String, base64: String?, promise: Promise ->
+      onService(promise) {
+        it.onlineFiles.saveCover(trackId, base64?.let { b -> Base64.decode(b, Base64.DEFAULT) })
+        it.player.refresh()
+        null
+      }
     }
 
     /** After the media permission is granted: look in Download now. */

@@ -6,6 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { ErrorLine } from "../ErrorLine";
+import { Lookups } from "../Lookups";
 import { color } from "../theme/tokens";
 
 export default function RootLayout() {
@@ -30,6 +31,7 @@ export default function RootLayout() {
         <Stack.Screen name="versions" options={{ animation: "fade" }} />
       </Stack>
       <ErrorLine />
+      <Lookups />
     </SafeAreaProvider>
   );
 }

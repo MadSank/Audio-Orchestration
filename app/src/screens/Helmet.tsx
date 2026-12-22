@@ -162,6 +162,10 @@ export default function Helmet() {
         <Word label="New: experiments (Not again, Tempo arc)" on={!!settings?.experiments} onPress={() => update({ experiments: !settings?.experiments })} />
         <Word label="Speak each press while testing" on={speakEvents} onPress={() => setSpeakEvents(!speakEvents)} />
 
+        <Mono style={{ marginTop: 14 }}>LYRICS AND COVERS</Mono>
+        <Word label="Find them online" on={!!settings?.online} onPress={() => update({ online: !settings?.online })} />
+        <Narrow c={color.paperDim}>For the songs you play. Only the title and artist are sent, to LRCLIB and iTunes. Covers show on the lock screen.</Narrow>
+
         <Mono style={{ marginTop: 14 }}>RECEIVED ({log.length})</Mono>
       </View>
     </View>

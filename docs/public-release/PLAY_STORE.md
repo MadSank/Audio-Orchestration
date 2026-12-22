@@ -55,10 +55,9 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
 
 ## Data safety answers
 
-- **Does the app collect or share user data?** No. Nothing leaves the phone. The app has the INTERNET permission, but the phone build makes no network calls of its own. (The website, not the app, looks up covers and lyrics.)
-- **Is data encrypted in transit?** Not applicable: nothing is sent.
-- **Can users ask for data deletion?** Not applicable: no account and nothing on a server. Uninstalling removes everything.
-- If the phone later fetches covers or lyrics, change this to: "App activity: other actions — song title and artist, sent to LRCLIB and iTunes to find lyrics and covers, not linked to the user, not used for tracking."
+- **Does the app collect or share user data?** Yes, one optional thing: "App activity: other actions", the title and artist of songs played, sent to LRCLIB and iTunes to find lyrics and covers. Purpose: app functionality. Optional (off until the user switches on "Find them online"), not linked to the user, not used for tracking. With the switch off, the app makes no network calls. (Before 2026-12-22 the answer was No.)
+- **Is data encrypted in transit?** Yes: HTTPS only.
+- **Can users ask for data deletion?** No account and no server of ours. Uninstalling removes everything on the phone.
 
 ## Foreground service declaration
 
@@ -77,7 +76,6 @@ Answer the questionnaire as a music player. There is no user content, no chat, n
 
 ## Not done yet
 
-- **Covers and lyrics on the phone**: the phone shows them only when the music folder brings them (from the PC). The website fetches them itself, and the phone doesn't yet.
 - **Rule-based romanisation on the phone**: the website has it; the phone has only the forms the PC made.
 
 ## Checked 2026-12-22
@@ -85,7 +83,7 @@ Answer the questionnaire as a music player. There is no user content, no chat, n
 - **The bundle builds**: 113 MB, for arm64-v8a, armeabi-v7a, x86 and x86_64. It is signed with the debug key until the upload key exists. `play-check` reports 0 FAIL and 1 WARN (portrait).
 - **Target SDK 36**, as Play requires of new apps.
 - **16 KB pages**: every arm64 native library is aligned to at least 16 KB.
-- **No network calls** in the app's own code (checked by searching it). "Report a problem" only opens Android's share sheet.
+- **Network calls**: only the lyrics and cover look-up, and only with "Find them online" on (off by default; with it off, nothing was looked up on the test phone). "Report a problem" only opens Android's share sheet.
 - **Google Drive** backing up `C:\saics` makes Gradle fail (read-only folders, locked files). Exclude the build folders from Drive, or pause it while building.
 - **A stranger's first run, on Android 16 and 17 emulators** (fresh install, six songs, no PC): the first screen, the permissions, the folder picker, the phone reading the songs (about 10 s each), stations, and the headset buttons with the screen off (sent with `adb shell cmd media_session dispatch`) all work. It found three things, now fixed: the app crashed when opened within seconds of being installed (Android 17 refused the audio output for a moment), the library kept saying "Not read yet" until a restart, and a song read on the phone showed no tempo.
 - `adb shell input keyevent` does nothing with the screen off on an emulator; use `cmd media_session dispatch`. On a phone that has never had a headset connected, Play from a button uses the speaker; once one has been connected, it stays paused without one, on purpose, and says so.

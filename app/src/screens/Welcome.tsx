@@ -17,6 +17,12 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
   const k = useK();
   const router = useRouter();
   const [note, setNote] = useState("");
+  const [online, setOnline] = useState(false);
+
+  async function toggleOnline() {
+    const s = await SaicsPlayer.setSettings({ online: !online }).catch(() => null);
+    if (s) setOnline(s.online);
+  }
 
   async function start() {
     if (Platform.OS === "android" && Platform.Version >= 33) {
@@ -47,6 +53,11 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
           <Narrow c={color.paper}>Your music folder: you choose it, and SAICS only reads it.</Narrow>
           <Narrow c={color.paper}>Notifications: for the playback card, so your headset or helmet buttons keep working with the screen off.</Narrow>
           <Narrow c={color.paper}>Music and audio: to also find songs you download. You can say no.</Narrow>
+        </View>
+        <View style={{ gap: 6 }}>
+          <Mono>IF YOU LIKE</Mono>
+          <Word label={online ? "Lyrics and covers online: on" : "Lyrics and covers online: off"} on={online} onPress={toggleOnline} />
+          <Narrow c={color.paper}>For the songs you play, their title and artist are sent to LRCLIB and iTunes, nothing else.</Narrow>
         </View>
         <Word label="Choose music folder" on onPress={start} />
         <Word label="Privacy" onPress={() => router.push("/privacy")} />

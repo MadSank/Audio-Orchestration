@@ -22,6 +22,14 @@ async function load(trackId: string): Promise<Forms> {
   return forms;
 }
 
+const reread = new Set<(trackId: string) => void>();
+
+/** Lyrics for this song were just looked up: read them again, also where they're showing. */
+export function lyricsFound(trackId: string) {
+  cache.delete(trackId);
+  reread.forEach((f) => f(trackId));
+}
+
 /**
  * Now Playing only (never Ride mode): the lyric line now, and the next one dim, in the chosen
  * form (as sung, romanised or English; a song without that form shows its original lyrics). The player
@@ -39,6 +47,14 @@ export function Lyrics({ trackId, positionMs, playing, k, mode, onKinds }: {
 }) {
   const [forms, setForms] = useState<Forms>(() => (trackId ? (cache.get(trackId) ?? {}) : {}));
   const [, setTick] = useState(0);
+  const [found, setFound] = useState(0);
+  useEffect(() => {
+    const f = (id: string) => id === trackId && setFound((n) => n + 1);
+    reread.add(f);
+    return () => {
+      reread.delete(f);
+    };
+  }, [trackId]);
   const base = useRef({ pos: positionMs, at: Date.now() });
   base.current = base.current.pos === positionMs ? base.current : { pos: positionMs, at: Date.now() };
 
@@ -55,7 +71,7 @@ export function Lyrics({ trackId, positionMs, playing, k, mode, onKinds }: {
     return () => {
       live = false;
     };
-  }, [trackId]);
+  }, [trackId, found]);
 
   useEffect(() => {
     onKinds?.(new Set(LYRIC_KINDS.filter((f) => forms[f])));
