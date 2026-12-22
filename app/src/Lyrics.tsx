@@ -4,6 +4,7 @@ import { View } from "react-native";
 import SaicsPlayer from "../modules/saics-player";
 import { heardBySaics, LYRIC_KINDS, lineAt, parseLrc, type LrcLine, type LyricKind, type LyricMode } from "./lrc";
 import { Narrow, Serif } from "./obi";
+import { romanLines } from "./romanise";
 import { color } from "./theme/tokens";
 
 type Forms = Partial<Record<LyricKind, LrcLine[]>> & { heard?: boolean }; // heard: written down by ear on the PC
@@ -19,6 +20,7 @@ async function load(trackId: string): Promise<Forms> {
       if (text && kind === "orig") forms.heard = heardBySaics(text);
     }),
   );
+  forms.roman ??= (forms.orig && romanLines(forms.orig)) ?? undefined; // the PC's spelling wins; else by rule
   return forms;
 }
 

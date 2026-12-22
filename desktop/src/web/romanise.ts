@@ -2,7 +2,7 @@
  * Romanised lyrics without Gemini: the PC's rule-based backup (engine/saics/lyrics_extras.py
  * rules_backup) for Hindi and Telugu, letter by letter in the casual spelling fans use. Japanese
  * needs a reading dictionary, so it is left to Gemini. Checked against
- * engine/tests/golden/romanise_web.json.
+ * engine/tests/golden/romanise_web.json. app/src/romanise.ts is a copy (app/tools/romanise.test.mjs).
  */
 
 const RANGES: Record<string, [number, number][]> = {
@@ -124,4 +124,11 @@ export function indicToLatin(line: string, lang: "hi" | "te"): string {
       return us.map((u) => u.c + (u.v === null ? "a" : u.v) + u.coda).join("").replace(/aa(?=[^a-z]*$)/, "a");
     })
     .join(" ");
+}
+
+/** A song's lyrics in English letters, for Hindi and Telugu; null for the others. */
+export function romanLines<T extends { line: string }>(lines: T[]): T[] | null {
+  const lang = LANG_OF_SCRIPT[scriptOf(lines.map((l) => l.line).join("\n"))];
+  if (lang !== "hi" && lang !== "te") return null;
+  return lines.map((l) => (/^[\x20-\x7e]*$/.test(l.line) ? l : { ...l, line: indicToLatin(l.line, lang) }));
 }

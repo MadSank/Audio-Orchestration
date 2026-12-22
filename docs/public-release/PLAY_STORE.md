@@ -33,7 +33,7 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
    cd C:\saics\app; npx expo prebuild --platform android --no-install; cd android; .\gradlew.bat :app:bundleRelease
    ```
    The bundle is `app/android/app/build/outputs/bundle/release/app-release.aab`. Raise `versionCode` in `app.json` for every upload.
-5. **Run the checks**: `node tools/play-check.mjs`. If you want the compliance repo's own guard too, run it yourself in Git Bash on `app/`. I read its checks but didn't run it, because it is someone else's script.
+5. **Run the checks**: `node tools/play-check.mjs`, then `python tools/bundle-check.py --private <your email>`, which looks inside the finished bundle (nothing it searches for is printed or sent). If you want the compliance repo's own guard too, run it yourself in Git Bash on `app/`. I read its checks but didn't run it, because it is someone else's script.
 6. **Fill in the Play Console forms** with the answers below, upload the bundle to the closed test, and invite the 12 testers.
 
 ## Store listing (draft)

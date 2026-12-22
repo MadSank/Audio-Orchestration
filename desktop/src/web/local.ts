@@ -3,16 +3,14 @@ import type { SongWalk } from "../analysis/pipeline";
 import { parseBundle } from "../core/bundle";
 import type { Source } from "../audio/source";
 import { parseLrc } from "../core/lrc";
-import { indicToLatin, LANG_OF_SCRIPT, scriptOf } from "./romanise";
+import { romanLines } from "./romanise";
 import { songId, type SongEntry, type SongStore } from "./store";
 import { toLrc } from "./gemini";
 
 /** Hindi and Telugu lyrics in English letters by the PC's letter rules (null for other songs). */
 function romanByRule(lrc: string): string | null {
-  const lines = parseLrc(lrc);
-  const lang = LANG_OF_SCRIPT[scriptOf(lines.map((l) => l.line).join("\n"))];
-  if (lang !== "hi" && lang !== "te") return null;
-  return toLrc(lines.map((l) => ({ t: l.t, text: /^[\x20-\x7e]*$/.test(l.line) ? l.line : indicToLatin(l.line, lang) })));
+  const lines = romanLines(parseLrc(lrc));
+  return lines && toLrc(lines.map((l) => ({ t: l.t, text: l.line })));
 }
 
 /** A source that can say how big a file is (to tell a song apart from an edited copy). */

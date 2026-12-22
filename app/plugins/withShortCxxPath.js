@@ -2,6 +2,8 @@
 // - stage CMake output under a short root instead of android/app/.cxx;
 // - point AGP at SDK CMake 3.31.6, whose ninja 1.12 is long-path aware
 //   (also needs LongPathsEnabled=1 in the registry, set once by the owner).
+// On every system, the native libraries say "~" for the home folder of whoever built them, instead of
+// its real path (Gradle's cache is there, and C++ writes the paths of its headers into the libraries).
 const fs = require("fs");
 const path = require("path");
 const { withAppBuildGradle, withDangerousMod } = require("expo/config-plugins");
@@ -17,6 +19,7 @@ ${MARKER}
 if (System.getProperty("os.name").toLowerCase().contains("windows")) {
     android.externalNativeBuild.cmake.buildStagingDirectory = file("C:/sx/cxx")
 }
+android.defaultConfig.externalNativeBuild.cmake.cppFlags("-ffile-prefix-map=" + System.getProperty("user.home").replace("\\\\", "/") + "=~")
 `;
     return cfg;
   });
