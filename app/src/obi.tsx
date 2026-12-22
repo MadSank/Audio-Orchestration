@@ -12,10 +12,15 @@ export function useK(): number {
   return useWindowDimensions().width / 390;
 }
 
-/** The tight line cuts the tails of g, p and y at the text's edge: the padding gives them room, and
- *  the margin takes it back, so nothing moves. */
+/**
+ * The tails of g, p and y reach 0.23 of the size below the line, and a tight line leaves 0.14 there.
+ * `overflow: visible` lets them show, but React Native forgets it once a text changes (seen on 0.88,
+ * Android 17). So a text with a line limit (titles, lyrics, switches) gets a line that holds them, the
+ * extra taken back by the margins; the big fixed headings keep the tight line.
+ */
 export function Serif({ size = 22, c = color.paper, style, ...p }: TextProps & { size?: number; c?: string }) {
-  return <Text {...p} style={[{ fontFamily: font.serif, fontSize: size, lineHeight: size * 1.16, paddingBottom: size * 0.16, marginBottom: size * -0.16, color: c }, style]} />;
+  const line = p.numberOfLines ? { lineHeight: size * 1.36, marginVertical: size * -0.1 } : { lineHeight: size * 1.16, overflow: "visible" as const };
+  return <Text {...p} style={[{ fontFamily: font.serif, fontSize: size, color: c }, line, style]} />;
 }
 
 export function Narrow({ size = 17, c = color.paperDim, bold, style, ...p }: TextProps & { size?: number; c?: string; bold?: boolean }) {
