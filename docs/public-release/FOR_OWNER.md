@@ -12,7 +12,12 @@ Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 
 3. **Play without headphones, for strangers.** Decided 2026-12-22 (go): on a phone that has never had a headset connected, buttons may use the speaker. From the first headset on, your rule holds as before. Your own phone counts as having had one.
 
-4. **More jumps in songs the phone reads itself.** Tried on 2026-12-22 and not included. It would have cut songs with no jumps from 25% to 12%, but Gemini scored the added jumps 76 out of 100 on average, against 89 for the normal ones, and 19% of them were under 60. The code is on the local branch `phone-top-up`. Your round 9 ratings will show whether looser jumps are good enough for you.
+4. **More jumps in songs the phone reads itself.** Tried on 2026-12-22 and not included. It would have cut songs with no jumps from 25% to 12%, but Gemini scored the added jumps 76 out of 100 on average, against 89 for the normal ones, and 19% of them were under 60. The code is on the local branch `phone-top-up`. Round 9 went well (42 of 60 got a 5), but those were the PC's jumps with Gemini scores of 91 or more. The phone can't ask Gemini, so this stays out for now.
+
+5. **To rate when you have time** (keep the servers running; none of these change anything until you answer):
+   - http://localhost:8000/eval/ : round 10, more jumps for songs that still have few.
+   - http://localhost:8020 : ten detours, your idea of a jump that comes back after five seconds.
+   - http://localhost:8010 : ten pairs for Wind mode.
 
 ## New ideas (2026-12-22, evening)
 
@@ -21,7 +26,7 @@ Pick any; nothing here is built. Best first.
 1. **Wind mode.** Riders' most repeated complaint in the forum threads I read (Adventure Rider, GL1800Riders, BMW MOA) is that music gets too quiet to follow at speed, more so with earplugs. The helmet's maximum volume can't be raised from the phone, but the quiet parts of a song can be brought up to the loud ones and the voice range made clearer. It would be a switch, off by default, and the versions' frozen sound wouldn't change. **The clips are ready (2026-12-22)**: ten songs at http://localhost:8010, a page of its own (`experiments/04-wind-mode/`). Listen in the helmet if you can.
 2. **Albums stay whole.** Listeners who like mixes still complain when an app mixes albums meant to run together. When two songs in a row are neighbours on the same album, play them straight through with no gap and no mix.
 3. **Ride summary.** After a ride, one screen: how long, which songs, which jumps and mixes you heard, with a heart or a "never again" on each. It would give SAICS your ratings without a rating session. Kept on the phone only.
-4. **A short first-run tour by ear.** A new user presses each headset button once and hears what it does. Strangers won't know the button map, and on a bike they can't look it up.
+4. **A short tour of the buttons by ear.** Built 2026-12-23: "Learn the buttons" on the Helmet screen. Each press says what it does and does nothing else. It ends after 30 quiet seconds, or when you leave the screen, so the buttons never stay dead.
 
 ## Things to do
 

@@ -18,6 +18,13 @@ needs are repeated below. Last updated 2026-12-22.
 
 ### Done recently (newest first)
 
+- **Round 9 rated** (2026-12-22): 42 of 60 looser jumps got a 5, 15 a 4, three 2 or 3. Only the 5s went
+  into the songs (`jump_feedback.csv`, 33 songs; median jump places 2 to 3); the bundles from before are in
+  `eval/results/round9/songs-before/`. On round 4, Gemini's score told good from bad with AUC 0.74 (0.53 on
+  round 8), so it is good for choosing what to rate, not for skipping the rating. Round 10
+  (`python -m saics.round9 more`) is the next best clips, for songs still under four places.
+- **Experiment 05, detours** (2026-12-22): the owner's idea of jumping somewhere different for five seconds
+  and back. Ten songs, four ways each, at http://localhost:8020; waiting for answers.
 - **Jukebox includes** (2026-12-22): included songs come in any order, a new one each ride
   (`JukeboxAsks.seed`), share a stretch of slots that grows with them, and can be rerolled; Reroll all
   draws again when most slots kept their song (`tooAlike`). More randomness than `WOBBLE` 0.35 costs portals.
@@ -42,7 +49,8 @@ needs are repeated below. Last updated 2026-12-22.
 - **Parked: looser jumps for songs the phone reads itself** (local branch `phone-top-up`, 2026-12-22):
   `lite.top_up` in all three languages, tested. Of 160 songs, those with no jump went from 25% to 12%,
   but Gemini scored 36 added jumps 76 on average (19% under 60) against 89 (none) for 18 normal ones,
-  and neither the finder's mark nor its threshold told the good from the bad. Wait for round 9's ratings.
+  and neither the finder's mark nor its threshold told the good from the bad. Round 9 doesn't settle it:
+  its clips were the PC finder's, and only those Gemini scored 91 or more.
 - **More jumps a song (2026-12-22)**: the owner usually heard one and wants at least 4 or 5. The jumps
   were there; the walk waited 60-120 s and never landed on anything heard in the last minute, which
   ruled out every jump back of less than a minute. Now `PACE` is 25-50 s and `HEARD_S` 30 s

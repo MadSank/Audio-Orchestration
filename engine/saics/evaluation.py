@@ -583,14 +583,14 @@ def write_jump_feedback(folder: Path, eval_dir: Path, rater: str = "owner", log=
     import csv as _csv
 
     man = {}
-    for sub in ("round2", "round2b", "round4", "round7"):
+    for sub in ("round2", "round2b", "round4", "round7", "round9", "round10"):
         p = Path(eval_dir) / sub / "manifest.json"
         if p.exists():
             man.update({c["id"]: c for c in json.loads(p.read_text("utf-8"))["clips"]})
     rows = []
     for r in load_ratings(Path(eval_dir) / "results"):
         c = man.get(r["clip_id"])
-        if not c or c["variant"] not in ("current", *ROUND4_VARIANTS):
+        if not c or c["variant"] not in ("current", "loose", *ROUND4_VARIANTS):
             continue
         if r.get("rater", "owner") != rater:
             continue

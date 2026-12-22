@@ -19,8 +19,8 @@ ROUNDS = {"1": EVAL_DIR / "clips", "2": EVAL_DIR / "round2", "2b": EVAL_DIR / "r
           "3": EVAL_DIR / "round3", "3b": EVAL_DIR / "round3b", "3c": EVAL_DIR / "round3c",
           "4": EVAL_DIR / "round4", "5": EVAL_DIR / "round5", "6": EVAL_DIR / "round6",
           "7": EVAL_DIR / "round7", "8": EVAL_DIR / "round8",
-          "9": EVAL_DIR / "round9"}  # fmt: skip
-LATEST_ROUND = "9"
+          "9": EVAL_DIR / "round9", "10": EVAL_DIR / "round10"}  # fmt: skip
+LATEST_ROUND = "10"
 SESSIONS_DIR = EVAL_DIR / "sessions"  # short sessions: eval/sessions/<n>/, round "s<n>"
 FULL_DIR = EVAL_DIR / "walks"  # P4a walks; P3 renders stay in eval/full
 router = APIRouter(prefix="/eval", tags=["Eval"])

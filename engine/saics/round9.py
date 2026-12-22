@@ -8,6 +8,7 @@ rated: the report says whether its scores tell those apart, as on round 8 they d
     python -m saics.round9 build "<MusicFolder>"   # short clips for Gemini, eval/results/round9/
     python -m saics.round9 score                   # resumable, uses agy
     python -m saics.round9 top "<MusicFolder>"     # eval/round9: the best, for the rating page
+    python -m saics.round9 more "<MusicFolder>"    # eval/round10: the next best, songs still short
 
 Nothing here changes the library, the bundles or the player.
 """
@@ -31,6 +32,9 @@ NEAR_BARS = 4  # closer than this is the same place
 LOOSE_MEAN = 0.35  # the library's own fallback uses 0.45
 MAX_PER_SONG = 4
 TOP = 60  # clips on the owner's page
+MORE_MIN = (
+    80  # Gemini's score a clip needs for the round after; 57 of round 9's 60 (91-95) got 4 or 5
+)
 SR = 16000
 KNOWN_ROUND = "round4"
 
@@ -56,6 +60,31 @@ def best(scores: dict[str, dict], new: set, n: int) -> list[str]:
     """The `n` new clips Gemini scored highest; ties go to those without a doubled beat."""
     mine = [c for c in scores if c in new]
     return sorted(mine, key=lambda c: (-scores[c]["score"], scores[c]["doubled_beat"], c))[:n]
+
+
+def still_short(cands: list, scores: dict, rated: set, places: dict, n: int) -> list[str]:
+    """The next clips to rate, highest first: from songs with fewer than WANT - 1 jump places
+    (`places`, song -> how many), at most as many a song as it is short of WANT."""
+    room = {s: WANT - p for s, p in places.items() if p < WANT - 1}
+    song = {c["id"]: c["song"] for c in cands if c["id"] not in rated}
+    out: list[str] = []
+    for c in best(scores, set(song), len(song)):
+        if scores[c]["score"] >= MORE_MIN and room.get(song[c], 0) > 0 and len(out) < n:
+            room[song[c]] -= 1
+            out.append(c)
+    return out
+
+
+def _places(folder: Path) -> dict:
+    """How many places each song can jump from now."""
+    base, out = Path(folder) / ".saics", {}
+    for t in json.loads((base / "library.json").read_text("utf-8"))["tracks"]:
+        b = base / "tracks" / f"{t['id']}.json"
+        if b.exists():
+            jumps = json.loads(b.read_text("utf-8"))["jumps"]
+            out[t["file"]] = len({j["from_bar"] for j in jumps if j["score"] >= TAKE_MIN
+                                  and j["kind"] in ("repeat", "break")})  # fmt: skip
+    return out
 
 
 def _work(eval_dir: Path) -> Path:
@@ -183,7 +212,7 @@ def _page_clips(args: tuple) -> list[dict]:
 
     from saics.evaluation import OUT_SR, _beats, _mmss, _normalise, _seam_clip, seam_metrics
 
-    folder, dst, song, rows = args
+    folder, dst, song, rows, rnd = args
     y = _stereo(folder / song)
     out = []
     for c, g in rows:
@@ -191,7 +220,7 @@ def _page_clips(args: tuple) -> list[dict]:
         mono = clip.mean(0)
         sf.write(dst / f"{c['id']}.wav", _normalise(clip.T, OUT_SR), OUT_SR, subtype="PCM_16")
         out.append({
-            "id": c["id"], "kind": "jump", "round": "9", "song": song, "variant": "loose",
+            "id": c["id"], "kind": "jump", "round": rnd, "song": song, "variant": "loose",
             "seam_s": round(seam, 3), "duration_s": round(clip.shape[1] / OUT_SR, 3),
             "score": c["score"], "gemini": g["score"],
             "reveal": {"label": c["label"], "from_s": round(c["from_s"], 2),
@@ -203,17 +232,26 @@ def _page_clips(args: tuple) -> list[dict]:
     return out
 
 
-def top(folder: Path, eval_dir: Path, n: int = TOP, log=print) -> Path:
+def top(folder: Path, eval_dir: Path, n: int = TOP, rnd: str = "9", log=print) -> Path:
     eval_dir, out = Path(eval_dir), _work(eval_dir)
     cands = {c["id"]: c for c in json.loads((out / "candidates.json").read_text("utf-8"))}
     scores = gs.read_scores(out / "runs.jsonl")
-    dst = eval_dir / "round9"
+    dst = eval_dir / f"round{rnd}"
+    if (dst / "manifest.json").exists():
+        raise SystemExit(f"round {rnd} is already on the page")
+    if rnd == "9":
+        picked = best(scores, set(cands), n)
+    else:
+        seen = json.loads((eval_dir / "round9" / "manifest.json").read_text("utf-8"))["clips"]
+        picked = still_short(
+            list(cands.values()), scores, {c["id"] for c in seen}, _places(folder), n
+        )
     dst.mkdir(parents=True, exist_ok=True)
     songs: dict[str, list] = {}
-    for c in best(scores, set(cands), n):
+    for c in picked:
         songs.setdefault(cands[c]["song"], []).append((cands[c], scores[c]))
-    clips = [x for s, r in songs.items() for x in _page_clips((Path(folder), dst, s, r))]
-    man = {"round": "9", "context_s": 15.0, "clips": clips}
+    clips = [x for s, r in songs.items() for x in _page_clips((Path(folder), dst, s, r, rnd))]
+    man = {"round": rnd, "context_s": 15.0, "clips": clips}
     (dst / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), "utf-8")
     g = [c["gemini"] for c in clips]
     log(f"{len(g)} clips from {len(songs)} songs on the page, Gemini {min(g):.0f} to {max(g):.0f}")
@@ -255,14 +293,14 @@ def report(eval_dir: Path, log=print) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m saics.round9")
-    ap.add_argument("step", choices=["build", "score", "report", "top"])
+    ap.add_argument("step", choices=["build", "score", "report", "top", "more"])
     ap.add_argument("folder", nargs="?", type=Path)
     ap.add_argument("--eval-dir", type=Path, default=Path(__file__).resolve().parents[2] / "eval")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--top", type=int, default=TOP)
     a = ap.parse_args(argv)
-    if a.step in ("build", "top") and not a.folder:
+    if a.step in ("build", "top", "more") and not a.folder:
         ap.error("the music folder is needed")
     if a.step == "build":
         build(a.folder, a.eval_dir, a.workers)
@@ -271,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
     elif a.step == "report":
         report(a.eval_dir)
     else:
-        top(a.folder, a.eval_dir, a.top)
+        top(a.folder, a.eval_dir, a.top, "10" if a.step == "more" else "9")
     return 0
 
 
