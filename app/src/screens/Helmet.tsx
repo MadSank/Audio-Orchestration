@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState, FlatList, Share, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -47,8 +47,10 @@ export default function Helmet() {
       if (a === "active") setBatteryOk(SaicsPlayer.isIgnoringBatteryOptimizations());
       else if (a === "background") SaicsPlayer.setButtonTour(false).catch(() => {});
     });
-    return () => { sub.remove(); app.remove(); SaicsPlayer.setButtonTour(false).catch(() => {}); };
+    return () => { sub.remove(); app.remove(); };
   }, []);
+  // A page opened on top ends "Learn the buttons"; swiping to another screen does too (index.tsx).
+  useFocusEffect(useCallback(() => () => { SaicsPlayer.setButtonTour(false).catch(() => {}); }, []));
 
   useEffect(() => {
     const e = log[0];
@@ -113,7 +115,7 @@ export default function Helmet() {
         <Mono numberOfLines={2} style={{ marginTop: 6 }}>THREE HEADSET BUTTONS · TAP ONE TO TEST</Mono>
         <Word label={tour ? `Learning: ${tour.length} of 9 heard` : "Learn the buttons"} on={!!tour}
           onPress={() => SaicsPlayer.setButtonTour(!tour).catch(() => {})} />
-        <Narrow c={color.paperDim}>{tour ? "Press a button on your headset. It says what it does, and doesn't do it." : "Hear what each press does, without doing it."}</Narrow>
+        <Narrow c={color.paperDim}>{tour ? "Press a headset button to hear what it does." : "Hear what each press does, without doing it."}</Narrow>
       </View>
 
       <View style={{ height: map.height }}>

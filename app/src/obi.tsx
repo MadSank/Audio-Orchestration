@@ -27,7 +27,7 @@ const MAX_GROWTH = 1.3;
  * extra taken back by the margins; the big fixed headings keep the tight line.
  */
 export function Serif({ size = 22, c = color.paper, style, ...p }: TextProps & { size?: number; c?: string }) {
-  const line = p.numberOfLines ? { lineHeight: size * 1.36, marginVertical: size * -0.1 } : { lineHeight: size * 1.16, overflow: "visible" as const };
+  const line = p.numberOfLines ? { lineHeight: size * 1.36, marginVertical: size * -0.1 } : { lineHeight: size * 1.16, paddingBottom: size * 0.14, marginBottom: size * -0.14 };
   return <Text maxFontSizeMultiplier={MAX_GROWTH} {...p} style={[{ fontFamily: font.serif, fontSize: size, color: c }, line, style]} />;
 }
 

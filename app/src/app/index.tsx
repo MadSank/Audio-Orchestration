@@ -17,7 +17,10 @@ export default function Home() {
   const [ready, setReady] = useState(() => !!SaicsPlayer.getFolder());
   if (!ready) return <Welcome onDone={() => setReady(true)} />;
   return (
-    <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: color.night }}>
+    <ScrollView ref={pager} horizontal pagingEnabled
+      // Off the Helmet screen, a press must do its job again: "Learn the buttons" ends.
+      onMomentumScrollEnd={(e) => { if (Math.round(e.nativeEvent.contentOffset.x / width) !== 2) SaicsPlayer.setButtonTour(false).catch(() => {}); }}
+      showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: color.night }}>
       <View style={{ width }}><Stations onOpenHelmet={() => pager.current?.scrollTo({ x: width * 2, animated: true })} /></View>
       <View style={{ width }}><Crate /></View>
       <View style={{ width }}><Helmet /></View>
