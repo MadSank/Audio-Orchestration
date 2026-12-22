@@ -207,6 +207,11 @@ export interface ButtonEvent {
 
 /** Just played (experiment): a song heard, and when (epoch ms). */
 export type JustPlayedRow = { uri: string; title: string; version: string; at: number };
+/** Last ride: a song, a jump inside it (from and to in seconds) or a mix into it, and when (epoch ms). */
+export type RideRow = {
+  at: number; kind: "song" | "jump" | "mix"; uri: string; title: string; version: string;
+  from: number; to: number; /** A jump the listener stopped. */ stopped: boolean;
+};
 /** Most played (experiment): a song and how often it was played. */
 export type MostPlayedRow = { uri: string; title: string; version: string; plays: number };
 
@@ -256,6 +261,10 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   startLike(): Promise<boolean>;
   /** Just played (experiment): the last songs heard, newest first. */
   getJustPlayed(): Promise<JustPlayedRow[]>;
+  /** Last ride: what was heard since the last half-hour break, oldest first. */
+  getRide(): Promise<RideRow[]>;
+  /** Never take this jump again on this phone, or allow it again. */
+  stopJump(uri: string, from: number, to: number, stop: boolean): Promise<void>;
   /** Most played (experiment): the 15 songs played most, with the count. */
   getMostPlayed(): Promise<MostPlayedRow[]>;
   /** Not again's list (experiment): the hidden songs, one row each. */

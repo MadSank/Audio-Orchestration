@@ -24,8 +24,8 @@ Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 Pick any; nothing here is built. Best first.
 
 1. **Wind mode.** Riders' most repeated complaint in the forum threads I read (Adventure Rider, GL1800Riders, BMW MOA) is that music gets too quiet to follow at speed, more so with earplugs. The helmet's maximum volume can't be raised from the phone, but the quiet parts of a song can be brought up to the loud ones and the voice range made clearer. It would be a switch, off by default, and the versions' frozen sound wouldn't change. **The clips are ready (2026-12-22)**: ten songs at http://localhost:8010, a page of its own (`experiments/04-wind-mode/`). Listen in the helmet if you can.
-2. **Albums stay whole.** Listeners who like mixes still complain when an app mixes albums meant to run together. When two songs in a row are neighbours on the same album, play them straight through with no gap and no mix.
-3. **Ride summary.** After a ride, one screen: how long, which songs, which jumps and mixes you heard, with a heart or a "never again" on each. It would give SAICS your ratings without a rating session. Kept on the phone only.
+2. **Albums stay whole.** Listeners who like mixes still complain when an app mixes albums meant to run together. When two songs in a row are neighbours on the same album, play them straight through with no gap and no mix. Not built: only 8 of your 507 songs name an album and none has a track number, so it can't be tried here.
+3. **Ride summary.** Built 2026-12-23: "Last ride" on the Helmet screen lists the songs, jumps and mixes since your last half-hour break. "Never again" beside a jump stops it on this phone, and a second tap allows it again. The list stays on the phone.
 4. **A short tour of the buttons by ear.** Built 2026-12-23: "Learn the buttons" on the Helmet screen. Each press says what it does and does nothing else. It ends after 30 quiet seconds, or when you leave the screen, so the buttons never stay dead.
 
 ## Things to do

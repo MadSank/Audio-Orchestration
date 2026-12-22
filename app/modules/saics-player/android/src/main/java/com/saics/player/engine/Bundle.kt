@@ -17,6 +17,9 @@ class Bundle(
   class Section(val startBar: Int, val endBar: Int, val group: Int)
   class Jump(val fromBar: Int, val toBar: Int, val score: Double, val kind: String, val label: String)
 
+  /** Where bar [bar] starts (s). */
+  fun barStart(bar: Int): Double = beats[downbeats[bar.coerceIn(0, downbeats.size - 1)]]
+
   /** Bar start times (s); the last bar runs to the end of the audio, as render.py `_bar_times`. */
   fun barTimes(audioSeconds: Double): DoubleArray {
     val n = downbeats.size - 1

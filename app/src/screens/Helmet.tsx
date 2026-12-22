@@ -145,6 +145,7 @@ export default function Helmet() {
         <View style={s.row}>
           <Word label={folder ? "Change folder" : "Choose folder"} on={!folder} onPress={pick} />
           {folder ? <Word label="Rescan" onPress={scan} /> : null}
+          <Word label="Last ride" onPress={() => router.push("/last-ride")} />
           <Word label="Set aside" onPress={() => router.push("/aside")} />
           <Word label="Privacy" onPress={() => router.push("/privacy")} />
           <Word label="Report a problem" onPress={report} />

@@ -27,7 +27,9 @@ import com.saics.player.engine.FileCovers
 import com.saics.player.engine.Heard
 import com.saics.player.engine.HelmetMap
 import com.saics.player.engine.HelmetTour
+import com.saics.player.engine.JumpBans
 import com.saics.player.engine.NotAgain
+import com.saics.player.engine.RideLog
 import com.saics.player.engine.OnlineFiles
 import com.saics.player.engine.UpNext
 import com.saics.player.engine.LikeThis
@@ -176,6 +178,7 @@ class PlaybackService : MediaLibraryService() {
     loadSettings()
     loadArc()
     loadHeard()
+    loadRide() // before anything plays: stopped jumps stay stopped
     main.postDelayed(arcTick, ARC_TICK_MS)
     library = lite.merge(library)
     lite.start()
@@ -366,6 +369,8 @@ class PlaybackService : MediaLibraryService() {
         else -> endStep = -1 // off, or lost (a seek moved the song)
       }
       "error" -> feedback.confirm("error", detail)
+      "jumped" -> detail.split("|", limit = 3).let { (from, to, uri) -> rode("jump", uri, from.toDouble(), to.toDouble()) }
+      "mixed" -> rode("mix", detail)
     }
     emit("onAction", mapOf("action" to kind, "detail" to detail))
     ((player.engine.status()["jukebox"] as? Map<*, *>)?.get("slot") as? Int)?.let { prefs.edit().putInt("jukeboxSlot", it).apply() }
@@ -582,6 +587,7 @@ class PlaybackService : MediaLibraryService() {
     if (!player.isPlaying) return
     val t = currentTrack() ?: return
     if (t.uri != heardUri) {
+      rode("song", t.uri)
       if (upNext?.first?.firstOrNull() == t.uri) upNextArrived() // Play next: a pick has come
       heardUri = t.uri
       heardS = 0.0
@@ -610,6 +616,46 @@ class PlaybackService : MediaLibraryService() {
   /** The list for the app: the songs still in the library, with their names. */
   fun justPlayedList(): List<Map<String, Any?>> = justPlayed.mapNotNull { e ->
     library.firstOrNull { it.uri == e.uri }?.let { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version, "at" to e.at.toDouble()) }
+  }
+
+  // ── Last ride: what was heard, and jumps to stop ───────────────────────────
+
+  private var ride: List<RideLog.Entry> = emptyList()
+
+  private fun rode(kind: String, uri: String, from: Double = 0.0, to: Double = 0.0) {
+    val was = ride
+    ride = RideLog.add(ride, RideLog.Entry(System.currentTimeMillis(), kind, uri, from, to))
+    if (ride === was) return
+    prefs.edit().putString("ride", JSONArray(ride.map {
+      JSONObject().put("at", it.at).put("kind", it.kind).put("uri", it.uri).put("from", it.from).put("to", it.to)
+    }).toString()).apply()
+  }
+
+  /** For the app, oldest first; songs no longer in the library are left out. */
+  fun rideList(): List<Map<String, Any?>> = ride.mapNotNull { e ->
+    library.firstOrNull { it.uri == e.uri }?.let {
+      mapOf("at" to e.at.toDouble(), "kind" to e.kind, "uri" to e.uri, "title" to it.title, "version" to it.version,
+        "from" to e.from, "to" to e.to, "stopped" to (e.kind == "jump" && player.engine.jumpBans.has(e.uri, e.from, e.to)))
+    }
+  }
+
+  /** Never again (or once more) for one jump, on this phone. */
+  fun stopJump(uri: String, from: Double, to: Double, stop: Boolean) {
+    val bans = player.engine.jumpBans.with(uri, from, to, stop)
+    player.engine.jumpBans = bans
+    prefs.edit().putString("jumpBans", JSONArray(bans.list.map { JSONObject().put("uri", it.uri).put("from", it.from).put("to", it.to) }).toString()).apply()
+  }
+
+  private fun <T> saved(key: String, read: (JSONObject) -> T): List<T> = try {
+    val a = JSONArray(prefs.getString(key, "[]") ?: "[]")
+    (0 until a.length()).map { read(a.getJSONObject(it)) }
+  } catch (e: Exception) {
+    emptyList()
+  }
+
+  private fun loadRide() {
+    ride = saved("ride") { RideLog.Entry(it.getLong("at"), it.getString("kind"), it.getString("uri"), it.getDouble("from"), it.getDouble("to")) }
+    player.engine.jumpBans = JumpBans(saved("jumpBans") { JumpBans.Ban(it.getString("uri"), it.getDouble("from"), it.getDouble("to")) })
   }
 
   private fun loadHeard() {

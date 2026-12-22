@@ -302,6 +302,10 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("startArc") { minutes: Int, promise: Promise -> onService(promise) { it.startArc(minutes, announce = false) } }
     AsyncFunction("startLike") { promise: Promise -> onService(promise) { it.startLike(announce = false) } }
     AsyncFunction("getJustPlayed") { promise: Promise -> onService(promise) { it.justPlayedList() } }
+    AsyncFunction("getRide") { promise: Promise -> onService(promise) { it.rideList() } }
+    AsyncFunction("stopJump") { uri: String, from: Double, to: Double, stop: Boolean, promise: Promise ->
+      onService(promise) { it.stopJump(uri, from, to, stop); null }
+    }
     AsyncFunction("getMostPlayed") { promise: Promise -> onService(promise) { it.mostPlayedList() } }
     AsyncFunction("getHidden") { promise: Promise -> onService(promise) { it.hiddenList() } }
     AsyncFunction("playNext") { uri: String, promise: Promise -> onService(promise) { it.playNext(uri) } }

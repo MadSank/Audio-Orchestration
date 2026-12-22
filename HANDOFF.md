@@ -18,6 +18,13 @@ needs are repeated below. Last updated 2026-12-22.
 
 ### Done recently (newest first)
 
+- **Last ride** (2026-12-23): `RideLog.kt` keeps the songs, jumps and mixes heard since a 30-minute break;
+  `last-ride.tsx` (from the Helmet screen) shows them, with "Never again" for a jump. `JumpBans` stores a
+  stopped jump by song and seconds; the engine leaves it out at once. On the phone only: the PC's
+  `jump_feedback.csv` doesn't hear of it.
+- **Learn the buttons** (2026-12-23): on the Helmet screen, presses say what they do instead of doing it
+  (`HelmetTour.kt`). It ends after 30 s without a press, off the screen, or once all nine are heard. Its
+  lines and `MAP` in `Helmet.tsx` must say the same.
 - **Round 9 rated** (2026-12-22): 42 of 60 looser jumps got a 5, 15 a 4, three 2 or 3. Only the 5s went
   into the songs (`jump_feedback.csv`, 33 songs; median jump places 2 to 3); the bundles from before are in
   `eval/results/round9/songs-before/`. On round 4, Gemini's score told good from bad with AUC 0.74 (0.53 on

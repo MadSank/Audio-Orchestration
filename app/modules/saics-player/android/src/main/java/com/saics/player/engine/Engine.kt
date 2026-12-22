@@ -114,6 +114,9 @@ class Engine(private val context: Context, private val listener: Listener) {
   private var landBar = -1 // where a version switch lands (walk.reset)
   private var endRetry = -1 // slot whose song end couldn't be handed over yet (next song loading)
   private var jumpPending: String? = null // the scheduled Forever jump, announced once executed
+  private var jumpHeard: String? = null // the same jump for Last ride: "from s|to s|song"
+  /** Jumps the listener stopped (Last ride). They count at once, also in a song already loaded. */
+  @Volatile var jumpBans = JumpBans()
   private var executedSeen = 0
   private var starvedSeen = 0
   private val bad = Bans() // songs that wouldn't open or decode just now (the bans run out)
@@ -696,7 +699,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     }
     if (renderer.executed != executedSeen) {
       executedSeen = renderer.executed
-      jumpPending?.let { event("jump", it) }
+      jumpPending?.let { event("jump", it); jumpHeard?.let { h -> event("jumped", h) } }
       jumpPending = null
     } else if (jumpPending != null && renderer.pending.get() == null && renderer.armedSlot < 0) {
       jumpPending = null // dropped (Forever turned off, or a button replaced it)
@@ -782,6 +785,8 @@ class Engine(private val context: Context, private val listener: Listener) {
   }
 
   private fun issueJump(cs: Int, cur: Loaded, bars: IntArray, boundary: Int, j: Bundle.Jump, why: String) {
+    val b = cur.bundle
+    if (b != null && jumpBans.has(cur.song.id, b, j)) return // stopped by the listener: carry on
     val at = bars[minOf(boundary, bars.size - 1)]
     val to = bars[j.toBar]
     if (to + XF_HALF > cur.pcm.frames) return // target not decoded yet: carry on
@@ -789,6 +794,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     renderer.pending.set(Instruction(cs, at, cs, to, XF_HALF, rho, tag = TAG_JUMP, trim = 0f))
     log("jump ${j.label} ($why) at ${at / ENGINE_RATE.toDouble()}s rho=%.2f".format(rho))
     jumpPending = "${j.label} ($why)" // reported when it executes (see tick)
+    jumpHeard = b?.let { "${it.barStart(j.fromBar)}|${it.barStart(j.toBar)}|${cur.song.id}" }
     // A bar ahead: the hand on Now Playing reaches for the record. "label|dir|ms": back (-1) or on
     // (1) in the song, and how long until the seam, so its push lands with the sound.
     event("jump-soon", "${j.label}|${if (j.toBar < boundary) -1 else 1}|${(maxOf(0, at - renderer.frame) * 1000.0 / ENGINE_RATE / renderer.rate).toLong()}") // wall ms: Speed reads song frames faster or slower
@@ -1087,6 +1093,7 @@ class Engine(private val context: Context, private val listener: Listener) {
           l.cameOffsetMs = mv.offsetMs
         }
         event("portal", "${mv.kind}|${l.song.title}") // only a real portal lands on the beat
+        if (mv.kind == "portal") event("mixed", l.song.id) // for Last ride: the song now, which the player hears of next
       } else if (skipTo == l.song.id) {
         event("portal", "cut|${l.song.title}") // a skip: the same two hands, without the beat match
       }
@@ -1189,7 +1196,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       return null
     }
     val (pcm, job) = opened
-    val bundle = song.bundleUri?.let { readText(it) }?.let { Bundle.parse(it) }
+    val bundle = song.bundleUri?.let { readText(it) }?.let { Bundle.parse(it) }?.let { jumpBans.filter(song.id, it) }
     loaded[free] = Loaded(song, pcm, bundle)
     slots[free].pcm = pcm
     slots[free].gain = Math.pow(10.0, song.gainDb.coerceIn(-30.0, MAX_BOOST_DB) / 20).toFloat()
