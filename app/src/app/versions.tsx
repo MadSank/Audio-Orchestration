@@ -9,6 +9,7 @@ import { displayName, versionLabel } from "../names";
 import { Mono, Narrow, Serif, useK, Word } from "../obi";
 import { usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
+import { versionBeside } from "../versionStep";
 
 const PER_RECORD = 6;
 const BAND = 34;
@@ -43,7 +44,13 @@ export default function Versions() {
         <Serif size={40 * k} numberOfLines={1}>every groove</Serif>
       </View>
 
-      <Pressable accessibilityRole="adjustable" accessibilityLabel={`Versions: ${shown.map((v) => versionLabel(v.version)).join(", ")}`}
+      <Pressable accessibilityRole="adjustable" accessibilityLabel={`Versions: ${versions.map((v) => versionLabel(v.version)).join(", ")}`}
+        accessibilityValue={{ text: `${versionLabel(versions.find((v) => v.uri === current)?.version ?? "")} playing` }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(e) => {
+          const to = versionBeside(versions, current, e.nativeEvent.actionName === "increment" ? 1 : -1);
+          if (to) SaicsPlayer.pickVersion(to);
+        }}
         onPress={(e) => touch(e.nativeEvent.locationX, e.nativeEvent.locationY)}
         style={{ position: "absolute", left: -40 * k, top: insets.top + 150 * k, width: size, height: size }}>
         <Svg width={size} height={size} viewBox="0 0 560 560" pointerEvents="none">

@@ -38,4 +38,5 @@ Pick any; nothing here is built. Best first.
    - Switch Armoury Crate from Turbo to Performance or Silent for a few days, and see if it stops.
    - Run Windows Memory Diagnostic (search for it in Start; it restarts the laptop).
    - If it still crashes, take it to ASUS with those codes. The BIOS (322) is already the newest on ASUS's page.
-6. **The rating pages are off**, as you asked on 2026-12-23. Say so when you want them back.
+6. **Publish the new privacy page before filling in the store form** (2026-12-23). The form asks for a privacy link. The page on the live website covers only the browser version, so Google could reject the app for it. The new page covers the phone app too, but it's only on this laptop until you OK a push and a website update.
+7. **The rating pages are off**, as you asked on 2026-12-23. Say so when you want them back.

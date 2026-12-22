@@ -263,6 +263,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   getJustPlayed(): Promise<JustPlayedRow[]>;
   /** Last ride: what was heard since the last half-hour break, oldest first. */
   getRide(): Promise<RideRow[]>;
+  /** Empties that list; stopped jumps stay stopped. */
+  clearRide(): Promise<void>;
   /** Never take this jump again on this phone, or allow it again. */
   stopJump(uri: string, from: number, to: number, stop: boolean): Promise<void>;
   /** Most played (experiment): the 15 songs played most, with the count. */

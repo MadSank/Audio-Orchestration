@@ -69,6 +69,22 @@ if (!/PermissionsAndroid\.requestMultiple/.test(read("src/screens/Welcome.tsx"))
 const deps = Object.keys({ ...JSON.parse(read("package.json")).dependencies });
 for (const d of deps) if (/analytics|firebase|admob|appsflyer|adjust|facebook|sentry|amplitude|mixpanel|segment/i.test(d)) fail("TRACKING", `${d} would need declaring in Data safety`);
 
+// The store form links to the website's page, so that page must cover the phone app too.
+const webPolicy = read("../desktop/public/privacy.html");
+if (!/on your phone/i.test(webPolicy)) fail("PRIVACY", "desktop/public/privacy.html doesn't cover the phone app, and the store form links to it");
+if (!/href="https:\/\/github\.com\/[^"]+\/issues"/.test(webPolicy)) fail("PRIVACY", "desktop/public/privacy.html gives no link to reach the developer");
+for (const [name, text] of [["src/app/privacy.tsx", read("src/app/privacy.tsx")], ["privacy.html", webPolicy]]) {
+  if (!/songs you (have )?played/i.test(text)) fail("PRIVACY", `${name} doesn't say the app keeps the songs you played`);
+}
+
+// TalkBack (Play's pre-launch report tests it): two props that do nothing on Android by themselves.
+for (const f of fs.readdirSync(path.join(app, "src"), { recursive: true }).map(String).filter((f) => f.endsWith(".tsx"))) {
+  for (const tag of read(path.join("src", f)).split(/<(?=[A-Z])/)) {
+    if (tag.includes("accessibilityElementsHidden") && !tag.includes("importantForAccessibility")) fail("TALKBACK", `${f}: accessibilityElementsHidden is for iOS only; add importantForAccessibility`);
+    if (tag.includes('accessibilityRole="adjustable"') && !tag.includes("onAccessibilityAction")) fail("TALKBACK", `${f}: an adjustable control that can't be adjusted`);
+  }
+}
+
 // 8. Deep links: the custom scheme opens only the app's own screens (no https links to verify).
 if (/android:scheme="https"/.test((merged || "").replace(/<queries>[\s\S]*?<\/queries>/g, ""))) warn("DEEPLINK", "https deep links need assetlinks.json on the site");
 

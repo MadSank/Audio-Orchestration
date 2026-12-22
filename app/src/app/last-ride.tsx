@@ -24,6 +24,11 @@ export default function LastRide() {
     setRows(await SaicsPlayer.getRide()); // the same jump taken twice changes in both places
   }
 
+  async function clear() {
+    await SaicsPlayer.clearRide();
+    setRows([]);
+  }
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 10 }}>
@@ -47,8 +52,9 @@ export default function LastRide() {
           );
         }}
       />
-      <View style={{ paddingHorizontal: 24 }}>
+      <View style={{ paddingHorizontal: 24, flexDirection: "row", justifyContent: "space-between" }}>
         <Word label="Done" on onPress={() => router.back()} />
+        {rows?.length ? <Word label="Clear" onPress={clear} accessibilityLabel="Clear this list" /> : null}
       </View>
     </SafeAreaView>
   );

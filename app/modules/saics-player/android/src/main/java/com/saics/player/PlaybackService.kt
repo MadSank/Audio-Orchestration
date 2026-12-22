@@ -642,6 +642,12 @@ class PlaybackService : MediaLibraryService() {
     }
   }
 
+  /** Forgets the list. Stopped jumps stay stopped. */
+  fun clearRide() {
+    ride = emptyList()
+    prefs.edit().remove("ride").apply()
+  }
+
   /** Never again (or once more) for one jump, on this phone. */
   fun stopJump(uri: String, from: Double, to: Double, stop: Boolean) {
     val bans = player.engine.jumpBans.with(uri, from, to, stop)

@@ -20,6 +20,7 @@ export default function Privacy() {
         <Serif size={40}>Privacy</Serif>
         <Narrow>SAICS has no account, no server of its own, no analytics and no ads.</Narrow>
         {part("YOUR MUSIC", "SAICS reads the folder you choose and the songs in Download, and analyses them on this phone. Your songs are never uploaded and never changed. What it learns stays in the app's own storage; uninstalling the app removes it.")}
+        {part("WHAT IT REMEMBERS", "The songs you played, the ones you liked and your settings, on this phone only. Last ride, on the helmet screen, has a Clear button for its list. Nothing is backed up or sent; uninstalling the app removes all of it.")}
         {part("PERMISSIONS", "Notifications show the playback card, which keeps headset and helmet buttons working with the screen off. Music and audio access finds songs you download. Both are optional.")}
         {part("LYRICS AND COVERS", "Looking up lyrics is off until you switch on \"Find lyrics online\". Then, for each song you play, SAICS guesses its title and artist from the file name and sends only those two, to LRCLIB. It sees your internet address, as any website does. The lyrics it answers with stay in the app's own storage. With it off, nothing leaves your phone. Covers come from inside your music files.")}
         {part("GEMINI", "The phone has no Gemini features. On the website they stay locked until you add your own key.")}

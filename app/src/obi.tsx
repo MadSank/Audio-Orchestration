@@ -175,7 +175,7 @@ export function MiniRecord({ state }: { state: PlayerState | null }) {
   const portal = state.nextPortal;
   return (
     <View style={s.mini}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open Now Playing" onPress={() => router.push("/now-playing")} style={s.miniOpen}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${displayName(state.title).title}. Open Now Playing`} onPress={() => router.push("/now-playing")} style={s.miniOpen}>
         <Record size={58} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Serif size={19} numberOfLines={1}>{displayName(state.title).title}</Serif>

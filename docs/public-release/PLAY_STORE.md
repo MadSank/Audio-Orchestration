@@ -5,7 +5,7 @@ Everything here is ready except the steps only the owner can take: the Play Cons
 ## What changed in the app for anyone
 
 - **First run** (`src/screens/Welcome.tsx`): before asking for anything, the app says what it does and what each permission is for. Permissions are asked only when the owner taps "Choose music folder", and the app works if they're refused. The folder picker needs no permission; the music permission only adds songs from Download.
-- **Privacy** (`src/app/privacy.tsx`): the policy inside the app, reachable from the first screen and the helmet screen. Its wording matches the website's `privacy.html`.
+- **Privacy** (`src/app/privacy.tsx`): the policy inside the app, reachable from the first screen and the helmet screen. The website's `privacy.html` covers the browser version and the phone app (since 2026-12-23); `play-check` fails if it stops doing so.
 - **Permissions**: the overlay permission (`SYSTEM_ALERT_WINDOW`, added by React Native for development) and `WRITE_EXTERNAL_STORAGE` are blocked in `app.json`. Backup is off (`allowBackup: false`), so nothing from the app goes to Google's backup.
 - **Signing** (`plugins/withReleaseSigning.js`): a release build is signed with the upload key named in Gradle properties outside the repo, otherwise with the debug key.
 - **Check**: `node tools/play-check.mjs` from `app/`. It is our own list, written from the Play policies that the compliance repo's guard also covers. It reports 0 FAIL and 2 WARN (below).
@@ -50,7 +50,7 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
   >
   > Your songs are never uploaded or changed. No account, no ads, no tracking.
 - **Category**: Music & Audio. **Contact email**: the owner's, entered in Play Console (not in the repo).
-- **Privacy policy URL**: the website's `privacy.html` once it is published, for example `https://<your GitHub Pages site>/app/privacy.html`.
+- **Privacy policy URL**: the website's `privacy.html` once the 2026-12-23 version is published (the live one doesn't mention the phone app), for example `https://<your GitHub Pages site>/app/privacy.html`.
 - **Icon and feature graphic**: `store/icon-512.png` and `store/feature-1024x500.png`, both in Google's sizes; `store/make_art.py` draws them. Alt text for the graphic: "Two vinyl records and the words: Your songs, without an end".
 - **Screenshots**: phone 9:16, at least 2: Stations, Now Playing with the record, the helmet map and Ride. Take them on a phone with your own library.
 
