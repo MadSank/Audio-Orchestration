@@ -5,7 +5,10 @@
  * artist guessed from the file name are sent, to LRCLIB (lyrics) and iTunes Search (covers).
  */
 
-export type Fetch = (url: string) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; blob(): Promise<Blob> }>;
+/** LRCLIB requires every app to say who is asking (lrclib.net/docs); browsers can't set User-Agent. */
+const LRCLIB_CLIENT = { "Lrclib-Client": "SAICS v1.0 (https://github.com/MadSank/Audio-Orchestration)" };
+
+export type Fetch = (url: string, headers?: Record<string, string>) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; blob(): Promise<Blob> }>;
 
 const CJK = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}";
 const TOKEN = new RegExp(`[${CJK}]|[^\\s\\p{P}\\p{S}${CJK}]+`, "gu");
@@ -107,9 +110,9 @@ export const art600 = (url: string) => url.replace(/\/\d+x\d+(bb)?\.(jpg|png)$/,
 export async function lookOnline(file: string, durationS: number, get: Fetch, want = { lyrics: true, cover: true }): Promise<{ lyrics: string | null | undefined; cover: Blob | null | undefined }> {
   const [title, artist] = queryFor(file);
   if (!title) return { lyrics: null, cover: null };
-  const json = async (url: string) => {
+  const json = async (url: string, headers?: Record<string, string>) => {
     try {
-      const r = await get(url);
+      const r = await get(url, headers);
       return r.ok ? ((await r.json()) as unknown) : undefined;
     } catch {
       return undefined;
@@ -117,7 +120,7 @@ export async function lookOnline(file: string, durationS: number, get: Fetch, wa
   };
   const query = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const q = query(artist ? { track_name: title, artist_name: artist } : { q: title });
-  const recs = want.lyrics ? ((await json(`https://lrclib.net/api/search?${q}`)) as LrcRecord[] | undefined) : undefined;
+  const recs = want.lyrics ? ((await json(`https://lrclib.net/api/search?${q}`, LRCLIB_CLIENT)) as LrcRecord[] | undefined) : undefined;
   const lyrics = recs === undefined ? undefined : Array.isArray(recs) ? (pickLyrics(recs, title, artist, durationS)?.syncedLyrics ?? null) : null;
 
   if (!want.cover) return { lyrics, cover: undefined };

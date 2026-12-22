@@ -11,6 +11,19 @@ test("the phone matches songs by the website's rules (desktop/src/web/online.ts,
   assert.equal(text("../src/online.ts"), text("../../desktop/src/web/online.ts"));
 });
 
+test("LRCLIB is told which app is asking, as it requires; iTunes gets nothing extra", async () => {
+  const sent = {};
+  const get = async (url, headers) => {
+    sent[new URL(url).host] = headers;
+    return { ok: true, status: 200, json: async () => [], blob: async () => null };
+  };
+  await lookOnline("Artist - Song.mp3", 200, get);
+  assert.deepEqual(sent, {
+    "lrclib.net": { "Lrclib-Client": "SAICS v1.0 (https://github.com/MadSank/Audio-Orchestration)" },
+    "itunes.apple.com": undefined,
+  });
+});
+
 test("only what's missing is asked for", async () => {
   const asked = [];
   const get = async (url) => {

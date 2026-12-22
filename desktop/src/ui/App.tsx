@@ -81,7 +81,7 @@ export function App() {
       local,
       store: new IdbStore(local.name),
       analyse: (bytes) => analyseFile(bytes),
-      online: lookUp ? (file, s) => lookOnline(file, s, (url) => fetch(url)) : null,
+      online: lookUp ? (file, s) => lookOnline(file, s, (url, headers) => fetch(url, { headers })) : null,
       first: () => player.currentFile,
       stopped: () => run.current !== me,
       onSong: () => {

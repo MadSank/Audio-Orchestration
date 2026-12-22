@@ -5,7 +5,7 @@ import { lyricsFound } from "./Lyrics";
 import { lookOnline, type Fetch } from "./online";
 import { usePlayerState } from "./usePlayer";
 
-const get: Fetch = (url) => fetch(url);
+const get: Fetch = (url, headers) => fetch(url, { headers });
 
 const base64 = (b: Blob) =>
   new Promise<string>((ok, fail) => {
