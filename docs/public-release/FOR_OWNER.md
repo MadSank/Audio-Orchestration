@@ -14,7 +14,7 @@ Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 
 4. **More jumps in songs the phone reads itself.** Tried on 2026-12-22 and not included. It would have cut songs with no jumps from 25% to 12%, but Gemini scored the added jumps 76 out of 100 on average, against 89 for the normal ones, and 19% of them were under 60. The code is on the local branch `phone-top-up`. Round 9 went well (42 of 60 got a 5), but those were the PC's jumps with Gemini scores of 91 or more. The phone can't ask Gemini, so this stays out for now.
 
-5. **To rate when you have time** (keep the servers running; none of these change anything until you answer):
+5. **To rate when you have time** (the pages are off since 2026-12-23: ask for them; none of these change anything until you answer):
    - http://localhost:8000/eval/ : round 10, more jumps for songs that still have few.
    - http://localhost:8020 : ten detours, your idea of a jump that comes back after five seconds.
    - http://localhost:8010 : ten pairs for Wind mode.
@@ -34,3 +34,8 @@ Pick any; nothing here is built. Best first.
 2. **Line up 12 testers** with Android phones for the 14-day closed test that Google requires of new personal accounts. Invite 15 or more: anyone who leaves early doesn't count. The message to send, what to ask them to try and the questions Google asks afterwards are in `TESTERS.md` (2026-12-23).
 3. **Look at the store banner**: `store/feature-1024x500.png` (new, 2026-12-23). Google requires one. Its words are "Your songs, without an end".
 4. The Play Console steps are in `PLAY_STORE.md` ("The owner's steps"). The bundle builds: `app\android\app\build\outputs\bundle\release\app-release.aab`, signed with the debug key until you make the upload key.
+5. **The laptop's blue screens** (looked into 2026-12-23). Windows logged about 17 restarts without a clean shutdown since 31 October. The recorded codes differ (0x3B, 0x101, 0x20001, 0x1E), which points to the processor or memory more than to one program. Not proven. In order:
+   - Switch Armoury Crate from Turbo to Performance or Silent for a few days, and see if it stops.
+   - Run Windows Memory Diagnostic (search for it in Start; it restarts the laptop).
+   - If it still crashes, take it to ASUS with those codes. The BIOS (322) is already the newest on ASUS's page.
+6. **The rating pages are off**, as you asked on 2026-12-23. Say so when you want them back.
