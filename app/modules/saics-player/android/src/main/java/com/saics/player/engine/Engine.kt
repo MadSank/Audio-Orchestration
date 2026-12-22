@@ -939,7 +939,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       }
     } else {
       val nextSong = nextInQueue() ?: return
-      val s = slotOf(nextSong) ?: return
+      val s = slotOf(nextSong) ?: load(nextSong) ?: return // endRetry asks again, for the song after a bad one
       if (!ready(s)) return
       renderer.pending.set(Instruction(cs, end, s, 0, 0, tag = TAG_TRACK))
       endRetry = -1
@@ -1141,6 +1141,11 @@ class Engine(private val context: Context, private val listener: Listener) {
   private fun versionsOf(s: Song): List<Song> =
     if (s.group.isEmpty()) emptyList() else library.filter { it.group == s.group && it.id != s.id }
 
+  private fun queueLeads(): Boolean {
+    val l = loaded.getOrNull(renderer.slot)
+    return UpNext.queueLeads(mixActive, l?.entered == true, l?.pcm?.complete == true)
+  }
+
   private fun preload() {
     val c = current
     if (forever && c != null) {
@@ -1153,7 +1158,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       walker?.fallback?.let { byTrack[it] }?.let { slotOf(it) ?: load(it) }
     }
     // The next song is only needed when this one can end into it.
-    if (!mixOn && (!forever || c == null || versionsOf(c).isEmpty())) nextInQueue()?.let { slotOf(it) ?: load(it) }
+    if (queueLeads() && (!forever || c == null || versionsOf(c).isEmpty())) nextInQueue()?.let { slotOf(it) ?: load(it) }
     // Bars become available once decoding completes; the walk needs them.
     val l = loaded.getOrNull(renderer.slot)
     if (l != null) initWalk(l)
@@ -1171,7 +1176,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     if (song.id in bad) return null
     val busy = setOf(renderer.slot, renderer.armedSlot, renderer.pending.get()?.toSlot ?: -1)
     val keep = setOfNotNull(
-      alt?.id, nextInQueue()?.id.takeIf { !mixOn }, intent?.target?.id,
+      alt?.id, nextInQueue()?.id.takeIf { queueLeads() }, intent?.target?.id,
       plan?.let { byTrack[it.to]?.id }, moveInFlight?.let { byTrack[it.to]?.id }, moveRetry?.let { byTrack[it.to]?.id },
     )
     val free = (0 until SLOTS).firstOrNull { loaded[it] == null }

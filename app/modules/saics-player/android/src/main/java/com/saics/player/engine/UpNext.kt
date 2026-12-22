@@ -12,6 +12,12 @@ object UpNext {
     return rest.take(pos) + t + rest.drop(pos)
   }
 
+  /**
+   * Whether the queue decides what follows the song playing. A walk leads only through songs its map knows
+   * (`entered`), and a phone that never met the PC has no map: the music stopped at the song's end there.
+   */
+  fun queueLeads(walking: Boolean, entered: Boolean, decoded: Boolean): Boolean = !walking || (decoded && !entered)
+
   /** The queue with `songs` shuffled in after `index` (the song playing) and the `waiting` picks; ones already queued stay put. */
   fun <T> join(queue: List<T>, index: Int, songs: List<T>, key: (T) -> String, rng: kotlin.random.Random, waiting: Int = 0): List<T> {
     val out = queue.toMutableList()

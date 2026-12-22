@@ -39,6 +39,13 @@ class UpNextTest {
     assertEquals(setOf(2, 3, 4, 5), places)
   }
 
+  @Test fun theQueueLeadsWheneverTheWalkCannot() {
+    assertEquals(true, UpNext.queueLeads(walking = false, entered = false, decoded = false)) // no song map on this phone
+    assertEquals(true, UpNext.queueLeads(walking = true, entered = false, decoded = true)) // a song the map doesn't know
+    assertEquals(false, UpNext.queueLeads(walking = true, entered = false, decoded = false)) // not known yet
+    assertEquals(false, UpNext.queueLeads(walking = true, entered = true, decoded = true)) // the walk picks what's next
+  }
+
   @Test fun songsJoinAfterThePicksWaiting() {
     for (seed in 0..40) assertEquals("c", UpNext.join(q, 1, listOf("x"), key, kotlin.random.Random(seed), waiting = 1)[2])
     assertEquals(listOf("a", "b", "c", "d", "x"), UpNext.join(q, 3, listOf("x"), key, kotlin.random.Random(1)))
