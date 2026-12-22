@@ -97,10 +97,12 @@ export interface JukeboxInclude {
   to: number;
 }
 
-/** The softer asks beside the pins: includes, and rerolled songs kept out of a slot (slot -> track ids). */
+/** The softer asks beside the pins: includes, and rerolled songs kept out of a slot (slot -> track ids).
+ * Another seed gives another good order; the same one gives the same plan. */
 export interface JukeboxAsks {
   includes: JukeboxInclude[];
   avoid: Record<string, string[]>;
+  seed: number;
 }
 
 export interface PlayerState {
@@ -162,6 +164,7 @@ export interface PlayerState {
   /** The latest error the player spoke (also shown on screen); at = epoch ms. */
   error?: { text: string; at: number } | null;
   jukeboxAvoid?: Record<string, string[]>;
+  jukeboxSeed?: number;
   /** Shuffle on: the two-stage shuffle and the portal walk; off: library order, each song whole. */
   shuffle?: boolean;
   /** Speed: plain varispeed, made from the song itself (Normal ×1, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3). */

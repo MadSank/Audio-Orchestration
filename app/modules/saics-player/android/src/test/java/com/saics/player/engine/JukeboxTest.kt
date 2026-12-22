@@ -516,6 +516,50 @@ class JukeboxTest {
     assertEquals(setOf("S", "T", "U"), ids(mid).drop(1).toSet())
   }
 
+  // ── included songs in any order, and rerolled (owner, 2026-12-22) ───────
+
+  private val five = listOf("S", "T", "U", "V", "W")
+  private fun fiveIncluded() = graph(*((1..8).map { track("P$it") } + five.map { track(it) }).toTypedArray())
+  private fun asksFor(seed: Int, avoid: Map<Int, Set<String>> = emptyMap()) =
+    JukeboxAsks(five.map { JukeboxAsks.Include(it, 1, 10) }, avoid, seed)
+
+  @Test fun anotherSeedPlaysTheIncludedSongsInAnotherOrder() {
+    val g = fiveIncluded()
+    val orders = (1..12).map { seed ->
+      val p = planAsks(g, emptyMap(), asksFor(seed))
+      assertEquals(ids(p), ids(planAsks(g, emptyMap(), asksFor(seed)))) // what the screen shows is what plays
+      ids(p).filter { it in five }.also { assertEquals(five.toSet(), it.toSet()) }
+    }
+    assertTrue("${orders.toSet().size} orders", orders.toSet().size >= 8)
+  }
+
+  @Test fun aPortalStillBeatsACutWhateverTheSeed() {
+    val g = graph(track("A", listOf(edge(50, "X", 8, 0.8))), track("X"), track("Y"), track("Z"), track("B"))
+    for (seed in 1..40) assertEquals("X", ids(planAsks(g, mapOf(1 to "A"), JukeboxAsks(listOf(JukeboxAsks.Include("B", 3, 3)), seed = seed)))[1])
+  }
+
+  @Test fun rerollingAnIncludedSongMovesItWithinItsRange() {
+    val g = fiveIncluded()
+    val row = planAsks(g, emptyMap(), asksFor(3)).slots.first { it.included }
+    val p = planAsks(g, emptyMap(), asksFor(3, mapOf(row.slot to setOf(row.track))))
+    assertTrue(p.trackAt(row.slot) != row.track)
+    assertTrue(p.slots.single { it.track == row.track }.slot in 1..10)
+    assertEquals(5, p.slots.count { it.included })
+  }
+
+  @Test fun anIncludedSongWithNowhereElseToGoStays() {
+    val g = graph(track("A"), track("P"), track("Q"), track("S"))
+    val asks = JukeboxAsks(listOf(JukeboxAsks.Include("S", 2, 2)), mapOf(2 to setOf("S")))
+    assertEquals("S", planAsks(g, mapOf(1 to "A"), asks).trackAt(2))
+  }
+
+  @Test fun lateIncludesAreNotForcedIntoTheOrderTheyWereAdded() {
+    val asks = JukeboxAsks(listOf("S", "T", "U").map { JukeboxAsks.Include(it, 1, 4) }, seed = 7)
+    val a = asks.after(4, emptySet())
+    assertEquals(listOf("S", "T", "U").map { JukeboxAsks.Include(it, 5, 7) }, a.includes)
+    assertEquals(7, a.seed)
+  }
+
   @Test fun midRideIncludesThatNoLongerFitMoveLater() { // at slot 5, four songs left for 6-8
     val asks = JukeboxAsks(includes = listOf("S", "T", "U", "V").map { JukeboxAsks.Include(it, 1, 8) })
     val got = asks.after(5, setOf("P1"), pins = setOf(7))

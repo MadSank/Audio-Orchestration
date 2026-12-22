@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { placePin } from "../src/slots.ts";
+import { includeAnywhere, placePin } from "../src/slots.ts";
 
 const pins = [{ uri: "a", slot: 1 }, { uri: "killa", slot: 3 }, { uri: "b", slot: 7 }];
 
@@ -37,4 +37,20 @@ test("its own old slot doesn't block it", () => {
 test("rubbish input changes nothing", () => {
   assert.equal(placePin(pins, "killa", Number.NaN, 1).slot, 3);
   assert.equal(placePin(pins, "killa", 0, 1).slot, 3);
+});
+
+test("included songs share one stretch of slots, wide enough for all of them", () => {
+  let l = [];
+  for (let i = 0; i < 4; i++) l = includeAnywhere(l, `s${i}`, 1);
+  assert.deepEqual(l.map((x) => [x.from, x.to]), Array(4).fill([1, 8]));
+  for (let i = 4; i < 12; i++) l = includeAnywhere(l, `s${i}`, 1);
+  assert.deepEqual(l.map((x) => [x.from, x.to]), Array(12).fill([1, 24])); // the ninth song used to have no room
+  assert.equal(includeAnywhere(l, "s3", 1), l);
+});
+
+test("a range you typed stays as typed", () => {
+  let l = includeAnywhere([], "typed", 1).map((x) => ({ ...x, from: 3, to: 5 }));
+  for (let i = 0; i < 6; i++) l = includeAnywhere(l, `s${i}`, 1);
+  assert.deepEqual([l[0].from, l[0].to], [3, 5]);
+  assert.deepEqual([l[1].from, l[1].to], [1, 14]);
 });

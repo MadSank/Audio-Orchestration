@@ -5,13 +5,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { JUKEBOX, type JukeboxInclude, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
-import { placePin } from "../slots";
+import { includeAnywhere, placePin } from "../slots";
 import { keyColor, Mono, Narrow, Serif, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font, target } from "../theme/tokens";
 
 const main = (g: SongGroup) => g.versions.find((v) => v.version === "original") ?? g.versions[0];
 const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+const newSeed = () => 1 + Math.floor(Math.random() * 2147483646);
 
 /** Planned Jukebox: pin songs to their turn in the queue; the phone picks the songs between. */
 export default function Plan() {
@@ -29,6 +31,8 @@ export default function Plan() {
   const [addFor, setAddFor] = useState<"pin" | "include">("pin");
   const [includes, setIncludes] = useState<JukeboxInclude[]>([]);
   const [avoid, setAvoid] = useState<Record<string, string[]>>({}); // rerolled songs kept out of a slot
+  const [seed, setSeed] = useState(newSeed); // another seed, another good order
+  const lastReroll = useRef<JukeboxRow | null>(null);
   const [ranging, setRanging] = useState<string | null>(null); // uri whose include range is being typed
   const [fromText, setFromText] = useState("");
   const [toText, setToText] = useState("");
@@ -52,7 +56,8 @@ export default function Plan() {
     setCompletions(state.jukeboxCompletions ?? 2);
     setIncludes(state.jukeboxIncludes ?? []);
     setAvoid(state.jukeboxAvoid ?? {});
-  }, [state, pins]);
+    if (playing && state.jukeboxSeed) setSeed(state.jukeboxSeed); // the ride's own order, until asked for another
+  }, [state, pins, playing]);
 
   // Re-plan on every change.
   useEffect(() => {
@@ -63,11 +68,26 @@ export default function Plan() {
       return;
     }
     let live = true;
-    SaicsPlayer.planJukebox(pins, completions, { includes, avoid })
-      .then((r) => { if (live) { setRows(r); setError(null); } })
+    SaicsPlayer.planJukebox(pins, completions, { includes, avoid, seed })
+      .then((r) => {
+        if (!live) return;
+        setRows(r);
+        setError(null);
+        // An included song with nowhere else to go stays where it is: take that reroll back and say so.
+        const was = lastReroll.current;
+        lastReroll.current = null;
+        if (was && r.some((x) => x.included && x.slot === was.slot && x.trackId === was.trackId)) {
+          setAvoid((a) => {
+            const { [was.slot]: here = [], ...rest } = a;
+            const left = here.filter((t) => t !== was.trackId);
+            return left.length ? { ...rest, [was.slot]: left } : rest;
+          });
+          setNote(`${displayName(was.title).title} has nowhere else to go. Give it more slots to move in.`);
+        }
+      })
       .catch((e) => { if (live) setError(String(e?.message ?? e)); });
     return () => { live = false; };
-  }, [pins, includes, avoid, completions, playing]);
+  }, [pins, includes, avoid, seed, completions, playing]);
 
   const nowSlot = playing ? state!.jukebox!.slot : 0;
   // While it plays, the live plan (from the slot playing); edits apply with Re-plan.
@@ -112,13 +132,10 @@ export default function Plan() {
     setPick(null);
   }
 
-  /** A song to play somewhere in a range of slots: from the next open slot, over the next eight. */
+  /** A song to play somewhere in the slots still open, in any order with the other included ones. */
   function include(uri: string) {
     const from = Math.max(1, nowSlot + 1);
-    setIncludes((l) => (l.some((x) => x.uri === uri) ? l : [...l, { uri, from, to: from + 7 }]));
-    setFromText(String(from));
-    setToText(String(from + 7));
-    setRanging(uri);
+    setIncludes((l) => includeAnywhere(l, uri, from));
     setQ("");
     setAdding(false);
     setPick(null);
@@ -133,10 +150,18 @@ export default function Plan() {
     setIncludes((l) => l.map((x) => (x.uri === uri ? { ...x, from: Math.min(a, 999), to: Math.min(b, 999) } : x)));
   }
 
-  /** Another song in this bridge slot: the one there now stays out of it. */
+  /** Another song in this slot: the one there now stays out of it (an included one plays elsewhere in its range). */
   function reroll(r: JukeboxRow) {
+    lastReroll.current = r;
+    setNote(null);
     setAvoid((a) => ({ ...a, [r.slot]: [...(a[r.slot] ?? []), r.trackId] }));
     if (playing) setNote("Press Re-plan to hear the change. The songs next to it may change too, to keep the flow.");
+  }
+
+  /** Another order for every song that isn't pinned. */
+  function rerollAll() {
+    setSeed(newSeed());
+    setNote(playing ? "Press Re-plan to hear the new order." : null);
   }
 
   function choose(g: SongGroup) {
@@ -159,7 +184,7 @@ export default function Plan() {
   }
 
   function start(blind: boolean) {
-    SaicsPlayer.startJukebox(blind ? [] : pins ?? [], completions, blind ? { includes: [], avoid: {} } : { includes, avoid })
+    SaicsPlayer.startJukebox(blind ? [] : pins ?? [], completions, blind ? { includes: [], avoid: {}, seed } : { includes, avoid, seed })
       .then(() => router.replace("/now-playing"))
       .catch((e) => setError(String(e?.message ?? e)));
   }
@@ -246,7 +271,7 @@ export default function Plan() {
                     ) : (
                       <Pressable onPress={() => { setFromText(String(x.from)); setToText(String(x.to)); setRanging(x.uri); }}
                         accessibilityRole="button" accessibilityLabel={`Included between slots ${x.from} and ${x.to}. Change the range`} hitSlop={8}>
-                        <Mono c={color.paper} style={s.slotTap}>INCLUDED · SOMEWHERE IN SLOTS {x.from}–{x.to}</Mono>
+                        <Mono c={color.paper} style={s.slotTap}>{x.from === x.to ? `INCLUDED · SLOT ${x.from}` : `INCLUDED · ANY ORDER, SLOTS ${x.from}–${x.to}`}</Mono>
                       </Pressable>
                     )}
                   </View>
@@ -293,8 +318,8 @@ export default function Plan() {
                   </Mono>
                 ) : null}
               </View>
-              {!item.pinned && !item.included && item.slot > nowSlot && item.trackId ? (
-                <Word label="↻" size={22} onPress={() => reroll(item)} accessibilityLabel="Another song here" style={s.step} />
+              {!item.pinned && item.slot > nowSlot && item.trackId ? (
+                <Word label="↻" size={22} onPress={() => reroll(item)} accessibilityLabel={item.included ? "Play this song in another slot" : "Another song here"} style={s.step} />
               ) : null}
               {item.pinned && item.uri && item.slot > nowSlot ? (
                 <View style={s.moves}>
@@ -310,7 +335,12 @@ export default function Plan() {
 
       {!adding ? (
         <View style={{ paddingHorizontal: 24 }}>
-          {shown.length ? <Mono style={{ marginBottom: 4 }}>{portals} PORTAL{portals === 1 ? "" : "S"} · {cuts} CUT{cuts === 1 ? "" : "S"}</Mono> : null}
+          {shown.length ? (
+            <View style={s.bar}>
+              <Mono style={{ alignSelf: "center" }}>{portals} PORTAL{portals === 1 ? "" : "S"} · {cuts} CUT{cuts === 1 ? "" : "S"}</Mono>
+              <Word label="Reroll all" onPress={rerollAll} accessibilityLabel="Another order for every song that isn't pinned" />
+            </View>
+          ) : null}
           <View style={s.bar}>
             <Word label="Pin a song" onPress={() => { setAddFor("pin"); setAdding(true); }} />
             <Word label="Include a song" onPress={() => { setAddFor("include"); setAdding(true); }} />

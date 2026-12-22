@@ -55,23 +55,28 @@ data class JukeboxSlot(
 )
 
 /** The owner's softer asks, beside the pins: [includes] are songs to play somewhere in a range of
- *  slots (the planner picks where); [avoid] keeps rerolled songs out of a slot (slot -> track ids). */
-data class JukeboxAsks(val includes: List<Include> = emptyList(), val avoid: Map<Int, Set<String>> = emptyMap()) {
+ *  slots (the planner picks where); [avoid] keeps rerolled songs out of a slot (slot -> track ids).
+ *  [seed] picks one of the many good orders, the same one each time; 0: always the best-scoring one. */
+data class JukeboxAsks(val includes: List<Include> = emptyList(), val avoid: Map<Int, Set<String>> = emptyMap(), val seed: Int = 0) {
   data class Include(val track: String, val from: Int, val to: Int)
 
   /** What still applies once [slot] is playing, with [played] tracks behind it and [pins] (slots)
    *  ahead. Includes not played yet start after [slot]; one whose range no longer has room (the
-   *  ride got there first) ends later instead, so it still plays as soon as it can. */
+   *  ride got there first) ends later instead, so it still plays as soon as it can. Several late
+   *  ones share the slots they need, so they may come in any order. */
   fun after(slot: Int, played: Set<String>, pins: Set<Int> = emptySet()): JukeboxAsks {
     var next = slot + 1
+    var lateEnd = 0
     val left = includes.filter { it.track !in played }.sortedBy { it.to }.map { inc ->
       val from = max(inc.from, slot + 1)
       var at = max(next, from)
       while (at in pins) at++
       next = at + 1
-      inc.copy(from = from, to = max(inc.to, at))
-    }
-    return JukeboxAsks(left, avoid.filterKeys { it > slot })
+      val late = at > inc.to
+      if (late) lateEnd = at
+      late to inc.copy(from = from)
+    }.map { (late, inc) -> if (late) inc.copy(to = lateEnd) else inc }
+    return JukeboxAsks(left, avoid.filterKeys { it > slot }, seed)
   }
 
   companion object {
@@ -165,12 +170,25 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
 
   /** Fills the slots up to the last pin (or the last include's range); [current] = (slot, track,
    *  landing bar) re-plans from the song playing. Includes land inside their range; avoided songs
-   *  stay out of their slot. */
+   *  stay out of their slot. A rerolled include moves within its range; with nowhere else to go
+   *  it stays (the ride matters more than the reroll). */
   fun plan(
     pins: Map<Int, String>, completions: Int = COMPLETIONS, current: Triple<Int, String, Int>? = null, beam: Int = BEAM,
     asks: JukeboxAsks = JukeboxAsks.NONE,
   ): JukeboxPlan {
     check(pins, current, asks)
+    val included = asks.includes.map { it.track }.filter { current == null || key(it) != key(current.second) }.toSet()
+    if (asks.avoid.values.none { a -> a.any { it in included } }) return search(pins, completions, current, beam, asks)
+    return try {
+      search(pins, completions, current, beam, asks)
+    } catch (e: IllegalArgumentException) {
+      search(pins, completions, current, beam, asks.copy(avoid = asks.avoid.mapValues { (_, a) -> a - included }))
+    }
+  }
+
+  private fun search(
+    pins: Map<Int, String>, completions: Int, current: Triple<Int, String, Int>?, beam: Int, asks: JukeboxAsks,
+  ): JukeboxPlan {
     val start = current?.first ?: 1
     // A song playing now (any version of it) has had its include.
     val inc = asks.includes.filter { current == null || key(it.track) != key(current.second) }
@@ -182,6 +200,7 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
     fun hand(x: String, land: Int, y: String) = cache.getOrPut(Triple(x, land, y)) {
       handoff(graph.tracks.getValue(x), land, graph.tracks.getValue(y), completions)
     }
+    fun worth(x: String, h: Handoff, y: String) = h.value + wobble(asks.seed, x, y)
     fun gapOf(x: String, y: String) = tempoGap(graph.tracks.getValue(x).bpm, graph.tracks.getValue(y).bpm)
     fun due(slot: Int, used: Set<String>) = inc.filter { it.to == slot && key(it.track) !in used }
 
@@ -201,9 +220,9 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
         if (need == free && tight == null) tight = end
       }
       pins[slot]?.let { return listOf(it) }
-      tight?.let { end -> return left.filter { it.to <= end && slot >= it.from }.map { it.track } }
       val avoid = asks.avoid[slot].orEmpty()
-      val open = inc.filter { slot >= it.from && key(it.track) !in used }.map { it.track }
+      tight?.let { end -> return left.filter { it.to <= end && slot >= it.from && it.track !in avoid }.map { it.track } }
+      val open = left.filter { slot >= it.from && it.track !in avoid }.map { it.track }
       return cands.filter { key(it) !in used && it !in avoid } + open
     }
 
@@ -227,7 +246,7 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
         val x = st.path.last()
         for (y in options(slot, st.used)) {
           val h = hand(x, st.lands.last(), y)
-          nxt.add(St(st.value + h.value, st.gap + gapOf(x, y), st.path + y, st.lands + h.toBar, st.hs + h, st.used + key(y), st.rep))
+          nxt.add(St(st.value + worth(x, h, y), st.gap + gapOf(x, y), st.path + y, st.lands + h.toBar, st.hs + h, st.used + key(y), st.rep))
         }
       }
       if (nxt.isEmpty() && pins[slot] == null && states.all { due(slot, it.used).isEmpty() }) {
@@ -239,7 +258,7 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
           for (y in walkable) {
             if (key(y) == key(x) || key(y) == after || y in avoid || inc.any { key(it.track) == key(y) }) continue
             val h = hand(x, st.lands.last(), y)
-            nxt.add(St(st.value + h.value - 0.5, st.gap + gapOf(x, y), st.path + y, st.lands + h.toBar, st.hs + h, st.used + key(y), true))
+            nxt.add(St(st.value + worth(x, h, y) - 0.5, st.gap + gapOf(x, y), st.path + y, st.lands + h.toBar, st.hs + h, st.used + key(y), true))
           }
         }
       }
@@ -261,6 +280,16 @@ class JukeboxPlanner(private val graph: PortalGraph, private val index: JukeboxI
     const val COMPLETIONS = 2 // owner's default; a setting (1-5)
     const val BEAM = 256
     const val CUT_TEMPO_SPAN = 0.08
+    const val WOBBLE = 0.35 // under the 0.5 between the best cut and the weakest portal
+
+    /** A small, repeatable nudge on x into y, so another seed gives another good order. */
+    fun wobble(seed: Int, x: String, y: String): Double {
+      if (seed == 0) return 0.0
+      var h = (seed * 31 + x.hashCode()) * 31 + y.hashCode() // then mixed well (murmur3's last step)
+      h = (h xor (h ushr 16)) * -0x7a143595
+      h = (h xor (h ushr 13)) * -0x3d4d51cb
+      return WOBBLE * ((h xor (h ushr 16)) ushr 1) / Int.MAX_VALUE
+    }
 
     /** Relative tempo difference with half and double time folded in. */
     fun tempoGap(a: Double, b: Double): Double {

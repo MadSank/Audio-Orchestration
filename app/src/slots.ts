@@ -24,3 +24,16 @@ export function placePin(pins: Pin[], uri: string, want: number, min: number): {
   const next = pins.map((p) => (p.uri === uri ? { ...p, slot } : p)).sort((a, b) => a.slot - b.slot);
   return { pins: next, slot, exact: slot === target };
 }
+
+export type Include = { uri: string; from: number; to: number };
+
+const width = (songs: number) => Math.max(8, 2 * songs);
+
+/** Include [uri] anywhere in the slots from [from]. Included songs share one stretch, twice as long
+ * as there are songs, so any order fits; a range typed by hand stays as it is. */
+export function includeAnywhere(list: Include[], uri: string, from: number): Include[] {
+  if (list.some((x) => x.uri === uri)) return list;
+  const to = from + width(list.length + 1) - 1;
+  const shared = (x: Include) => x.to - x.from + 1 === width(list.length);
+  return [...list.map((x) => (shared(x) ? { ...x, from, to } : x)), { uri, from, to }];
+}

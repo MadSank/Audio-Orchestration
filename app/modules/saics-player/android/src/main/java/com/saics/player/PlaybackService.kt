@@ -744,8 +744,11 @@ class PlaybackService : MediaLibraryService() {
   /** Rerolled songs kept out of a slot (slot -> track ids). */
   var jukeboxAvoid: Map<Int, Set<String>> = emptyMap()
     private set
+  /** Which of the good orders this ride has (JukeboxAsks.seed): the Plan screen's, or a new one per start. */
+  var jukeboxSeed = 0
+    private set
 
-  private fun trackAsks(includes: List<Triple<String, Int, Int>>, avoid: Map<Int, Set<String>>): JukeboxAsks {
+  private fun trackAsks(includes: List<Triple<String, Int, Int>>, avoid: Map<Int, Set<String>>, seed: Int): JukeboxAsks {
     val byUri = library.associateBy { it.uri }
     return JukeboxAsks(
       includes.map { (uri, from, to) ->
@@ -753,6 +756,7 @@ class PlaybackService : MediaLibraryService() {
         JukeboxAsks.Include(tid, from, to)
       },
       avoid,
+      seed,
     )
   }
 
@@ -766,17 +770,18 @@ class PlaybackService : MediaLibraryService() {
 
   /** The Plan screen's preview: one row per slot (throws for pins that can't be planned). */
   fun planJukebox(
-    pins: Map<Int, String>, completions: Int, includes: List<Triple<String, Int, Int>> = emptyList(), avoid: Map<Int, Set<String>> = emptyMap(),
+    pins: Map<Int, String>, completions: Int, includes: List<Triple<String, Int, Int>> = emptyList(), avoid: Map<Int, Set<String>> = emptyMap(), seed: Int = 0,
   ): List<Map<String, Any?>> =
-    player.engine.planJukebox(trackPins(pins), completions, trackAsks(includes, avoid)).slots.map { player.engine.jukeboxRow(it) }
+    player.engine.planJukebox(trackPins(pins), completions, trackAsks(includes, avoid, seed)).slots.map { player.engine.jukeboxRow(it) }
 
   /** Start the Jukebox with these pins (none: Blind); while it plays, re-plan after the song playing. */
   fun startJukebox(
     pins: Map<Int, String>, completions: Int, announce: Boolean,
     includes: List<Triple<String, Int, Int>> = jukeboxIncludes, avoid: Map<Int, Set<String>> = jukeboxAvoid,
+    seed: Int = kotlin.random.Random.nextInt(1, Int.MAX_VALUE),
   ) {
     val tp = trackPins(pins)
-    val asks = trackAsks(includes, avoid)
+    val asks = trackAsks(includes, avoid, seed)
     if (tp.isNotEmpty() || asks.includes.isNotEmpty()) player.engine.validateJukebox(tp, asks) // refuse bad pins before anything changes
     upNext = null
     // Playing or paused, the ride carries on: re-plan after the song in hand (with any new completions).
@@ -785,8 +790,9 @@ class PlaybackService : MediaLibraryService() {
     jukeboxCompletions = completions.coerceIn(1, 5)
     jukeboxIncludes = includes
     jukeboxAvoid = avoid
+    jukeboxSeed = seed
     prefs.edit().putString("jukeboxPins", JSONObject(pins.mapKeys { it.key.toString() }).toString())
-      .putInt("jukeboxCompletions", jukeboxCompletions)
+      .putInt("jukeboxCompletions", jukeboxCompletions).putInt("jukeboxSeed", seed)
       .putString("jukeboxIncludes", JSONArray(includes.map { (u, f, t) -> JSONObject().put("uri", u).put("from", f).put("to", t) }).toString())
       .putString("jukeboxAvoid", JSONObject(avoid.entries.associate { (k, v) -> k.toString() to JSONArray(v.toList()) }).toString())
       .apply()
@@ -908,6 +914,7 @@ class PlaybackService : MediaLibraryService() {
       "versions" to versions.map { mapOf("uri" to it.uri, "title" to it.title, "version" to it.version) },
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
       "jukeboxIncludes" to jukeboxIncludes.map { (u, f, t) -> mapOf("uri" to u, "from" to f, "to" to t) },
+      "jukeboxSeed" to jukeboxSeed,
       "jukeboxAvoid" to jukeboxAvoid.entries.associate { (k, v) -> k.toString() to v.toList() },
       "shuffle" to shuffle, "speed" to mapOf("name" to Speed.ALL[speedIndex].name, "rate" to (if (speedIndex == 0) 1.0 else player.engine.rate().toDouble())), "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
       "arc" to arc?.takeIf { station == ARC }?.let { mapOf("bpm" to Math.round(it.target()).toInt(), "minutes" to it.minutes, "played" to it.played) },
@@ -989,7 +996,7 @@ class PlaybackService : MediaLibraryService() {
     val uri = savedQueue().let { (items, i, _) -> items.getOrNull(i)?.mediaId }
     val tid = library.firstOrNull { it.uri == uri }?.trackId?.takeIf { it.isNotEmpty() }
     val tp = try { trackPins(jukeboxPins) } catch (e: IllegalArgumentException) { emptyMap() }
-    val asks = try { trackAsks(jukeboxIncludes, jukeboxAvoid) } catch (e: IllegalArgumentException) { JukeboxAsks.NONE }
+    val asks = try { trackAsks(jukeboxIncludes, jukeboxAvoid, jukeboxSeed) } catch (e: IllegalArgumentException) { JukeboxAsks.NONE }
     val pool = library.filter { it.trackId.isNotEmpty() && "lofi vhs" !in it.file.lowercase() }
     player.engine.setMix(true, pool.map { it.trackId }.toSet())
     player.engine.setJukebox(true, tp, jukeboxCompletions, from = tid?.let { slot to it }, asks = asks)
@@ -1122,6 +1129,7 @@ class PlaybackService : MediaLibraryService() {
     hidden = prefs.getStringSet("notAgain", emptySet())?.toSet() ?: emptySet()
     player.engine.setHidden(hidden)
     jukeboxCompletions = prefs.getInt("jukeboxCompletions", 2)
+    jukeboxSeed = prefs.getInt("jukeboxSeed", 0)
     jukeboxPins = try {
       val o = JSONObject(prefs.getString("jukeboxPins", "{}") ?: "{}")
       o.keys().asSequence().associate { it.toInt() to o.getString(it) }

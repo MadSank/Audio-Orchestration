@@ -97,6 +97,8 @@ class SaicsPlayerModule : Module() {
       slot to (v as? List<*>).orEmpty().filterIsInstance<String>().toSet()
     }.toMap()
 
+  private fun jukeboxSeed(asks: Map<String, Any?>): Int = (asks["seed"] as? Number)?.toInt() ?: 0
+
   override fun definition() = ModuleDefinition {
     Name("SaicsPlayer")
     Events("onButton", "onState", "onAction")
@@ -312,13 +314,13 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("planJukebox") { pins: List<Map<String, Any?>>, completions: Int, asks: Map<String, Any?>, promise: Promise ->
       ensureService { svc -> // seconds of beam search: off the main thread
         planExec.execute {
-          try { promise.resolve(svc.planJukebox(jukeboxPins(pins), completions, jukeboxIncludes(asks), jukeboxAvoid(asks))) }
+          try { promise.resolve(svc.planJukebox(jukeboxPins(pins), completions, jukeboxIncludes(asks), jukeboxAvoid(asks), jukeboxSeed(asks))) }
           catch (e: Exception) { promise.reject("ERR_SAICS", e.message, e) }
         }
       }
     }
     AsyncFunction("startJukebox") { pins: List<Map<String, Any?>>, completions: Int, asks: Map<String, Any?>, promise: Promise ->
-      onUiAction(promise) { it.startJukebox(jukeboxPins(pins), completions, announce = false, jukeboxIncludes(asks), jukeboxAvoid(asks)); null }
+      onUiAction(promise) { it.startJukebox(jukeboxPins(pins), completions, announce = false, jukeboxIncludes(asks), jukeboxAvoid(asks), jukeboxSeed(asks)); null }
     }
     AsyncFunction("startStation") { index: Int, promise: Promise ->
       onUiAction(promise) { it.startStation(index, announce = true); null }
