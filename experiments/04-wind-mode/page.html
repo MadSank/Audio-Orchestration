@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAICS Wind mode</title>
+<style>
+  :root { --bg: #0E0C0A; --fg: #EEE5D3; --dim: #A79F90; --on: #E8452A; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 20px; }
+  h1 { font-size: 30px; margin: 0; }
+  p { color: var(--dim); margin: 8px 0 24px; }
+  button { font: inherit; color: var(--fg); background: #1E1A16; border: 0; border-radius: 10px; padding: 16px; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.on { background: var(--on); color: #0E0C0A; font-weight: 700; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 28px; }
+  .two { grid-template-columns: 1fr 1fr; }
+  .two button { font-size: 28px; }
+  input { width: 100%; accent-color: var(--on); margin: 8px 0 28px; }
+  #reveal { min-height: 3em; }
+</style>
+<main>
+  <h1>Wind mode</h1>
+  <p id="count">Loading…</p>
+  <div id="work" hidden>
+    <label for="wind">Wind: set it to sound like your ride, then leave it</label>
+    <input id="wind" type="range" min="-6" max="16" step="1" value="8">
+    <div>Same song, two ways. Switch whenever you like.</div>
+    <div class="row two"><button id="a">A</button><button id="b">B</button></div>
+    <div>Which would you rather ride with?</div>
+    <div class="row"><button data-c="a">A</button><button data-c="same">No difference</button><button data-c="b">B</button></div>
+    <button id="stop">Stop the sound</button>
+  </div>
+  <p id="reveal" role="status"></p>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const rater = new URLSearchParams(location.search).get("rater") || "owner";
+  const MASTER = 0.2; // room for the wind on top of the music
+  const db = (x) => 10 ** (x / 20);
+  let ctx, wind, gains, todo = [], total = 0, playing = [], heard = {};
+  $("wind").value = localStorage.getItem("wind") ?? 8;
+
+  async function sound(name) {
+    return ctx.decodeAudioData(await (await fetch(`/out/${name}.wav`)).arrayBuffer());
+  }
+  function loop(buffer, gain) {
+    const s = ctx.createBufferSource();
+    s.buffer = buffer; s.loop = true; s.connect(gain); return s;
+  }
+  function stop() {
+    playing.forEach((s) => s.stop()); playing = [];
+    for (const k of ["a", "b"]) $(k).classList.remove("on");
+  }
+  // A and B run together and only their gains change, so switching keeps the place in the song.
+  async function play(side) {
+    const pair = todo[0];
+    if (!ctx) {
+      ctx = new AudioContext();
+      gains = Object.fromEntries(["a", "b", "wind"].map((k) => [k, ctx.createGain()]));
+      for (const g of Object.values(gains)) { g.gain.value = 0; g.connect(ctx.destination); }
+    }
+    ctx.resume();
+    if (!playing.length) {
+      wind ??= sound("wind");
+      const [w, a, b] = await Promise.all([wind, sound(`${pair}-a`), sound(`${pair}-b`)]);
+      if (playing.length || todo[0] !== pair) return;
+      playing = [loop(w, gains.wind), loop(a, gains.a), loop(b, gains.b)];
+      const at = ctx.currentTime + 0.05;
+      playing.forEach((s) => s.start(at));
+      blow();
+    }
+    for (const k of ["a", "b"]) {
+      gains[k].gain.setTargetAtTime(k === side ? MASTER : 0, ctx.currentTime, 0.01);
+      $(k).classList.toggle("on", k === side);
+    }
+    heard[side] = true;
+    ready();
+  }
+  function blow() { if (gains) gains.wind.gain.setTargetAtTime(MASTER * db(+$("wind").value), ctx.currentTime, 0.05); }
+  function ready() { document.querySelectorAll("[data-c]").forEach((b) => (b.disabled = !(heard.a && heard.b))); }
+  function show() {
+    $("work").hidden = !todo.length;
+    $("count").textContent = todo.length
+      ? `Song ${total - todo.length + 1} of ${total}. Use your helmet or headphones: laptop speakers can't play the wind's rumble.`
+      : "All done, thank you. You can close this page.";
+    heard = {}; ready();
+  }
+  async function answer(choice) {
+    document.querySelectorAll("[data-c]").forEach((b) => (b.disabled = true)); // one answer a song
+    const r = await fetch("/answer", { method: "POST", body: JSON.stringify({ pair: todo[0], choice, rater, wind_db: +$("wind").value }) }).catch(() => null);
+    if (!r?.ok) { $("reveal").textContent = "That answer wasn't saved. Try again."; ready(); return; }
+    const { wind_is, extra_lu } = await r.json();
+    stop(); todo.shift();
+    $("reveal").textContent = `Last song: ${wind_is.toUpperCase()} was Wind mode${extra_lu ? ", also a little louder" : ", at the same loudness"}.`;
+    show();
+  }
+  $("a").onclick = () => play("a");
+  $("b").onclick = () => play("b");
+  $("stop").onclick = stop;
+  $("wind").oninput = () => { localStorage.setItem("wind", $("wind").value); blow(); };
+  document.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => answer(b.dataset.c)));
+  fetch(`/todo?rater=${encodeURIComponent(rater)}`).then((r) => r.json())
+    .then((d) => { ({ todo, total } = d); show(); })
+    .catch(() => { $("count").textContent = "The page couldn't load its songs. Reload it."; });
+</script>
+</html>
