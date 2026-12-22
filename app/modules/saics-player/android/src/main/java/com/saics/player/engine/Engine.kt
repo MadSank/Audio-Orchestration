@@ -1026,10 +1026,10 @@ class Engine(private val context: Context, private val listener: Listener) {
   }
 
   /** A song that won't open or decode: never again this session, and whoever wanted it moves on. */
-  private fun unplayable(song: Song, why: String? = null) {
+  private fun unplayable(song: Song, why: String? = null, tooLong: Boolean = false) {
     if (bad.strike(song.id)) {
       log("can't play ${song.title}: ${why ?: "no audio came out"}; skipping it for now")
-      event("error", "Skipping a song that won't play")
+      event("error", if (tooLong) "Skipping ${song.title}: it is over ${Pcm.MAX_MINUTES} minutes long" else "Skipping a song that won't play")
     }
     if (alt?.id == song.id) alt = null
     if (plan?.to == song.trackId) plan = null
@@ -1180,7 +1180,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     loaded[free]?.pcm?.cancelled = true
     log("load ${song.title} [${song.version}] into slot $free")
     val opened = Decoder.open(context, song.uri) ?: run {
-      unplayable(song, Decoder.lastError)
+      unplayable(song, Decoder.lastError, Decoder.lastTooLong)
       return null
     }
     val (pcm, job) = opened

@@ -1,7 +1,6 @@
 package com.saics.player.engine
 
 import android.content.Context
-import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -17,9 +16,15 @@ import java.nio.ByteOrder
 object Decoder {
   /** Why the last [open] returned null, for the log. */
   @Volatile var lastError: String? = null
+    private set
+
+  /** The last [open] returned null because the song is over [Pcm.MAX_MINUTES]. */
+  @Volatile var lastTooLong = false
+    private set
 
   fun open(context: Context, uri: Uri): Pair<Pcm, () -> Unit>? {
     lastError = null
+    lastTooLong = false
     val ex = MediaExtractor()
     try {
       ex.setDataSource(context, uri, null)
@@ -39,6 +44,12 @@ object Decoder {
     ex.selectTrack(track)
     val format = ex.getTrackFormat(track)
     val durationS = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1e6 else 600.0
+    if (Pcm.tooLong(durationS)) {
+      ex.release()
+      lastError = "too long: ${(durationS / 60).toInt()} minutes"
+      lastTooLong = true
+      return null
+    }
     val pcm = try {
       Pcm.forSeconds(durationS)
     } catch (e: OutOfMemoryError) {
@@ -59,7 +70,7 @@ object Decoder {
       var skip = if (format.containsKey(MediaFormat.KEY_ENCODER_DELAY)) format.getInteger(MediaFormat.KEY_ENCODER_DELAY) else 0
       var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
       var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-      var floatPcm = false
+      var width = PcmIn.S16
       var resampler: Resampler? = if (rate != ENGINE_RATE) Resampler(rate) else null
       val info = MediaCodec.BufferInfo()
       var inputDone = false
@@ -88,26 +99,20 @@ object Decoder {
             rate = newRate
             resampler = if (rate != ENGINE_RATE) Resampler(rate) else null
           }
-          floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
-            f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+          if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+            val encoding = f.getInteger(MediaFormat.KEY_PCM_ENCODING)
+            width = PcmIn.of(encoding) ?: throw IllegalStateException("unknown sample format $encoding")
+          }
         } else if (o >= 0) {
           val b = codec.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())
           b.position(info.offset)
           b.limit(info.offset + info.size)
-          val bytesPer = if (floatPcm) 4 else 2
-          val frames = info.size / (bytesPer * channels)
-          val fb = if (floatPcm) b.slice().order(ByteOrder.nativeOrder()).asFloatBuffer() else null
+          val step = width.bytes * channels
+          val frames = info.size / step
           for (f in 0 until frames) {
-            var l: Float
-            var r: Float
-            if (fb != null) {
-              l = fb.get(f * channels)
-              r = if (channels > 1) fb.get(f * channels + 1) else l
-            } else {
-              val base = info.offset + f * channels * 2
-              l = b.getShort(base) / 32768f
-              r = if (channels > 1) b.getShort(base + 2) / 32768f else l
-            }
+            val base = info.offset + f * step
+            val l = width.read(b, base)
+            val r = if (channels > 1) width.read(b, base + width.bytes) else l
             if (skip > 0) {
               skip--
               continue

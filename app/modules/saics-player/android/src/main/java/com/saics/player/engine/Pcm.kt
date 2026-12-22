@@ -48,6 +48,14 @@ class Pcm(val capacity: Int) {
   companion object {
     private const val SCALE = 1f / 32768f
 
+    /**
+     * The longest song that plays. Twenty minutes is about 215 MB; with the next songs and the reading
+     * of new ones beside it, more would fill the app's memory, and then ordinary songs wouldn't load.
+     */
+    const val MAX_MINUTES = 20
+
+    fun tooLong(seconds: Double): Boolean = seconds > MAX_MINUTES * 60
+
     fun forSeconds(seconds: Double): Pcm =
       Pcm(((seconds * 1.02 + 2.0) * ENGINE_RATE).toInt().coerceAtLeast(ENGINE_RATE))
   }
