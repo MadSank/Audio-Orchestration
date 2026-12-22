@@ -31,5 +31,6 @@ Pick any; nothing here is built. Best first.
 ## Things to do
 
 1. **Google Drive is backing up `C:\saics`, build folders included.** It made the store bundle fail until you paused it. In Drive's settings, stop it backing up `app\android`, `app\node_modules` and `desktop\node_modules` (or the whole project, if GitHub is backup enough). The `.tmp.driveupload` folder in the project is Drive's; I haven't touched it.
-2. **Line up 12 testers** with Android phones for the 14-day closed test that Google requires of new personal accounts.
-3. The Play Console steps are in `PLAY_STORE.md` ("The owner's steps"). The bundle builds: `app\android\app\build\outputs\bundle\release\app-release.aab`, signed with the debug key until you make the upload key.
+2. **Line up 12 testers** with Android phones for the 14-day closed test that Google requires of new personal accounts. Invite 15 or more: anyone who leaves early doesn't count. The message to send, what to ask them to try and the questions Google asks afterwards are in `TESTERS.md` (2026-12-23).
+3. **Look at the store banner**: `store/feature-1024x500.png` (new, 2026-12-23). Google requires one. Its words are "Your songs, without an end".
+4. The Play Console steps are in `PLAY_STORE.md` ("The owner's steps"). The bundle builds: `app\android\app\build\outputs\bundle\release\app-release.aab`, signed with the debug key until you make the upload key.

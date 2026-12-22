@@ -34,12 +34,12 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
    ```
    The bundle is `app/android/app/build/outputs/bundle/release/app-release.aab`. Raise `versionCode` in `app.json` for every upload.
 5. **Run the checks**: `node tools/play-check.mjs`, then `python tools/bundle-check.py --private <your email>`, which looks inside the finished bundle (nothing it searches for is printed or sent). If you want the compliance repo's own guard too, run it yourself in Git Bash on `app/`. I read its checks but didn't run it, because it is someone else's script.
-6. **Fill in the Play Console forms** with the answers below, upload the bundle to the closed test, and invite the 12 testers.
+6. **Fill in the Play Console forms** with the answers below, upload the bundle to the closed test, and invite the testers (the message, what to try and the questions Google asks afterwards are in `TESTERS.md`).
 
 ## Store listing (draft)
 
 - **Name**: SAICS
-- **Short description** (up to 80 characters): Your own songs, looped forever and mixed seamlessly, analysed on your phone.
+- **Short description** (up to 80 characters): Your own songs, looped forever and mixed seamlessly, analysed on your phone
 - **Full description**:
   > SAICS plays the music already on your phone in a new way. It listens to each song once, on the phone, finds its beats and bars, and then:
   >
@@ -51,6 +51,7 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
   > Your songs are never uploaded or changed. No account, no ads, no tracking.
 - **Category**: Music & Audio. **Contact email**: the owner's, entered in Play Console (not in the repo).
 - **Privacy policy URL**: the website's `privacy.html` once it is published, for example `https://<your GitHub Pages site>/app/privacy.html`.
+- **Icon and feature graphic**: `store/icon-512.png` and `store/feature-1024x500.png`, both in Google's sizes; `store/make_art.py` draws them. Alt text for the graphic: "Two vinyl records and the words: Your songs, without an end".
 - **Screenshots**: phone 9:16, at least 2: Stations, Now Playing with the record, the helmet map and Ride. Take them on a phone with your own library.
 
 ## Data safety answers
