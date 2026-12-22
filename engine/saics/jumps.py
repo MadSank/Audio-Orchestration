@@ -47,8 +47,9 @@ ALIGN_BARS = 4  # direct alignment searches the target within +-4 bars …
 ALIGN_MARGIN = 0.04  # … and the best offset must beat its +-1/+-2 bar neighbours by this
 TAKE_MIN = 0.6  # Forever walk: a jump scoring below this is skipped: keep playing instead
 # Owner, 2026-12-22: usually only one jump a song was heard; aim for at least 4 or 5. It was
-# 60-120 s, with nothing landing on a bar heard in the last 60 s, which ruled out every jump back of less than
-# a minute. Over the library, songs with four good places or more went from 3 jumps to 6 (median).
+# 60-120 s, with nothing landing on a bar heard in the last 60 s, which ruled out every jump
+# back of less than a minute. Over the library, songs with four good places or more went from 3
+# jumps to 6 (median).
 PACE = (25.0, 50.0)  # Forever walk: seconds from one jump to the next
 HEARD_S = 30.0  # ... and none lands on a bar heard this recently
 REPEAT_ONE_GAP_S = 1.5  # (d) silence between the end and the restart
