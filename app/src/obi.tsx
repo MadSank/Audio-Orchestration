@@ -5,12 +5,20 @@ import Svg, { Circle, Defs, Path, Text as SvgText, TextPath } from "react-native
 
 import SaicsPlayer, { type PlayerState } from "../modules/saics-player";
 import { displayName } from "./names";
+import { scaleFor } from "./scale";
 import { color, font, OBI_WIDTH, target } from "./theme/tokens";
 
-/** Layouts are drawn for a 390-wide screen; this scales them to the phone. */
+/** What the layouts are scaled by on this screen (src/scale.ts). */
 export function useK(): number {
-  return useWindowDimensions().width / 390;
+  const { width, height } = useWindowDimensions();
+  return scaleFor(width, height);
 }
+
+/**
+ * How far the phone's "Font size" setting enlarges titles, buttons and data. They sit in fixed drawings
+ * (the dial, the button map) and are large already; reading text (Narrow) follows the setting in full.
+ */
+const MAX_GROWTH = 1.3;
 
 /**
  * The tails of g, p and y reach 0.23 of the size below the line, and a tight line leaves 0.14 there.
@@ -20,7 +28,7 @@ export function useK(): number {
  */
 export function Serif({ size = 22, c = color.paper, style, ...p }: TextProps & { size?: number; c?: string }) {
   const line = p.numberOfLines ? { lineHeight: size * 1.36, marginVertical: size * -0.1 } : { lineHeight: size * 1.16, overflow: "visible" as const };
-  return <Text {...p} style={[{ fontFamily: font.serif, fontSize: size, color: c }, line, style]} />;
+  return <Text maxFontSizeMultiplier={MAX_GROWTH} {...p} style={[{ fontFamily: font.serif, fontSize: size, color: c }, line, style]} />;
 }
 
 export function Narrow({ size = 17, c = color.paperDim, bold, style, ...p }: TextProps & { size?: number; c?: string; bold?: boolean }) {
@@ -28,7 +36,7 @@ export function Narrow({ size = 17, c = color.paperDim, bold, style, ...p }: Tex
 }
 
 export function Mono({ size = 12, c = color.paperDim, style, ...p }: TextProps & { size?: number; c?: string }) {
-  return <Text numberOfLines={1} {...p} style={[{ fontFamily: font.mono, fontSize: size, color: c }, style]} />;
+  return <Text numberOfLines={1} maxFontSizeMultiplier={MAX_GROWTH} {...p} style={[{ fontFamily: font.mono, fontSize: size, color: c }, style]} />;
 }
 
 /** The only kind of button text: a serif word you tap, vermilion when it's on. */
@@ -119,14 +127,14 @@ export function ObiTitle({ title, height, ink = color.night }: { title: string; 
     const size = Math.min(46 * k, height / Math.max(chars.length, 1) / 1.12);
     return (
       <View style={{ alignItems: "center" }}>
-        {chars.map((ch, i) => <Text key={i} style={{ fontFamily: font.serif, fontSize: size, lineHeight: size * 1.12, color: ink, includeFontPadding: false }}>{ch}</Text>)}
+        {chars.map((ch, i) => <Text key={i} allowFontScaling={false} style={{ fontFamily: font.serif, fontSize: size, lineHeight: size * 1.12, color: ink, includeFontPadding: false }}>{ch}</Text>)}
       </View>
     );
   }
   const across = OBI_WIDTH * k;
   return (
     <View style={{ width: across, height, alignItems: "center", justifyContent: "center" }}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4}
+      <Text numberOfLines={1} allowFontScaling={false} adjustsFontSizeToFit minimumFontScale={0.4}
         style={{ width: height, height: across, textAlign: "left", textAlignVertical: "center", fontFamily: font.serif, fontSize: 44 * k, color: ink, includeFontPadding: false, transform: [{ rotate: "90deg" }] }}>
         {title.toUpperCase()}
       </Text>

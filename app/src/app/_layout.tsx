@@ -1,7 +1,6 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { PermissionsAndroid, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import SaicsPlayer from "../../modules/saics-player";
@@ -10,17 +9,10 @@ import { Lookups } from "../Lookups";
 import { color } from "../theme/tokens";
 
 export default function RootLayout() {
-  // Notifications: the media card, the status bar chip and the island. Media: new songs in Download.
-  // On first run the Welcome screen explains these and asks; afterwards this only re-checks.
+  // The Welcome screen explains the permissions and asks once. A "no" there is an answer: opening the
+  // app again only looks for new songs, it doesn't ask again (Android's settings can still allow it).
   useEffect(() => {
-    if (Platform.OS === "android" && Platform.Version >= 33 && SaicsPlayer.getFolder()) {
-      PermissionsAndroid.requestMultiple([
-        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-        PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO,
-      ])
-        .then(() => SaicsPlayer.refreshAnalysis())
-        .catch(() => {});
-    }
+    if (SaicsPlayer.getFolder()) SaicsPlayer.refreshAnalysis();
   }, []);
 
   return (

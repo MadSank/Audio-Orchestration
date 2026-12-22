@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PermissionsAndroid, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -18,6 +18,7 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [online, setOnline] = useState(false);
+  const asked = useRef(false);
 
   async function toggleOnline() {
     const s = await SaicsPlayer.setSettings({ online: !online }).catch(() => null);
@@ -25,7 +26,8 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
   }
 
   async function start() {
-    if (Platform.OS === "android" && Platform.Version >= 33) {
+    if (Platform.OS === "android" && Platform.Version >= 33 && !asked.current) {
+      asked.current = true; // a second try at the folder doesn't ask again
       await PermissionsAndroid.requestMultiple([
         PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
         PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO,
@@ -34,7 +36,9 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
     const uri = await SaicsPlayer.pickFolder().catch(() => null);
     if (!uri) return setNote("No folder chosen. Pick the folder your music is in.");
     setNote("Reading the folder…");
-    await SaicsPlayer.scanLibrary().catch(() => null);
+    const songs = await SaicsPlayer.scanLibrary().catch(() => null);
+    if (!songs) return setNote("That folder couldn't be read. Choose it again, or pick another one.");
+    if (!songs.length) return setNote("No songs in that folder. Pick the folder your music is in.");
     SaicsPlayer.refreshAnalysis();
     libraryChanged();
     onDone();
@@ -61,7 +65,7 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
         </View>
         <Word label="Choose music folder" on onPress={start} />
         <Word label="Privacy" onPress={() => router.push("/privacy")} />
-        {note ? <Mono c={color.vermilion}>{note}</Mono> : null}
+        {note ? <Narrow c={color.vermilion} accessibilityLiveRegion="polite">{note}</Narrow> : null}
       </ScrollView>
     </SafeAreaView>
   );

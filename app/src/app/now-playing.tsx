@@ -552,7 +552,7 @@ const s = StyleSheet.create({
   obi: { flex: 1, backgroundColor: color.vermilion, alignItems: "center" },
   back: { position: "absolute", left: 10, width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   heart: { position: "absolute", width: 48, height: 48, alignItems: "center", justifyContent: "center" },
-  body: { position: "absolute", gap: 2 },
+  body: { position: "absolute", gap: 2, maxWidth: 640 },
   statusRow: { flexDirection: "row", alignItems: "center", minHeight: 28, gap: 8 },
   words: { flexDirection: "row", gap: 28 },
   wrap: { flexWrap: "wrap", rowGap: 8 },

@@ -14,6 +14,15 @@ Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 
 4. **More jumps in songs the phone reads itself.** Tried on 2026-12-22 and not included. It would have cut songs with no jumps from 25% to 12%, but Gemini scored the added jumps 76 out of 100 on average, against 89 for the normal ones, and 19% of them were under 60. The code is on the local branch `phone-top-up`. Your round 9 ratings will show whether looser jumps are good enough for you.
 
+## New ideas (2026-12-22, evening)
+
+Pick any; nothing here is built. Best first.
+
+1. **Wind mode.** Riders' most repeated complaint in the forum threads I read (Adventure Rider, GL1800Riders, BMW MOA) is that music gets too quiet to follow at speed, more so with earplugs. The helmet's maximum volume can't be raised from the phone, but the quiet parts of a song can be brought up to the loud ones and the voice range made clearer. It would be a switch, off by default, and the versions' frozen sound wouldn't change. First step: about ten before-and-after clips with wind noise mixed in, for you to compare on the rating page.
+2. **Albums stay whole.** Listeners who like mixes still complain when an app mixes albums meant to run together. When two songs in a row are neighbours on the same album, play them straight through with no gap and no mix.
+3. **Ride summary.** After a ride, one screen: how long, which songs, which jumps and mixes you heard, with a heart or a "never again" on each. It would give SAICS your ratings without a rating session. Kept on the phone only.
+4. **A short first-run tour by ear.** A new user presses each headset button once and hears what it does. Strangers won't know the button map, and on a bike they can't look it up.
+
 ## Things to do
 
 1. **Google Drive is backing up `C:\saics`, build folders included.** It made the store bundle fail until you paused it. In Drive's settings, stop it backing up `app\android`, `app\node_modules` and `desktop\node_modules` (or the whole project, if GitHub is backup enough). The `.tmp.driveupload` folder in the project is Drive's; I haven't touched it.

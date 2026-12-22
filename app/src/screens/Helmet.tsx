@@ -108,7 +108,7 @@ export default function Helmet() {
     <View>
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
         <Serif size={44 * k}>Under{"\n"}your thumb</Serif>
-        <Mono style={{ marginTop: 6 }}>THREE HEADSET BUTTONS · TAP ONE TO TEST</Mono>
+        <Mono numberOfLines={2} style={{ marginTop: 6 }}>THREE HEADSET BUTTONS · TAP ONE TO TEST</Mono>
       </View>
 
       <View style={{ height: map.height }}>
@@ -127,7 +127,7 @@ export default function Helmet() {
         {map.rows.map((r) => (
           <View key={`${r.y}`} style={[s.act, { top: r.y - 13 }]}>
             <Mono c={color.vermilion}>{r.n}</Mono>
-            <Serif size={18} numberOfLines={1} style={{ flex: 1 }}>{r.text}</Serif>
+            <Serif size={18} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flex: 1 }}>{r.text}</Serif>
           </View>
         ))}
       </View>

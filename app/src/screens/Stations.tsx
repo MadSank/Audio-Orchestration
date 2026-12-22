@@ -46,7 +46,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   const { tracks, groups } = useLibrary();
   const hasFolder = !!SaicsPlayer.getFolder();
   const k = useK();
-  const { height: H } = useWindowDimensions();
+  const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
   const CX = -120 * k;
@@ -183,7 +183,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
         const lit = stop.index === -1 ? !!state?.forever : stop.index === -2 ? state?.shuffle !== false : tuned;
         return (
           <Pressable key={stop.name} pointerEvents={fade < 0.3 ? "none" : "auto"} accessibilityElementsHidden={fade < 0.3} accessibilityRole="button" accessibilityState={{ selected: lit }} onPress={() => (tuned ? choose(stop) : Animated.spring(rotation, { toValue: at.current - angle, useNativeDriver: false, friction: 8 }).start())}
-            style={[s.stop, { left: x, top: y - 24 - (tuned ? 20 : 0), width: Math.max(0, 390 * k - x - 12), opacity: fade }]}>
+            style={[s.stop, { left: x, top: y - 24 - (tuned ? 20 : 0), width: Math.max(0, W - x - 12), opacity: fade }]}>
             <Serif size={(22 + 12 * closeness) * k} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} c={lit ? color.vermilion : color.paper}>{stop.name}</Serif>
             {tuned ? <Narrow size={15} numberOfLines={2}>{stop.line}</Narrow> : null}
           </Pressable>

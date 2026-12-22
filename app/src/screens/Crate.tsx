@@ -92,7 +92,7 @@ export default function Crate() {
             <Circle cx={8.5} cy={8.5} r={6} fill="none" stroke={color.vermilion} strokeWidth={2} />
             <Path d="M13 13l5 5" stroke={color.vermilion} strokeWidth={2} strokeLinecap="round" />
           </Svg>
-          <TextInput value={q} onChangeText={setQ} placeholder="Search songs" placeholderTextColor={color.paperDim} returnKeyType="search" autoCorrect={false} style={s.input} accessibilityLabel="Search songs" />
+          <TextInput maxFontSizeMultiplier={1.4} value={q} onChangeText={setQ} placeholder="Search songs" placeholderTextColor={color.paperDim} returnKeyType="search" autoCorrect={false} style={s.input} accessibilityLabel="Search songs" />
           {q ? <Word label="×" size={24} accessibilityLabel="Clear the search" style={{ width: 44, alignItems: "center" }} onPress={() => setQ("")} /> : null}
         </View>
         <View style={s.filters}>
@@ -104,7 +104,7 @@ export default function Crate() {
         data={shown}
         keyExtractor={(g) => g.id}
         ListHeaderComponent={header}
-        ListEmptyComponent={loading ? undefined : <Narrow style={{ paddingHorizontal: 24 }}>{q ? `Nothing in the crate for “${q}”.` : "Nothing here."}</Narrow>}
+        ListEmptyComponent={loading ? undefined : <Narrow style={{ paddingHorizontal: 24 }}>{q ? `Nothing in the crate for “${q}”.` : tracks.length ? "Nothing here." : "No songs in your music folder. To pick another one, swipe left to the button map and scroll down to Music folder."}</Narrow>}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingTop: 12, paddingBottom: 12 }}
@@ -164,8 +164,8 @@ const s = StyleSheet.create({
   portals: { paddingHorizontal: 24, paddingBottom: 10, height: 62, justifyContent: "center" },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   search: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 },
-  input: { flex: 1, height: 48, paddingHorizontal: 0, color: color.paper, fontFamily: font.narrow, fontSize: 20 },
-  filters: { flexDirection: "row", justifyContent: "space-between" },
+  input: { flex: 1, minHeight: 48, paddingHorizontal: 0, paddingVertical: 0, color: color.paper, fontFamily: font.narrow, fontSize: 20 },
+  filters: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 12 },
   portal: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 34 },
 });
 
