@@ -108,7 +108,7 @@ export default function Helmet() {
     <View>
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
         <Serif size={44 * k}>Under{"\n"}your thumb</Serif>
-        <Mono style={{ marginTop: 6 }}>THREE BUTTONS ON THE CARDO · TAP ONE TO TEST</Mono>
+        <Mono style={{ marginTop: 6 }}>THREE HEADSET BUTTONS · TAP ONE TO TEST</Mono>
       </View>
 
       <View style={{ height: map.height }}>
@@ -159,7 +159,8 @@ export default function Helmet() {
         <Word label="Spoken confirmations" on={!!settings?.tts} onPress={() => update({ tts: !settings?.tts })} />
         <Word label="Beeps" on={!!settings?.earcons} onPress={() => update({ earcons: !settings?.earcons })} />
         <Word label="Announce the next song" on={!!settings?.announceTitles} onPress={() => update({ announceTitles: !settings?.announceTitles })} />
-        <Word label="New: experiments (Not again, Tempo arc)" on={!!settings?.experiments} onPress={() => update({ experiments: !settings?.experiments })} />
+        <Word label="Experiments" on={!!settings?.experiments} onPress={() => update({ experiments: !settings?.experiments })} />
+        <Narrow c={color.paperDim}>New things to try: Not again, Tempo arc, More like this and others.</Narrow>
         <Word label="Speak each press while testing" on={speakEvents} onPress={() => setSpeakEvents(!speakEvents)} />
 
         <Mono style={{ marginTop: 14 }}>LYRICS AND COVERS</Mono>

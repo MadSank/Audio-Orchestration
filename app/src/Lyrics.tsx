@@ -90,7 +90,7 @@ export function Lyrics({ trackId, positionMs, playing, k, mode, onKinds }: {
   const i = lineAt(lines, now);
   return (
     <View accessibilityLabel="Lyrics" style={{ minHeight: 58 * k, justifyContent: "flex-end", marginTop: 4 }}>
-      <Serif size={20 * k} numberOfLines={2}>{i >= 0 ? lines[i].line : ""}</Serif>
+      <Serif size={20 * k} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.8}>{i >= 0 ? lines[i].line : ""}</Serif>
       <Narrow numberOfLines={1} c={color.unread}>{lines[i + 1]?.line ?? ""}</Narrow>
       {forms.heard ? <Narrow size={14} c={color.unread}>heard by SAICS</Narrow> : null}
     </View>

@@ -12,8 +12,10 @@ export function useK(): number {
   return useWindowDimensions().width / 390;
 }
 
+/** The tight line cuts the tails of g, p and y at the text's edge: the padding gives them room, and
+ *  the margin takes it back, so nothing moves. */
 export function Serif({ size = 22, c = color.paper, style, ...p }: TextProps & { size?: number; c?: string }) {
-  return <Text {...p} style={[{ fontFamily: font.serif, fontSize: size, lineHeight: size * 1.16, color: c }, style]} />;
+  return <Text {...p} style={[{ fontFamily: font.serif, fontSize: size, lineHeight: size * 1.16, paddingBottom: size * 0.16, marginBottom: size * -0.16, color: c }, style]} />;
 }
 
 export function Narrow({ size = 17, c = color.paperDim, bold, style, ...p }: TextProps & { size?: number; c?: string; bold?: boolean }) {
