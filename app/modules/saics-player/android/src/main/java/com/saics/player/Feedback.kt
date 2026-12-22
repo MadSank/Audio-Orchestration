@@ -12,6 +12,8 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
+import android.os.SystemClock
+import com.saics.player.engine.HeldLine
 
 /**
  * Audio feedback for a screen-off ride: a short earcon for every mode change, optionally
@@ -23,6 +25,9 @@ class Feedback(context: Context, private val duck: (Boolean) -> Unit) {
 
   private val main = Handler(Looper.getMainLooper())
   private var ttsReady = false
+  private val held = HeldLine() // said before the voice was ready
+  // The voice's own "done" gives the music its level back; if the voice dies mid-line, this does.
+  private val unduck = Runnable { duck(false) }
   private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
     ttsReady = status == TextToSpeech.SUCCESS
     if (ttsReady) {
@@ -33,6 +38,7 @@ class Feedback(context: Context, private val duck: (Boolean) -> Unit) {
           .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
           .build(),
       )
+      main.post { held.take(SystemClock.elapsedRealtime())?.let { say(it, always = true) } }
     }
   }
   // Our own one-shot buffers: a static track with no loop points plays once and stops. The system
@@ -42,7 +48,11 @@ class Feedback(context: Context, private val duck: (Boolean) -> Unit) {
   init {
     tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
       override fun onStart(id: String?) {
-        main.post { duck(true) }
+        main.post {
+          duck(true)
+          main.removeCallbacks(unduck)
+          main.postDelayed(unduck, LONGEST_LINE_MS)
+        }
       }
 
       override fun onDone(id: String?) {
@@ -89,7 +99,8 @@ class Feedback(context: Context, private val duck: (Boolean) -> Unit) {
 
   /** [always]: also with spoken confirmations off, for something just asked for. */
   fun say(text: String, always: Boolean = false) {
-    if (!(speech || always) || !ttsReady) return
+    if (!(speech || always)) return
+    if (!ttsReady) return held.hold(text, SystemClock.elapsedRealtime())
     tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "saics-${System.nanoTime()}")
   }
 
@@ -103,6 +114,7 @@ class Feedback(context: Context, private val duck: (Boolean) -> Unit) {
   }
 
   fun release() {
+    main.removeCallbacks(unduck)
     tts.shutdown()
     tones.values.forEach { it?.release() }
     tones.clear()
@@ -110,6 +122,7 @@ class Feedback(context: Context, private val duck: (Boolean) -> Unit) {
 
   companion object {
     private const val RATE = 44100
+    private const val LONGEST_LINE_MS = 12_000L
     private const val LEVEL = 0.3
     private const val EDGE_MS = 5.0
 

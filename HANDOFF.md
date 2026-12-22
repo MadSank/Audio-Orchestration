@@ -25,6 +25,12 @@ needs are repeated below. Last updated 2026-12-23.
   again, in the song playing (`Engine.setJumpBans`). Then the phone version (arm64), the store bundle, and
   store screenshots with made-up song names. The phone also needs `saics sync-phone` for round 9's 33 songs.
   The rating pages stay off until the owner asks.
+- **Calls, lost sound, stuck volume** (2026-12-23), from reading the code; unit tests only, not tried on a device:
+  Play during a call no longer plays over it, and plays when it ends (`Focus.kt`); the sound output is made
+  again if Android's audio service restarts (`Outlet.kt`); music turned down for a spoken line comes back within
+  12 s even if the voice dies; a line said before the voice has started waits for it, up to 5 s (`HeldLine.kt`).
+  On the emulator: `adb emu gsm call 5551234`, then a Play press, then `gsm cancel 5551234`; and
+  `adb root; adb shell pkill audioserver` while playing (the place in the song must not race ahead).
 - **Play pressed twice with SAICS closed** (2026-12-23): Media3 starts the service as a foreground one on any
   Play press, and Android crashes the app if no music follows. Vinyl (x2), or no songs yet, played nothing.
   `StartPromise.kt` and `keepStartPromise` now go to the foreground for a moment. Found by reading Media3 1.8's

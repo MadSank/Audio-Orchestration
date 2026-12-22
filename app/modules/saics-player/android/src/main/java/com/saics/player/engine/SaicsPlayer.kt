@@ -45,8 +45,7 @@ class SaicsPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMai
   private var playWhenReady = false
   private var repeat = Player.REPEAT_MODE_ALL
   private var volume = 1f
-  private var resumeOnGain = false
-  private var hasFocus = false
+  private val focus = Focus()
   private var noisyRegistered = false
   // Keeps the CPU feeding the AudioTrack with the screen off (ExoPlayer's WAKE_MODE_LOCAL).
   private val wake = (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -60,19 +59,14 @@ class SaicsPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMai
     .setOnAudioFocusChangeListener({ change ->
       when (change) {
         AudioManager.AUDIOFOCUS_LOSS -> {
-          resumeOnGain = false
-          hasFocus = false
+          focus.lost()
           setPlaying(false)
         }
         AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { // a call
-          resumeOnGain = playWhenReady
+          focus.lostForNow(playWhenReady)
           setPlaying(false)
         }
-        AudioManager.AUDIOFOCUS_GAIN -> {
-          hasFocus = true
-          if (resumeOnGain) setPlaying(true)
-          resumeOnGain = false
-        }
+        AudioManager.AUDIOFOCUS_GAIN -> if (focus.gained()) setPlaying(true)
       }
     }, main)
     .build()
@@ -85,8 +79,7 @@ class SaicsPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMai
 
   private fun setPlaying(on: Boolean) {
     if (on) {
-      if (!hasFocus) hasFocus = audio.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-      if (!hasFocus) return
+      if (!focus.mayPlay { audio.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED }) return
       if (!noisyRegistered) {
         context.registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         noisyRegistered = true
