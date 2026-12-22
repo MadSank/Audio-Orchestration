@@ -193,6 +193,24 @@ def run(eval_dir: Path, workers: int = 3, limit: int | None = None, seed: int = 
     for c in clips:
         audio[c] = out / "short" / f"{c}.wav"
         seam[c] = trim(full[c], audio[c], clips[c]["seam_s"])
+    (out / "anchors.json").write_text(json.dumps(anchors), "utf-8")
+    ex = [(audio[c], seam[c], r) for c, r in anchors]
+    return score_clips(out, test, audio, seam, ex, workers, limit, seed, timeout_s, log)
+
+
+def read_scores(runs: Path) -> dict[str, dict]:
+    """clip id -> its latest {score, doubled_beat, issues}."""
+    out: dict[str, dict] = {}
+    for line in Path(runs).read_text("utf-8").splitlines():
+        out.update(json.loads(line).get("clips_scored") or {})
+    return out
+
+
+def score_clips(out: Path, test: list[str], audio: dict, seam: dict, ex: list[tuple],
+                workers: int = 3, limit: int | None = None, seed: int = 7, timeout_s: int = 900,
+                log=print) -> Path:  # fmt: skip
+    """Scores the `test` clips blind in batches into `out/runs.jsonl`; resumable. `ex` are the
+    examples, (wav, seam_s, owner rating). Every wav lies in one folder and is named by its id."""
     ids = list(test)
     random.Random(seed).shuffle(ids)
     k = max(1, round(len(ids) / BATCH))
@@ -203,10 +221,9 @@ def run(eval_dir: Path, workers: int = 3, limit: int | None = None, seed: int = 
         done = {json.loads(x)["batch_id"] for x in runs.read_text("utf-8").splitlines()
                 if json.loads(x).get("ok")}  # fmt: skip
     todo = [b for b in batches if b["batch_id"] not in done][:limit]
-    (out / "anchors.json").write_text(json.dumps(anchors), "utf-8")
-    log(f"{len(test)} clips to score, {len(anchors)} examples, {len(batches)} batches, "
+    folders = sorted({Path(p).parent for p in [*audio.values(), *(e[0] for e in ex)]})
+    log(f"{len(test)} clips to score, {len(ex)} examples, {len(batches)} batches, "
         f"{len(done)} done, {len(todo)} to run")  # fmt: skip
-    ex = [(audio[c], seam[c], r) for c, r in anchors]
     lock = threading.Lock()
     stop = threading.Event()
 
@@ -217,7 +234,7 @@ def run(eval_dir: Path, workers: int = 3, limit: int | None = None, seed: int = 
         last = ""
         for attempt in range(2):
             try:
-                got = parse_scores(gj.ask(prompt, [out / "short"], timeout_s=timeout_s), b["clips"])
+                got = parse_scores(gj.ask(prompt, folders, timeout_s=timeout_s), b["clips"])
                 if len(got) < len(b["clips"]) // 2 + 1:
                     raise gj.GeminiError(f"only {len(got)} of {len(b['clips'])}")
                 return {**b, "ok": True, "attempt": attempt, "clips_scored": got}
@@ -248,11 +265,9 @@ def report(eval_dir: Path, log=print) -> Path:
     out = work_dir(eval_dir)
     clips = _clips(eval_dir)
     owner = _owner_round(eval_dir)
-    scores, doubled = {}, {}
-    for line in (out / "runs.jsonl").read_text("utf-8").splitlines():
-        row = json.loads(line)
-        for c, v in (row.get("clips_scored") or {}).items():
-            scores[c], doubled[c] = v["score"], v["doubled_beat"]
+    got = read_scores(out / "runs.jsonl")
+    scores = {c: v["score"] for c, v in got.items()}
+    doubled = {c: v["doubled_beat"] for c, v in got.items()}
     s = summary(owner, scores)
     lines = [
         "# Gemini's 0-100 jump score on round 8",

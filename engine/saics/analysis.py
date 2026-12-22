@@ -218,8 +218,10 @@ def vocal_ratio_per_beat(stereo44: np.ndarray, beats: np.ndarray) -> tuple:
 
 
 def compute_jumps(beats, downbeats, sections, breaks, bar_energy, vocal, duration, feats,
-                  feedback: list | None = None) -> list:  # fmt: skip
-    """Structural jumps from bundle fields + cached beat-level features (see saics.jumps)."""
+                  feedback: list | None = None,
+                  loose_mean: float | None = None) -> list:  # fmt: skip
+    """Structural jumps from bundle fields + cached beat-level features (see saics.jumps).
+    `loose_mean`: only the looser pass, at this mean (listening rounds only, not the library)."""
     beats = np.asarray(beats, dtype=float)
     bars = bar_slot_features(np.asarray(feats["beat_feats"]), downbeats)
     n_bars = len(bars)
@@ -244,6 +246,8 @@ def compute_jumps(beats, downbeats, sections, breaks, bar_energy, vocal, duratio
     for action, t_from, t_to in feedback or []:  # times in the song -> nearest bars
         pair = (int(np.argmin(np.abs(bar_t - t_from))), int(np.argmin(np.abs(bar_t - t_to))))
         (info.pin if action == "keep" else info.ban).append(pair)
+    if loose_mean is not None:
+        return find_jumps(info, sections, breaks, downbeats, loose_mean, loose=True)
     return find_jumps(info, sections, breaks, downbeats)
 
 
