@@ -125,11 +125,6 @@ export class LocalSource implements Source {
     }
     if (p === "portals.json") return this.portals().graph;
     if (p === "jukebox.json") return this.portals().jukebox;
-    if (p === "covers/index.json") {
-      const out: Record<string, { file: string }> = {};
-      for (const f of this.files) if (this.current(f.id)?.cover) out[f.id] = { file: `${f.id}.img` };
-      return JSON.stringify(out);
-    }
     let m = /^tracks\/([0-9a-f]+)\.json$/.exec(p);
     if (m) return this.current(m[1])?.bundle ?? null;
     m = /^lyrics\/([0-9a-f]+)(\.roman|\.en)?\.lrc$/.exec(p);
@@ -151,11 +146,6 @@ export class LocalSource implements Source {
   }
 
   async url(path: string): Promise<string | null> {
-    const m = /^\.saics\/covers\/([0-9a-f]+)\.img$/.exec(path);
-    if (m) {
-      const c = this.current(m[1])?.cover;
-      return c ? URL.createObjectURL(c) : null;
-    }
     return path.startsWith(".saics/") ? null : this.base.url(path);
   }
 }

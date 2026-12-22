@@ -2,7 +2,7 @@ import { songKey } from "../core/hidden";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { analyseFile } from "../analysis/client";
 import { LocalSource, type SizedSource } from "../web/local";
-import { lookOnline } from "../web/online";
+import { lookLyrics } from "../web/online";
 import { runQueue } from "../web/queue";
 import { IdbStore } from "../web/store";
 import { geminiKey, GeminiError, hasConsent, lyricLang, translateLyrics } from "../web/gemini";
@@ -28,7 +28,7 @@ import { Arm, useTurntable } from "./Turntable";
 
 const player = new Player();
 if (import.meta.env.DEV) (window as unknown as { saics: Player }).saics = player; // for checking from the console
-const ONLINE = "saics.online"; // look up covers and lyrics (titles and artists only); on unless turned off
+const ONLINE = "saics.online"; // look up lyrics (titles and artists only); on unless turned off
 const canPickFolders = typeof window !== "undefined" && "showDirectoryPicker" in window;
 
 export function App() {
@@ -81,7 +81,7 @@ export function App() {
       local,
       store: new IdbStore(local.name),
       analyse: (bytes) => analyseFile(bytes),
-      online: lookUp ? (file, s) => lookOnline(file, s, (url, headers) => fetch(url, { headers })) : null,
+      online: lookUp ? (file, s) => lookLyrics(file, s, (url, headers) => fetch(url, { headers })) : null,
       first: () => player.currentFile,
       stopped: () => run.current !== me,
       onSong: () => {
@@ -266,7 +266,7 @@ export function App() {
                 localStorage.setItem(ONLINE, String(e.currentTarget.checked));
               }}
             />
-            Find covers and lyrics online. Only each song's title and artist are sent, to LRCLIB and iTunes.
+            Find lyrics online. Only each song's title and artist are sent, to LRCLIB.
           </label>
           <p className="mono" aria-live="polite">{busy ? "READING THE FOLDER…" : (error ?? "")}</p>
           <p className="welcome-links">

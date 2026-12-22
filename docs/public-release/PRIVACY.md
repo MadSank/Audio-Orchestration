@@ -25,4 +25,4 @@ No name, email, phone number, key, keystore, `.env` or credential file is tracke
 
 ## What the public builds send
 
-The website and the app send only a song's **title and artist** to lrclib, iTunes Search and Deezer. They send lyrics to Gemini only when the user adds **their own** key, and only after a consent screen. There are no analytics and no crash reporting. R3 and R5 check each build for this.
+The website and the app send only a song's **title and artist** to lrclib, for lyrics. Covers come from inside the music files. They send lyrics to Gemini only when the user adds **their own** key, and only after a consent screen. There are no analytics and no crash reporting. R3 and R5 check each build for this.

@@ -7,7 +7,7 @@ import { parseBundle } from "../core/bundle";
 import { parseGraph } from "../core/mixWalk";
 import type { AnalyseResult, SongWalk } from "../analysis/pipeline";
 import { LocalSource, type SizedSource } from "./local";
-import { art600, lookOnline, pickItunes, pickLyrics, queryFor, type Fetch } from "./online";
+import { lookLyrics, pickLyrics, queryFor, type Fetch } from "./online";
 import { runQueue } from "./queue";
 import { MemoryStore, songId } from "./store";
 
@@ -185,23 +185,22 @@ describe("a plain folder analysed in the browser", () => {
     expect(src.reads[0]).toBe("c.mp3");
   });
 
-  it("looks a song up again on the next visit when the lookup failed, keeping what it found", async () => {
+  it("looks a song up again on the next visit when the lookup failed", async () => {
     const store = new MemoryStore();
     const local = new LocalSource(folder({ "Artist - Song.mp3": 5 }), store);
     await local.scan();
     const analyse = async (): Promise<AnalyseResult> => ({ ok: true, bundle: BUNDLE(48), bpm: 120, jumps: 1, walk: null });
     let asked = 0;
-    await runQueue({ local, store, onSong: () => {}, analyse, online: async () => (asked++, { lyrics: "[00:01.00]la", cover: undefined }) });
+    await runQueue({ local, store, onSong: () => {}, analyse, online: async () => (asked++, undefined) });
     const again = new LocalSource(folder({ "Artist - Song.mp3": 5 }), store);
     await again.scan();
-    await runQueue({ local: again, store, onSong: () => {}, analyse, online: async () => (asked++, { lyrics: undefined, cover: new Blob(["img"]) }) });
+    await runQueue({ local: again, store, onSong: () => {}, analyse, online: async () => (asked++, "[00:01.00]la") });
     expect(asked).toBe(2);
     const e = again.entry("Artist - Song.mp3")!;
     expect(e.lyrics).toBe("[00:01.00]la");
-    expect(e.cover).toBeTruthy();
   });
 
-  it("serves found lyrics and covers under .saics/", async () => {
+  it("serves found lyrics under .saics/", async () => {
     const store = new MemoryStore();
     const local = new LocalSource(folder({ "Artist - Song.mp3": 5 }), store);
     const asked: [string, number][] = [];
@@ -211,17 +210,16 @@ describe("a plain folder analysed in the browser", () => {
       analyse: async () => ({ ok: true, bundle: BUNDLE(48), bpm: 120, jumps: 1, walk: null }),
       online: async (file, s) => {
         asked.push([file, s]);
-        return { lyrics: "[00:01.00]la", cover: new Blob(["img"]) };
+        return "[00:01.00]la";
       },
     });
     expect(asked).toEqual([["Artist - Song.mp3", 200]]); // the song's length, for matching
     const id = songId("Artist - Song.mp3", 5);
     expect(await local.text(`.saics/lyrics/${id}.lrc`)).toBe("[00:01.00]la");
-    expect(JSON.parse((await local.text(".saics/covers/index.json"))!)).toEqual({ [id]: { file: `${id}.img` } });
   });
 });
 
-describe("covers and lyrics online", () => {
+describe("lyrics online", () => {
   it("guesses the title and artist from the file name", () => {
     expect(queryFor("Music/Artist Name - Song Title (Official Video).mp3")).toEqual(["Song Title", "Artist Name"]);
     expect(queryFor("03 - Night Drive [HQ] feat. Someone.flac")).toEqual(["Night Drive", null]);
@@ -238,53 +236,27 @@ describe("covers and lyrics online", () => {
     expect(pickLyrics([rec, { ...rec, id: 3, syncedLyrics: "[00:01.00]b" }], "Song Title", "Artist Name", 200)).toBeNull(); // two lyrics
   });
 
-  it("takes a cover only when it is surely the song", () => {
-    const r = { trackName: "Song Title", artistName: "Artist Name", trackTimeMillis: 200_000, artworkUrl100: "https://x/a/100x100bb.jpg" };
-    expect(pickItunes([r], "Song Title", "Artist Name", 200)).toBe(r);
-    expect(pickItunes([r], "Song Title", null, 260)).toBeNull(); // no artist: length must be within 10%
-    expect(art600(r.artworkUrl100)).toBe("https://x/a/600x600bb.jpg");
-  });
-
-  it("sends only the title and artist, to LRCLIB and iTunes", async () => {
+  it("sends only the title and artist, and only to LRCLIB", async () => {
     const urls: string[] = [];
     const get: Fetch = async (url) => {
       urls.push(url);
-      return { ok: false, status: 404, json: async () => null, blob: async () => new Blob() };
+      return { ok: false, status: 404, json: async () => null };
     };
-    expect(await lookOnline("private/folder/Artist - Song.mp3", 200, get)).toEqual({ lyrics: undefined, cover: undefined });
-    expect(urls.map((u) => new URL(u).host)).toEqual(["lrclib.net", "itunes.apple.com"]);
-    for (const u of urls) expect(u).not.toContain("private");
+    expect(await lookLyrics("private/folder/Artist - Song.mp3", 200, get)).toBeUndefined();
+    expect(urls).toEqual(["https://lrclib.net/api/search?track_name=Song&artist_name=Artist"]);
   });
 
-  it("survives malformed replies from LRCLIB and iTunes (treated as no match)", async () => {
-    const odd: Fetch = async (url) => ({
-      ok: true, status: 200, blob: async () => new Blob(),
-      json: async () => (url.includes("lrclib") ? [null, { trackName: 7, artistName: {}, duration: "x", syncedLyrics: 5 }] : { results: [null, { trackName: 3, artworkUrl100: 9 }] }),
-    });
-    await expect(lookOnline("Artist - Song.mp3", 200, odd)).resolves.toEqual({ lyrics: null, cover: null });
-  });
-
-  it("fetches a cover only from Apple's image servers, over https", async () => {
-    const asked: string[] = [];
-    const reply = (art: string): Fetch => async (url) => {
-      asked.push(url);
-      return {
-        ok: true, status: 200, blob: async () => new Blob(["img"]),
-        json: async () => (url.includes("lrclib") ? [] : { results: [{ trackName: "Song", artistName: "Artist", trackTimeMillis: 200_000, artworkUrl100: art }] }),
-      };
-    };
-    expect((await lookOnline("Artist - Song.mp3", 200, reply("https://tracker.example/a/100x100bb.jpg"))).cover).toBeNull();
-    expect((await lookOnline("Artist - Song.mp3", 200, reply("http://is1-ssl.mzstatic.com/a/100x100bb.jpg"))).cover).toBeNull();
-    expect((await lookOnline("Artist - Song.mp3", 200, reply("https://is1-ssl.mzstatic.com/a/100x100bb.jpg"))).cover).toBeTruthy();
-    expect(asked.filter((u) => !/lrclib|itunes/.test(u))).toEqual(["https://is1-ssl.mzstatic.com/a/600x600bb.jpg"]);
+  it("survives malformed replies (treated as no match)", async () => {
+    const reply = (body: unknown): Fetch => async () => ({ ok: true, status: 200, json: async () => body });
+    expect(await lookLyrics("Artist - Song.mp3", 200, reply([null, { trackName: 7, artistName: {}, duration: "x", syncedLyrics: 5 }]))).toBeNull();
+    expect(await lookLyrics("Artist - Song.mp3", 200, reply({ results: [] }))).toBeNull();
   });
 
   it("keeps a failed lookup apart from 'nothing found', so it is tried again later", async () => {
     const offline: Fetch = async () => {
       throw new TypeError("Failed to fetch");
     };
-    expect(await lookOnline("Artist - Song.mp3", 200, offline)).toEqual({ lyrics: undefined, cover: undefined });
-    const empty: Fetch = async (url) => ({ ok: true, status: 200, json: async () => (url.includes("lrclib") ? [] : { results: [] }), blob: async () => new Blob() });
-    expect(await lookOnline("Artist - Song.mp3", 200, empty)).toEqual({ lyrics: null, cover: null });
+    expect(await lookLyrics("Artist - Song.mp3", 200, offline)).toBeUndefined();
+    expect(await lookLyrics("Artist - Song.mp3", 200, async () => ({ ok: true, status: 200, json: async () => [] }))).toBeNull();
   });
 });

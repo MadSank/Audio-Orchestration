@@ -12,7 +12,7 @@ R0 survey, 2026-12-07. "Today" means the owner's setup. The public path never ne
 | Portals (song-to-song transitions) and Infinite Ride | PC portals.py writes `portals.json` | A TS port of the portal finder over the device's bundles, done incrementally as songs are analysed | R2 |
 | Planned Jukebox (pinned songs + bridges) | `jukebox.json` from the PC. The desktop already has `planWorker.ts` | Build the index on the device from the portals | R2 |
 | Versions (vinyl, slowed, nightcore…) | Already on the device: Kotlin chains, and Web Audio on the PC app | No change | — |
-| Covers | PC covers.py (iTunes, Deezer) writes `covers/` | Fetch on the device. Only title and artist leave it. Cache locally | R3, R5 |
+| Covers | PC covers.py (iTunes, Deezer) writes `covers/` | The picture inside the music file; nothing is looked up (Apple's terms, 2026-12-22) | R3, R5 |
 | Synced lyrics | PC lyrics.py (lrclib) | Fetch on the device. Only title and artist leave it | R3, R5 |
 | Romanised lyrics | PC lyrics_extras: Gemini through the owner's `agy`, with a rule-based fallback | Rule-based romanisation on the device, open to everyone. Gemini romanisation is locked behind the user's own key | R4 |
 | English lyrics | PC lyrics_extras: Gemini through `agy` | **Locked**: the user's own Gemini key or Google sign-in | R4 |
@@ -29,7 +29,7 @@ The repo's own licence is OpenRoots ORA 2.3: free for individuals. We run its ch
 - `targetSdkVersion` must be at least 36 now, and plan for 37. Test background audio on API 37 (Android 17 "background audio hardened").
 - Every foreground service declares `foregroundServiceType` with its permission, and is declared in Play Console with a demo video. The owner records the video.
 - Request only the permissions the app needs, with an explanation screen first. The app must keep working when the user declines. No `MANAGE_EXTERNAL_STORAGE`.
-- The Data safety form must match what the app actually does at runtime. Off the device go: title and artist to lrclib, iTunes and Deezer; lyrics to Gemini only with the user's own key. Before anything goes to Gemini, show a consent screen naming the provider and the data.
+- The Data safety form must match what the app actually does at runtime. Off the device go: title and artist to lrclib; lyrics to Gemini only with the user's own key. Before anything goes to Gemini, show a consent screen naming the provider and the data.
 - A privacy policy, reachable inside the app.
 - No accounts. Google sign-in only calls Gemini and creates no SAICS account, so no deletion flow is needed. Add "forget my key / sign out", which deletes it from the device.
 - The user's key goes in EncryptedSharedPreferences or the Keystore, excluded from backups. No cleartext traffic.

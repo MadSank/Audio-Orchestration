@@ -7,8 +7,8 @@ export interface QueueDeps {
   store: SongStore;
   /** One song's analysis (analysis/client.analyseFile in the app). */
   analyse(bytes: ArrayBuffer): Promise<AnalyseResult>;
-  /** Cover and lyrics, or null to skip looking online. */
-  online: ((file: string, durationS: number) => Promise<{ lyrics: string | null | undefined; cover: Blob | null | undefined }>) | null;
+  /** Its lyrics (online.lookLyrics), or null to skip looking online. */
+  online: ((file: string, durationS: number) => Promise<string | null | undefined>) | null;
   /** A song is done (analysed or skipped). */
   onSong(e: SongEntry): void;
   /** The song to do next if it still needs doing (the one playing), else null. */
@@ -27,7 +27,7 @@ const lengthOf = (bundle: string): number => {
 
 /**
  * Works through the folder in the background, one song at a time: analyses each song this browser
- * hasn't seen (or whose file changed), then looks up its cover and lyrics if allowed. Resumable:
+ * hasn't seen (or whose file changed), then looks up its lyrics if allowed. Resumable:
  * everything is stored as it goes, so a reload carries on where it stopped.
  */
 export async function runQueue(d: QueueDeps): Promise<void> {
@@ -72,9 +72,9 @@ export async function runQueue(d: QueueDeps): Promise<void> {
     }
     if (d.online && e && needsOnline(e) && e.bundle) {
       // A lookup that throws (an odd reply) counts as failed: the song is still stored, and tried again next visit.
-      const found = await d.online(file, lengthOf(e.bundle)).catch(() => ({ lyrics: undefined, cover: undefined }));
-      // A failed lookup (undefined) keeps what was known and is tried again on a later visit.
-      e = { ...e, lyrics: found.lyrics === undefined ? e.lyrics : found.lyrics, cover: found.cover === undefined ? e.cover : found.cover };
+      const found = await d.online(file, lengthOf(e.bundle)).catch(() => undefined);
+      // A failed lookup (undefined) is tried again on a later visit.
+      if (found !== undefined) e = { ...e, lyrics: found };
     }
     await d.store.put(e!);
     d.local.remember(e!);
@@ -82,4 +82,4 @@ export async function runQueue(d: QueueDeps): Promise<void> {
   }
 }
 
-const needsOnline = (e: SongEntry | undefined) => !!e?.bundle && (e.lyrics === undefined || e.cover === undefined);
+const needsOnline = (e: SongEntry | undefined) => !!e?.bundle && e.lyrics === undefined;

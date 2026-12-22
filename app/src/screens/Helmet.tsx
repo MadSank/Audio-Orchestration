@@ -163,9 +163,9 @@ export default function Helmet() {
         <Narrow c={color.paperDim}>New things to try: Not again, Tempo arc, More like this and others.</Narrow>
         <Word label="Speak each press while testing" on={speakEvents} onPress={() => setSpeakEvents(!speakEvents)} />
 
-        <Mono style={{ marginTop: 14 }}>LYRICS AND COVERS</Mono>
-        <Word label="Find them online" on={!!settings?.online} onPress={() => update({ online: !settings?.online })} />
-        <Narrow c={color.paperDim}>For the songs you play. Only the title and artist are sent, to LRCLIB and iTunes. Covers show on the lock screen.</Narrow>
+        <Mono style={{ marginTop: 14 }}>LYRICS</Mono>
+        <Word label="Find lyrics online" on={!!settings?.online} onPress={() => update({ online: !settings?.online })} />
+        <Narrow c={color.paperDim}>For the songs you play. Only the title and artist are sent, to LRCLIB.</Narrow>
 
         <Mono style={{ marginTop: 14 }}>RECEIVED ({log.length})</Mono>
       </View>

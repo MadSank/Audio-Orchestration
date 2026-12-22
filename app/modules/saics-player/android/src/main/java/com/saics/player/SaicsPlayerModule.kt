@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.provider.Settings
-import android.util.Base64
 import android.view.KeyEvent
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -243,22 +242,13 @@ class SaicsPlayerModule : Module() {
       onService(promise) { it.onlineFiles.lyrics(trackId) }
     }
 
-    // ── lyrics and covers looked up online (app/src/Lookups.tsx), only when switched on ───
-    AsyncFunction("onlineWants") { trackId: String, promise: Promise ->
-      onService(promise) { mapOf("lyrics" to !it.onlineFiles.lyricsAsked(trackId), "cover" to !it.onlineFiles.coverAsked(trackId)) }
+    // ── lyrics looked up online (app/src/Lookups.tsx), only when switched on ───
+    AsyncFunction("lyricsWanted") { trackId: String, promise: Promise ->
+      onService(promise) { !it.onlineFiles.lyricsAsked(trackId) }
     }
     AsyncFunction("saveOnlineLyrics") { trackId: String, text: String?, promise: Promise ->
       onService(promise) { it.onlineFiles.saveLyrics(trackId, text); null }
     }
-    /** The cover as base64, or null when the song has none. */
-    AsyncFunction("saveOnlineCover") { trackId: String, base64: String?, promise: Promise ->
-      onService(promise) {
-        it.onlineFiles.saveCover(trackId, base64?.let { b -> Base64.decode(b, Base64.DEFAULT) })
-        it.player.refresh()
-        null
-      }
-    }
-
     /** After the media permission is granted: look in Download now. */
     AsyncFunction("refreshAnalysis") { promise: Promise ->
       onService(promise) { it.setLibrary(it.library); null }

@@ -5,9 +5,10 @@ Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 ## Decisions
 
 1. **Push the Telugu and two-language lyrics code?** Two commits are local only: `1f2fff6` (Telugu matched by consonants) and `0362991` (songs in English and another language heard in both). You said to push when you're sure they work. Play Seheri and Stranger Than Heaven on the phone, and say "push" when they're right.
-2. **Lyrics and covers on the phone for strangers.** Decided 2026-12-22 (go), and built as a switch that is off until the user turns it on: "Lyrics and covers online" on the first screen, "Find them online" on the Helmet screen. It sends only the title and artist of the songs played, to LRCLIB and iTunes. Covers show in the notification and on the lock screen. Two things follow:
-   - The store form can't say "no data collected" any more. The new answers are in `PLAY_STORE.md`, and the app's privacy page says the same.
-   - Lyrics and cover art belong to their publishers, and I haven't checked the terms of LRCLIB or Apple's search for a published app. Read them before you submit, or leave the switch out of version 1.
+2. **Lyrics and covers on the phone for strangers.** Settled 2026-12-22, after reading the terms:
+   - **Lyrics: LRCLIB, off until switched on** ("Find lyrics online"). It sends only the title and artist, and says it is SAICS with the GitHub link, as LRCLIB requires. LRCLIB's terms (lrclib.net/terms) leave the right to show lyrics to the app, so that risk is yours.
+   - **Covers: the picture inside the music file.** Nothing is looked up. Apple's terms allow iTunes covers only to promote its store, beside its badge, so the iTunes look-up is gone from the phone and the website's code. **The live website still has it until you OK a push.**
+   - The store form still can't say "no data collected" because of the lyrics. The answers are in `PLAY_STORE.md`.
 
 3. **Play without headphones, for strangers.** Decided 2026-12-22 (go): on a phone that has never had a headset connected, buttons may use the speaker. From the first headset on, your rule holds as before. Your own phone counts as having had one.
 

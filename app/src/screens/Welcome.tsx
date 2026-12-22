@@ -56,8 +56,8 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
         </View>
         <View style={{ gap: 6 }}>
           <Mono>IF YOU LIKE</Mono>
-          <Word label={online ? "Lyrics and covers online: on" : "Lyrics and covers online: off"} on={online} onPress={toggleOnline} />
-          <Narrow c={color.paper}>For the songs you play, their title and artist are sent to LRCLIB and iTunes, nothing else.</Narrow>
+          <Word label={online ? "Find lyrics online: on" : "Find lyrics online: off"} on={online} onPress={toggleOnline} />
+          <Narrow c={color.paper}>For the songs you play, their title and artist are sent to LRCLIB, nothing else.</Narrow>
         </View>
         <Word label="Choose music folder" on onPress={start} />
         <Word label="Privacy" onPress={() => router.push("/privacy")} />

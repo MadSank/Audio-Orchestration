@@ -120,7 +120,7 @@ export interface PlayerState {
   /** Not again (experiment): this song is kept out of stations and the walk. */
   notAgain?: boolean;
   experiments?: boolean;
-  /** Lyrics and covers are looked up online for the songs played. */
+  /** Lyrics are looked up online for the songs played. */
   online?: boolean;
   /** Play next (experiment): the title of the song picked to come next. */
   upNext?: string | null;
@@ -211,7 +211,7 @@ export interface PlayerSettings {
   announceTitles: boolean;
   /** Round 4 experiments (Not again, Tempo arc). */
   experiments: boolean;
-  /** Look up lyrics and covers for the songs played: off until switched on. */
+  /** Look up lyrics for the songs played: off until switched on. */
   online: boolean;
   multiWindowMs: number;
   tripleWindowMs: number;
@@ -264,11 +264,10 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   /** The song's synced lyrics (.lrc text from .saics/lyrics/, else looked up online) in one form (default the original:
    *  "roman" is it in Latin letters, "en" in English), or null when it has none. */
   getLyrics(trackId: string, kind?: "orig" | "roman" | "en"): Promise<string | null>;
-  /** What hasn't been looked up online for this song yet. */
-  onlineWants(trackId: string): Promise<{ lyrics: boolean; cover: boolean }>;
-  /** Keep what a look-up found, in the app's own storage (null: it surely found nothing). */
+  /** Whether this song's lyrics haven't been looked up online yet. */
+  lyricsWanted(trackId: string): Promise<boolean>;
+  /** Keep what the look-up found, in the app's own storage (null: it surely found nothing). */
   saveOnlineLyrics(trackId: string, text: string | null): Promise<void>;
-  saveOnlineCover(trackId: string, base64: string | null): Promise<void>;
   /** Play on from this many seconds into the song playing, on the nearest downbeat. */
   seek(seconds: number): Promise<void>;
   /** A hand on the record: the sound fades out and nothing new is decided until it lets go. */

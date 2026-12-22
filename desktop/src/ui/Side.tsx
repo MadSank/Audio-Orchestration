@@ -12,7 +12,7 @@ import { Versus } from "./Versus";
 
 export type SideTab = "crate" | "stations" | "lyrics" | "length" | "keys";
 const LABEL: Record<SideTab, string> = { crate: "Crate", stations: "Stations", lyrics: "Lyrics", length: "Length", keys: "Keys" };
-const ONLINE = "saics.online"; // look up covers and lyrics (titles and artists only); on unless turned off
+const ONLINE = "saics.online"; // look up lyrics (titles and artists only); on unless turned off
 
 /**
  * The side panel: the Crate (every song, searchable), the Stations, Lyrics (the visitor's Gemini key),
@@ -58,7 +58,7 @@ function Settings({ lengthTools, onLengthTools }: { lengthTools: boolean; onLeng
             localStorage.setItem(ONLINE, String(e.currentTarget.checked));
           }}
         />
-        Find covers and lyrics online, from the next time a folder is opened. Only each song's title and artist are sent, to LRCLIB and iTunes.
+        Find lyrics online, from the next time a folder is opened. Only each song's title and artist are sent, to LRCLIB.
       </label>
       <label className="online-choice">
         <input

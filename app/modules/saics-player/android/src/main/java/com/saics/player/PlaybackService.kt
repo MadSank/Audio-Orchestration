@@ -23,6 +23,7 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.saics.player.engine.Engine
 import com.saics.player.engine.Arc
+import com.saics.player.engine.FileCovers
 import com.saics.player.engine.Heard
 import com.saics.player.engine.HelmetMap
 import com.saics.player.engine.NotAgain
@@ -40,6 +41,9 @@ import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** One playable song from the music folder (plus its song group / version from .saics). */
 data class Track(
@@ -116,10 +120,15 @@ class PlaybackService : MediaLibraryService() {
   /** Round 4 experiments (Not again, Tempo arc): off until switched on in the app. */
   var experiments = false
 
-  /** Look up lyrics and covers for the songs played (their titles and artists go to LRCLIB and
-   *  iTunes; app/src/Lookups.tsx does it): off until the user switches it on. */
+  /** Look up lyrics for the songs played (their titles and artists go to LRCLIB;
+   *  app/src/Lookups.tsx does it): off until the user switches it on. */
   var online = false
   val onlineFiles by lazy { OnlineFiles(File(filesDir, "online")) }
+  /** The covers inside the music files, read one at a time in the background. */
+  private val covers by lazy {
+    val one = ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue()).apply { allowCoreThreadTimeOut(true) }
+    FileCovers(File(cacheDir, "covers"), one, { CoverReader.jpeg(this, Uri.parse(it)) }) { main.post { player.refresh() } }
+  }
   val buttonLog = ArrayDeque<Map<String, Any?>>()
   var listener: ((String, Map<String, Any?>) -> Unit)? = null
 
@@ -148,7 +157,7 @@ class PlaybackService : MediaLibraryService() {
           ?: Track(item.mediaId, item.mediaMetadata.title?.toString() ?: "", "", "", "").toSong()
       }
       p.itemFor = { song -> library.firstOrNull { it.uri == song.id }?.toMediaItem() }
-      p.coverFor = { song -> onlineFiles.cover(song.trackId)?.let { Uri.fromFile(it) } }
+      p.coverFor = { song -> covers.cover(song.uri.toString())?.let { Uri.fromFile(it) } }
       p.onEngineAction = ::onEngineAction
     }
     feedback = Feedback(this) { duck -> player.engine.duck(if (duck) 0.3f else 1f) }

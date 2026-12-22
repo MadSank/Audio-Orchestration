@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { lookOnline } from "../src/online.ts";
+import { lookLyrics } from "../src/online.ts";
 
 const text = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -11,28 +11,22 @@ test("the phone matches songs by the website's rules (desktop/src/web/online.ts,
   assert.equal(text("../src/online.ts"), text("../../desktop/src/web/online.ts"));
 });
 
-test("LRCLIB is told which app is asking, as it requires; iTunes gets nothing extra", async () => {
-  const sent = {};
+test("only LRCLIB is asked, and told which app is asking, as it requires", async () => {
+  const sent = [];
   const get = async (url, headers) => {
-    sent[new URL(url).host] = headers;
-    return { ok: true, status: 200, json: async () => [], blob: async () => null };
+    sent.push([url, headers]);
+    return { ok: true, status: 200, json: async () => [] };
   };
-  await lookOnline("Artist - Song.mp3", 200, get);
-  assert.deepEqual(sent, {
-    "lrclib.net": { "Lrclib-Client": "SAICS v1.0 (https://github.com/MadSank/Audio-Orchestration)" },
-    "itunes.apple.com": undefined,
-  });
+  assert.equal(await lookLyrics("Artist - Song & Co.mp3", 200, get), null);
+  assert.deepEqual(sent, [
+    [
+      "https://lrclib.net/api/search?track_name=Song%20%26%20Co&artist_name=Artist",
+      { "Lrclib-Client": "SAICS v1.0 (https://github.com/MadSank/Audio-Orchestration)" },
+    ],
+  ]);
 });
 
-test("only what's missing is asked for", async () => {
-  const asked = [];
-  const get = async (url) => {
-    asked.push(url);
-    return { ok: true, status: 200, json: async () => (url.includes("lrclib") ? [] : { results: [] }), blob: async () => null };
-  };
-  assert.deepEqual(await lookOnline("Artist - Song & Co.mp3", 200, get, { lyrics: true, cover: false }), { lyrics: null, cover: undefined });
-  assert.deepEqual(asked, ["https://lrclib.net/api/search?track_name=Song%20%26%20Co&artist_name=Artist"]);
-  asked.length = 0;
-  await lookOnline("Artist - Song.mp3", 200, get, { lyrics: false, cover: true });
-  assert.deepEqual(asked, ["https://itunes.apple.com/search?term=Artist%20Song&entity=song&limit=5"]);
+test("nothing in the app or the website asks iTunes for covers (Apple's terms)", () => {
+  for (const p of ["../src/online.ts", "../src/Lookups.tsx", "../src/app/privacy.tsx", "../src/screens/Helmet.tsx", "../src/screens/Welcome.tsx", "../../desktop/src/ui/App.tsx", "../../desktop/src/ui/Side.tsx", "../../desktop/public/privacy.html"])
+    assert.doesNotMatch(text(p), /itunes|mzstatic/i, p);
 });

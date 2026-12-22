@@ -45,4 +45,4 @@ SAICS itself is all rights reserved (see `LICENSE`). It is built on these compon
 
 ## Online services (data, not code)
 
-Song title and artist only are sent to: lrclib.net (lyrics), the iTunes Search API, and the Deezer API (cover art). Covers and lyrics are fetched for the user's own listening and are not redistributed. Gemini is used only with a user's own key or Google account.
+The app and the website send a song's title and artist only to lrclib.net (lyrics). The PC engine's optional `saics covers` also asks the iTunes Search API and the Deezer API (cover art). Covers and lyrics are fetched for the user's own listening and are not redistributed. Gemini is used only with a user's own key or Google account.

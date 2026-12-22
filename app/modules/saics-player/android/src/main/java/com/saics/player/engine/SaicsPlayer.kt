@@ -35,7 +35,7 @@ class SaicsPlayer(private val context: Context) : SimpleBasePlayer(Looper.getMai
   /** The cover of the song playing, for the notification and the lock screen. */
   var coverFor: (Engine.Song) -> Uri? = { null }
 
-  /** What the session shows has changed (a cover arrived). */
+  /** What the session shows has changed (a cover was read). */
   fun refresh() = invalidateState()
 
   val engine = Engine(context, this)
