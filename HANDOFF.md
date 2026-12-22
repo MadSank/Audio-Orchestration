@@ -25,6 +25,12 @@ needs are repeated below. Last updated 2026-12-23.
   again, in the song playing (`Engine.setJumpBans`). Then the phone version (arm64), the store bundle, and
   store screenshots with made-up song names. The phone also needs `saics sync-phone` for round 9's 33 songs.
   The rating pages stay off until the owner asks.
+- **Play pressed twice with SAICS closed** (2026-12-23): Media3 starts the service as a foreground one on any
+  Play press, and Android crashes the app if no music follows. Vinyl (x2), or no songs yet, played nothing.
+  `StartPromise.kt` and `keepStartPromise` now go to the foreground for a moment. Found by reading Media3 1.8's
+  code; **never seen happen, and the fix isn't tried yet**. To check on the emulator: play, swipe SAICS away,
+  send Play twice, wait 15 s, look for ForegroundServiceDidNotStartInTimeException in logcat; then Play once
+  must still start the music. Try it on the old build first, to see the crash.
 - **Privacy and TalkBack** (2026-12-23): `privacy.html` and the app's own page now cover the phone app and the
   songs it remembers; the live website still has the old page. With TalkBack, the dial's faded stations are
   skipped and a swipe up or down on the versions record changes version (`versionStep.ts`). `play-check` guards both.

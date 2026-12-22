@@ -1,5 +1,8 @@
 package com.saics.player
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.media.AudioDeviceCallback
@@ -7,6 +10,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -36,6 +40,7 @@ import com.saics.player.engine.LikeThis
 import com.saics.player.engine.Voice
 import com.saics.player.engine.SpeakerRule
 import com.saics.player.engine.Speed
+import com.saics.player.engine.StartPromise
 import com.saics.player.engine.Versus
 import com.saics.player.engine.JukeboxAsks
 import com.saics.player.engine.SaicsPlayer
@@ -224,6 +229,38 @@ class PlaybackService : MediaLibraryService() {
     // Newest first: what the helmet buttons sent and what they did (for adb-driven button tests).
     buttonLog.take(12).forEach { e ->
       writer.println("button: ${e["type"]} ${e["button"]} x${e["count"]} ${e["keyName"] ?: ""} at ${e["at"]}")
+    }
+  }
+
+  private var started = false
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (intent?.action == Intent.ACTION_MEDIA_BUTTON) {
+      val first = !started
+      main.postDelayed({ keepStartPromise(first) }, StartPromise.WAIT_MS)
+    }
+    started = true
+    return super.onStartCommand(intent, flags, startId)
+  }
+
+  /** See [StartPromise]: in the foreground for a moment, unless music already put it there. */
+  private fun keepStartPromise(first: Boolean) {
+    if (instance !== this || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val foreground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) foregroundServiceType != 0 else null
+    if (!StartPromise.owed(foreground, first)) return
+    getSystemService(NotificationManager::class.java)
+      .createNotificationChannel(NotificationChannel("saics.start", "Started by a button", NotificationManager.IMPORTANCE_MIN))
+    val note = Notification.Builder(this, "saics.start")
+      .setSmallIcon(androidx.media3.session.R.drawable.media3_notification_small_icon)
+      .setContentTitle("SAICS is ready")
+      .build()
+    try {
+      startForeground(START_NOTE, note)
+      // Music on its way takes over with its own notification; otherwise there's nothing to show.
+      @Suppress("DEPRECATION")
+      if (!player.playWhenReady) stopForeground(true)
+    } catch (e: IllegalStateException) {
+      // Android no longer allows it: the service wasn't started as a foreground one, so nothing was promised.
     }
   }
 
@@ -1365,6 +1402,7 @@ class PlaybackService : MediaLibraryService() {
 
   companion object {
     const val PREFS = "saics-player"
+    private const val START_NOTE = 7302 // LiveCard has 7301
     /** Vinyl chain loudness compensation (D18): measured offline against versions.py. */
     const val VINYL_COMP_DB = 3.0 // vinyl is -3.0 LU on average (12 library songs, sd 1.0)
     private val PRIVATE_OUTPUTS = setOf(
