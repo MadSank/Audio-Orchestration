@@ -79,20 +79,39 @@ class ForeverWalkTest {
     }
   }
 
-  @Test fun pacedJumpsNeverLandWithinAMinuteOfTheLastChance() {
+  @Test fun pacedJumpsLandClearOfTheLastChance() {
     repeat(20) { seed ->
       val (taken, _) = walk(forever(seed.toLong()), 3600.0)
       for (j in taken.filter { it.why == "pacing" }) {
-        assertTrue("seed $seed: landed at bar ${j.to}", barT[60] - barT[j.to] >= 60.0)
+        assertTrue("seed $seed: landed at bar ${j.to}", barT[60] - barT[j.to] >= ForeverWalk.PACE.first)
       }
     }
   }
 
-  @Test fun pacingWaitsAtLeastAMinute() {
+  @Test fun pacingWaitsBeforeTheFirstJump() {
     repeat(20) { seed ->
       val (taken, _) = walk(forever(seed.toLong()), 3600.0)
-      taken.firstOrNull { it.why == "pacing" }?.let { assertTrue("seed $seed: first at ${it.atS} s", it.atS >= 60.0) }
+      taken.firstOrNull { it.why == "pacing" }?.let { assertTrue("seed $seed: first at ${it.atS} s", it.atS >= ForeverWalk.PACE.first) }
     }
+  }
+
+  // Owner, 2026-12-22: usually only one jump a song was heard; aim for at least 4 or 5.
+  @Test fun aSongWithJumpsToSpareHasFourOrMoreBeforeItEnds() {
+    val three = DoubleArray(81) { it * 3.0 } // a four-minute song
+    val secs = List(10) { Bundle.Section(it * 8, it * 8 + 8, it % 2) }
+    val js = listOf(20 to 4, 28 to 12, 36 to 20, 52 to 36, 60 to 44, 72 to 56).map { (a, b) -> Bundle.Jump(a, b, 0.9, "repeat", "$a → $b") }
+    val heard = List(20) { seed ->
+      val w = ForeverWalk(three, secs, js, null, true, seed.toLong()).also { it.forever = true }
+      var bar = -1
+      var n = 0
+      for (i in 0 until 600) {
+        val s = w.step(bar + 1) as? ForeverWalk.Step.Play ?: break
+        if (s.jump != null) n++
+        bar = s.bar
+      }
+      n
+    }.sorted()
+    assertTrue("heard $heard", heard[10] >= 4 && heard[0] >= 3)
   }
 
   @Test fun notLoopableSongsGoStraightToTheEnding() {
@@ -147,10 +166,18 @@ class ForeverWalkTest {
     assertTrue(lasted.min() > RunRules.END_AFTER_S - 300 && lasted.sorted()[20] in 600.0..1500.0)
   }
 
+  @Test fun aSongMarkedNotLoopableReachesItsEndInForeverToo() {
+    repeat(10) { seed ->
+      val w = ForeverWalk(bars, secs8, listOf(Bundle.Jump(52, 20, 0.9, "repeat", "back")), 56, false, seed.toLong()).also { it.forever = true }
+      val got = runs(w, 3)
+      assertTrue("seed $seed: $got", got.size == 4 && got.all { it.size <= 1 })
+    }
+  }
+
   @Test fun theFirstThreeRunsHaveAJumpAndLaterOnesMayNot() {
     var without = 0
     repeat(30) { seed ->
-      val got = runs(inForever(seed, Bundle.Jump(16, 40, 0.8, "repeat", "on")), 8)
+      val got = runs(inForever(seed, Bundle.Jump(10, 34, 0.8, "repeat", "on")), 8)
       assertTrue("seed $seed: $got", got.take(3).all { it.isNotEmpty() })
       without += got.subList(3, 8).count { it.isEmpty() }
       assertTrue("a poor jump is never forced", runs(inForever(seed, Bundle.Jump(16, 40, 0.5, "repeat", "poor")), 3).all { it.isEmpty() })

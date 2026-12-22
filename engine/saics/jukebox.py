@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
+from saics.jumps import PACE
 from saics.mixwalk import (
     MIN_DWELL_S,
     NEXT_REACH_BARS,
@@ -296,7 +297,7 @@ class JukeboxWalk:
         completions: int = COMPLETIONS,
         seed: int = 0,
         start: str | None = None,
-        pace=(60.0, 120.0),
+        pace=PACE,
     ):
         self.graph, self.plan, self.completions, self.pace = graph, plan, completions, pace
         self.rng = np.random.default_rng(seed)

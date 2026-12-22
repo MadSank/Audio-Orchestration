@@ -387,7 +387,7 @@ Also:
 - **Distance:** at least one full section *and* at least 16 bars; ≥ 30 s preferred (scored).
 - **Lyric/melody continuity:** vocal-stem chroma similarity of the bar after the seam vs the bar that would have played. A jump that changes the sung line scores low; instrumental-on-both-sides is neutral.
 - **Breaks are anchors:** break → equivalent break (same repeat context), and **song end → post-intro** (the last bar before the outro or end jumps to the first bar after the intro).
-- **Pacing (Forever):** one jump every **60–120 s** (randomised), never two jumps within one section, never landing in the last 60 s just played. It should feel like a longer song, not a remix.
+- **Pacing (Forever):** one jump every **25–50 s** (randomised; 60–120 s until the owner asked for 4–5 a song, 2026-12-22), never two jumps within one section, never landing in the last 30 s just played (was 60 s). It should feel like a longer song, not a remix.
 - **Seam:** cut on the downbeat with the correlation-aware equal-power crossfade (30 ms; 10 ms at silences).
 - **Renderer:** `render.py` copies contiguous runs and crossfades only at jumps (D8, done).
 - **Analysis prerequisites (D23–D25):**

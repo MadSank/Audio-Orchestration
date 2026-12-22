@@ -18,6 +18,14 @@ needs are repeated below. Last updated 2026-12-15.
 
 ### Done recently (newest first)
 
+- **More jumps a song (2026-12-22)**: the owner usually heard one and wants at least 4 or 5. The jumps
+  were there; the walk waited 60-120 s and never landed on anything heard in the last minute, which
+  ruled out every jump back of less than a minute. Now `PACE` is 25-50 s and `HEARD_S` 30 s
+  (`jumps.py`, `ForeverWalk.kt`, `foreverWalk.ts`: keep in step). Over 507 songs, those with four good
+  places or more (337) went from 3 jumps to 6 before the ending (median). The jumps themselves didn't
+  change, so past ratings hold. A song marked not loopable no longer gets jumps back, so it still ends.
+  Open: 170 songs have fewer than four good places (61 have none); more would mean the looser pass
+  (rated 4.35 against 5.00), so it needs a rating round first (hard rule 6).
 - **Forever's runs (2026-12-20)**: a song that has used all its jumps gets them all back (a jump only
   after a minute's rest, so a short loop isn't circled), and each of its first three runs has at least
   one jump if the song has a good one. Only with Forever on: Jukebox completions and a mix's dead ends

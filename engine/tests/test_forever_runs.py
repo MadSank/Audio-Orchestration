@@ -80,8 +80,16 @@ def test_the_first_three_runs_always_have_a_jump():
 
 
 def test_later_runs_may_go_without():
-    got = [runs(track([(16, 40, 0.8)]), seed, 8)[0] for seed in range(30)]
+    # 40 s in: some runs are not due a jump yet when it passes (PACE)
+    got = [runs(track([(10, 34, 0.8)]), seed, 8)[0] for seed in range(30)]
     assert any(not r for g in got for r in g[FIRST_RUNS:8])
+
+
+def test_a_song_marked_not_loopable_still_reaches_its_end():
+    # Its jumps are taken once a run, but never given back: they would keep it from the ending.
+    for seed in range(10):
+        got, t = runs(track([(52, 20, 0.9)], loopable=False), seed, 3)
+        assert len(got) == 4 and all(len(r) <= 1 for r in got), got
 
 
 def test_a_poor_jump_is_still_never_forced():
@@ -114,7 +122,7 @@ def test_the_offline_render_follows_the_same_rules():
 def test_a_station_in_forever_gives_the_jumps_back_on_every_repeat():
     # 52 -> 46 keeps the ending away once a run; the others come too early for the pacing, so some
     # are always left and only the repeat itself can give 52 -> 46 back.
-    t = track([(52, 46, 0.9), (14, 4, 0.9), (15, 5, 0.9)])
+    t = track([(52, 46, 0.9), (4, 20, 0.9), (5, 21, 0.9)])
     w = MixWalk({"a": t}, "a", seed=1, forever=True)
     bar, per_run = 0, [[]]
     while len(per_run) < 6:

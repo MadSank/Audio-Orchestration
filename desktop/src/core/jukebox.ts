@@ -1,5 +1,5 @@
 import type { Jump, Section } from "./bundle";
-import { ForeverWalk } from "./foreverWalk";
+import { ForeverWalk, PACE } from "./foreverWalk";
 import { MIN_DWELL_S, NEXT_REACH_BARS, NO_REPEAT_COUNT, PORTAL_SCORE_MIN, type Decision, type Edge, type GraphTrack, type Move, type PortalGraph } from "./mixWalk";
 import { Rng } from "./rng";
 
@@ -275,7 +275,7 @@ export class JukeboxWalk {
     plan: JukeboxPlan | null,
     public completions: number = COMPLETIONS, // songs per pass; the owner may change it mid-ride (Re-plan)
     private rng: Rng = new Rng(),
-    private pace: [number, number] = [60, 120],
+    private pace: [number, number] = PACE,
     startTrack: string | null = null,
   ) {
     this.plan = plan;

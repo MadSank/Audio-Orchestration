@@ -247,9 +247,9 @@ class MixWalkTest {
   @Test fun aStationInForeverGivesTheJumpsBackOnEveryRepeat() { // owner, 2026-12-20: later runs had none
     val g = graph(track("a"), track("b"))
     val w = MixWalk(g, Random(1)).also { it.forever = true }
-    // "short" keeps the ending away once a run; the others come a minute in, too early for the pacing,
+    // "short" keeps the ending away once a run; the others come within 25 s, too early for the pacing,
     // so there are always some left and only the repeat itself can give "short" back.
-    w.go(g, "a", listOf(Bundle.Jump(60, 54, 0.9, "repeat", "short"), Bundle.Jump(29, 9, 0.9, "repeat", "x"), Bundle.Jump(30, 10, 0.9, "repeat", "y"), Bundle.Jump(8, 24, 0.9, "repeat", "z")))
+    w.go(g, "a", listOf(Bundle.Jump(60, 54, 0.9, "repeat", "short"), Bundle.Jump(10, 30, 0.9, "repeat", "x"), Bundle.Jump(11, 31, 0.9, "repeat", "y"), Bundle.Jump(8, 24, 0.9, "repeat", "z")))
     repeat(6) { run ->
       var bar = 0
       val jumps = ArrayList<String>()

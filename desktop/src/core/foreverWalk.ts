@@ -14,6 +14,9 @@ import { RunRules } from "./runRules";
 export type Step = { kind: "play"; bar: number; jump: Jump | null; why: string } | { kind: "end" };
 
 export const TAKE_MIN = 0.6;
+/** Seconds from one jump to the next, and how long ago a bar must have been heard to land on it (jumps.py PACE, HEARD_S). */
+export const PACE: [number, number] = [25, 50];
+export const HEARD_S = 30;
 export const REPEAT_ONE_GAP_S = 1.5;
 export const AVOID_MAX_USES = 1;
 
@@ -39,9 +42,9 @@ export class ForeverWalk {
     sections: Section[],
     jumps: Jump[],
     outroBar: number | null,
-    loopable: boolean,
+    private loopable: boolean,
     seed: number,
-    private pace: [number, number] = [60, 120],
+    private pace: [number, number] = PACE,
   ) {
     this.rng = new Rng(seed);
     this.n = barT.length - 1;
@@ -81,9 +84,9 @@ export class ForeverWalk {
 
   step(bar: number): Step {
     const here = bar >= this.stopAt ? [] : (this.byFrom.get(bar) ?? []);
-    while (this.recent.length && this.t - this.recent[0][0] >= 60) this.recent.shift();
+    while (this.recent.length && this.t - this.recent[0][0] >= HEARD_S) this.recent.shift();
     const fresh = new Set(this.recent.map((r) => r[1]));
-    if (this.forever && here.length) this.rules.giveBack(this.t, () => this.rng.nextDouble());
+    if (this.forever && this.loopable && here.length) this.rules.giveBack(this.t, () => this.rng.nextDouble());
     if (this.lastBack != null && bar === this.lastBack) {
       const usable = here.filter((j) => j.toBar < bar && this.rules.uses(j) < AVOID_MAX_USES);
       const notFresh = usable.filter((j) => !fresh.has(j.toBar));

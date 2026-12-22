@@ -17,9 +17,9 @@ class ForeverWalk(
   sections: List<Bundle.Section>,
   jumps: List<Bundle.Jump>,
   outroBar: Int?,
-  loopable: Boolean,
+  private val loopable: Boolean,
   seed: Long,
-  private val pace: Pair<Double, Double> = 60.0 to 120.0,
+  private val pace: Pair<Double, Double> = PACE,
 ) {
   sealed class Step {
     /** Play bar [bar] next (contiguous when it follows the current bar). */
@@ -69,9 +69,9 @@ class ForeverWalk(
    */
   fun step(bar: Int): Step {
     val here = if (bar >= stopAt) emptyList() else byFrom[bar].orEmpty()
-    while (recent.isNotEmpty() && t - recent.first().first >= 60.0) recent.removeFirst()
+    while (recent.isNotEmpty() && t - recent.first().first >= HEARD_S) recent.removeFirst()
     val fresh = recent.mapTo(HashSet()) { it.second }
-    if (forever && here.isNotEmpty()) rules.giveBack(t) { rng.nextDouble() }
+    if (forever && loopable && here.isNotEmpty()) rules.giveBack(t) { rng.nextDouble() }
     if (lastBack != null && bar == lastBack) {
       val usable = here.filter { it.toBar < bar && rules.uses(it) < AVOID_MAX_USES }
       val options = usable.filter { it.toBar !in fresh }.ifEmpty { usable }
@@ -140,6 +140,8 @@ class ForeverWalk(
   companion object {
     // engine/saics/jumps.py. Each jump at most once per visit (owner, 2026-11-17).
     const val TAKE_MIN = 0.6
+    val PACE = 25.0 to 50.0 // seconds from one jump to the next (owner, 2026-12-22: 4 or 5 a song)
+    const val HEARD_S = 30.0 // ... and none lands on a bar heard this recently
     const val REPEAT_ONE_GAP_S = 1.5
     const val AVOID_MAX_USES = 1
   }

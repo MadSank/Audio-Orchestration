@@ -1,7 +1,7 @@
 import { barAt, barTimes, type Bundle } from "../core/bundle";
 import { nextPlays, rarelyPlayed, PlayCounter } from "../core/plays";
 import { ForeverSetting } from "../core/forever";
-import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
+import { ForeverWalk, PACE, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
 import { MixWalk, Seams, type Move } from "../core/mixWalk";
 import { Rng } from "../core/rng";
@@ -1271,7 +1271,7 @@ playNext(t: Track): boolean {
     }
     const t = first ? this.byId.get(first) : undefined;
     if (!first || !t) throw new PlanError("No analysed songs to play.");
-    const w = new JukeboxWalk(graph, lib.jukebox, plan, completions, new Rng(), [60, 120], first);
+    const w = new JukeboxWalk(graph, lib.jukebox, plan, completions, new Rng(), PACE, first);
     w.pool = pool;
     w.blocked = (id) => this.isBad(this.byId.get(id)?.file);
     this.foreverSetting.enterJukebox(); // a new ride: the saved Forever doesn't hold its songs

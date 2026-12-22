@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from saics import seams
-from saics.jumps import AVOID_MAX_USES, REPEAT_ONE_GAP_S, TAKE_MIN, RunRules
+from saics.jumps import AVOID_MAX_USES, HEARD_S, PACE, REPEAT_ONE_GAP_S, TAKE_MIN, RunRules
 from saics.seams import seam_trim_db
 
 DWELL = (60.0, 90.0)
@@ -85,7 +85,7 @@ class TrackInfo:
 class ForeverSteps:
     """Incremental jumps.forever_path for one song (same rules; see ForeverWalk.kt)."""
 
-    def __init__(self, t: TrackInfo, rng, pace=(60.0, 120.0), stop_at: int | None = None):
+    def __init__(self, t: TrackInfo, rng, pace=PACE, stop_at: int | None = None):
         self.t, self.rng, self.pace = t, rng, pace
         self.stop_at = stop_at  # Jukebox final stretch: no jumps from this bar on
         n = t.n
@@ -139,11 +139,11 @@ class ForeverSteps:
         """Returns the jump tuple taken, None to carry on, or "end"."""
         t = self.t
         here = self.by_from.get(bar, [])
-        self.recent = [(a, b) for a, b in self.recent if self.time - a < 60.0]
+        self.recent = [(a, b) for a, b in self.recent if self.time - a < HEARD_S]
         fresh = {b for _, b in self.recent}
         if self.stop_at is not None and bar >= self.stop_at:
             here = []
-        if self.forever and here:
+        if self.forever and here and t.loopable:
             self.rules.give_back(self.time, self.rng.random)
         use = lambda j: self.rules.used.get(j[4], 0)  # noqa: E731
         if self.last_back is not None and bar == self.last_back:

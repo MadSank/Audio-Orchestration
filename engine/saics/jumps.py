@@ -13,7 +13,8 @@ the 4 bars leading out must match too. Owner's design (PLAN P3):
 * lyric/melody continuity: vocal-stem chroma of the bar after the seam vs the bar that
   would have played;
 * breaks are anchors (break -> equivalent break);
-* Forever pacing: one jump every 60-120 s, never two jumps within one section instance.
+* Forever pacing: a jump every 25-50 s (PACE) where the song has one, never two
+  jumps within one section instance.
 
 Forever endings (owner, round 2): there is no song-end -> post-intro jump. In order:
 (a) a backward repeat jump before the outro, so the ending never arrives; (b) else a
@@ -45,6 +46,11 @@ PER_SECONDS = 20.0  # keep about one jump source per 20 s of music
 ALIGN_BARS = 4  # direct alignment searches the target within +-4 bars …
 ALIGN_MARGIN = 0.04  # … and the best offset must beat its +-1/+-2 bar neighbours by this
 TAKE_MIN = 0.6  # Forever walk: a jump scoring below this is skipped: keep playing instead
+# Owner, 2026-12-22: usually only one jump a song was heard; aim for at least 4 or 5. It was
+# 60-120 s, with nothing landing on a bar heard in the last 60 s, which ruled out every jump back of less than
+# a minute. Over the library, songs with four good places or more went from 3 jumps to 6 (median).
+PACE = (25.0, 50.0)  # Forever walk: seconds from one jump to the next
+HEARD_S = 30.0  # ... and none lands on a bar heard this recently
 REPEAT_ONE_GAP_S = 1.5  # (d) silence between the end and the restart
 # Owner, 2026-11-17: hearing the same jump twice in a row is boring, so each jump is taken at most
 # once per visit to a song, the "avoid the ending" loop included. Leaving the song (a portal, a
@@ -297,7 +303,7 @@ class RunRules:
     """Which jumps are used up, and the owner's rules for Forever (FIRST_RUNS above). Jumps are
     `(from_bar, to_bar, score, kind, label)`. Same rules in ForeverWalk.kt and foreverWalk.ts."""
 
-    def __init__(self, bar_t, jumps: list, last_back: int | None, min_tail_s: float = 60.0):
+    def __init__(self, bar_t, jumps: list, last_back: int | None, min_tail_s: float = PACE[0]):
         self.bar_t, self.last_back = bar_t, last_back
         self.n = len(bar_t) - 1
         self.used: dict = {}  # label -> times taken
@@ -310,7 +316,7 @@ class RunRules:
         good = [j for j in jumps if j[2] >= TAKE_MIN and j[0] < self.n]
         self.roomy = [j for j in good if limit - bar_t[j[1]] >= min_tail_s]
         self.good = good
-        # Jumps the walk can ever take: none before a minute is up, unless a jump lands before it.
+        # Jumps the walk can ever take: none before min_tail_s is up, unless a jump lands before it.
         can = self.roomy + [
             j for j in jumps if j[0] == last_back and j[1] < j[0] and j not in self.roomy
         ]
@@ -375,7 +381,7 @@ class RunRules:
 
 
 def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float, seed: int = 0,
-                 pace=(60.0, 120.0), outro: int | None = None, loopable: bool = True,
+                 pace=PACE, outro: int | None = None, loopable: bool = True,
                  has_versions: bool = False) -> tuple:  # fmt: skip
     """Bars to play for a Forever render of `minutes`, and the jump log.
 
@@ -405,7 +411,7 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
     segs, log = [], []
     state = {"bar": 0, "start": 0, "landed": -2, "next": rng.uniform(*pace)}
     t = 0.0
-    recent: list = []  # (out_time, bar) of played bars, to avoid landing in the last 60 s
+    recent: list = []  # (out_time, bar) of played bars, to avoid landing in the last HEARD_S
     every = [j for js in by_from.values() for j in js]
     by_label = {j.label: j for j in every}
     rules = RunRules(bar_t, [(j.from_bar, j.to_bar, j.score, j.kind, j.label) for j in every],
@@ -426,8 +432,8 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
     while t < target:
         bar = state["bar"]
         here = by_from.get(bar, [])
-        fresh = {b for (tt, b) in recent if t - tt < 60.0}
-        if here:
+        fresh = {b for (tt, b) in recent if t - tt < HEARD_S}
+        if here and loopable:  # a song marked not loopable must reach its end
             rules.give_back(t, rng.random)
         used = rules.used
         # (a)/(b) The last backward jump before the outro is always taken: no ending.
@@ -444,7 +450,7 @@ def forever_path(bar_t: np.ndarray, sections: list, jumps: list, minutes: float,
                 take(max(options, key=pref), "avoid the ending")
                 continue
         if t >= state["next"] and here and bar < n and sec[bar] != state["landed"]:
-            # Never land within a minute of the last chance to avoid the ending (or of the
+            # Never land within pace[0] of the last chance to avoid the ending (or of the
             # end): that would force another jump right away and ping-pong.
             limit = last_back if last_back is not None else n
             options = [j for j in here if j.to_bar not in fresh and j.label not in used

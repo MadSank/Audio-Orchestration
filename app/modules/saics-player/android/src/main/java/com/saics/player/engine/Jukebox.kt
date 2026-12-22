@@ -287,7 +287,7 @@ class JukeboxWalk(
   plan: JukeboxPlan?,
   completions: Int = JukeboxPlanner.COMPLETIONS,
   private val rng: Random = Random(System.nanoTime()),
-  private val pace: Pair<Double, Double> = 60.0 to 120.0,
+  private val pace: Pair<Double, Double> = ForeverWalk.PACE,
   startTrack: String? = null,
 ) : SongWalk {
   /** Songs per pass; the owner may change it mid-ride (Re-plan). */

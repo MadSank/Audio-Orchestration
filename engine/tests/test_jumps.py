@@ -5,7 +5,7 @@ Song: 64 bars of 2 s (128 s), sections of 8 bars: A B A B C A B D(outro).
 
 import numpy as np
 
-from saics.jumps import AVOID_MAX_USES, forever_path, outro_bar
+from saics.jumps import AVOID_MAX_USES, PACE, forever_path, outro_bar
 from saics.schema import Jump, Section
 
 
@@ -49,7 +49,7 @@ def test_pacing_and_ending_avoidance():
         segs, log = forever_path(bar_t, sections, jumps, minutes=8, seed=seed, outro=56)
         assert _played(segs) >= 8 * 60 - 2  # reached the target length
         paced = [e["at_s"] for e in log if e["why"] == "pacing"]
-        assert all(b - a >= 60 for a, b in zip(paced[:-1], paced[1:], strict=True)), paced
+        assert all(b - a >= PACE[0] for a, b in zip(paced[:-1], paced[1:], strict=True)), paced
         for one in _passes(log):  # each time through the song, from the top
             avoid = [e for e in one if e["why"] == "avoid the ending"]
             assert len(avoid) <= AVOID_MAX_USES  # avoided, but never circled forever
@@ -58,6 +58,21 @@ def test_pacing_and_ending_avoidance():
         assert any(e["why"] == "avoid the ending" for e in log)
         times = [e["at_s"] for e in log]
         assert all(b - a >= 30 for a, b in zip(times[:-1], times[1:], strict=True)), log
+
+
+def test_a_song_with_jumps_to_spare_has_four_or_more_before_it_ends():
+    # Owner, 2026-12-22: usually only one jump a song was heard; aim for at least 4 or 5. These six
+    # go back 48 s, which the old rule (nothing heard in the last minute) never allowed but once.
+    bar_t = np.arange(81) * 3.0  # a four-minute song
+    sections = [Section(start_bar=8 * k, end_bar=8 * k + 8, group=k % 2) for k in range(10)]
+    pairs = [(20, 4), (28, 12), (36, 20), (52, 36), (60, 44), (72, 56)]
+    jumps = [_jump(a, b) for a, b in pairs]
+    heard = []
+    for seed in range(20):
+        _, log = forever_path(bar_t, sections, jumps, minutes=30, seed=seed)
+        heard.append(len(_passes(log)[0]))
+    assert np.median(heard) >= 4, heard
+    assert min(heard) >= 3, heard
 
 
 def test_break_loop_when_there_is_no_repeat_jump():
