@@ -192,6 +192,10 @@ class PlaybackService : MediaLibraryService() {
     writer.println(player.engine.dump())
     writer.println("live card: ${live.status}")
     writer.println(lite.dump())
+    // Newest first: what the helmet buttons sent and what they did (for adb-driven button tests).
+    buttonLog.take(12).forEach { e ->
+      writer.println("button: ${e["type"]} ${e["button"]} x${e["count"]} ${e["keyName"] ?: ""} at ${e["at"]}")
+    }
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {

@@ -126,7 +126,7 @@ function Row({ group, index, analysis, open, onToggle, next }: { group: SongGrou
   const artist = artistLine(group.name || m.title, displayName(m.title).artist);
   const dx = Math.round(-46 + 34 * Math.sin(index * 0.82));
   const note = analysed
-    ? [m.camelot, artist, n > 1 ? `${n} versions` : ""].filter(Boolean).join(" · ")
+    ? [m.camelot || (m.bpm ? `${Math.round(m.bpm)} BPM` : ""), artist, n > 1 ? `${n} versions` : ""].filter(Boolean).join(" · ")
     : readingNote(m.path, analysis);
   return (
     <View>

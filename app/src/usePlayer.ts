@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import SaicsPlayer, { addListener, type PlayerState, type Track } from "../modules/saics-player";
+import { leftToRead, readOne } from "./reading";
 
 /** Live player state from the native service (onState events + a once-a-second poll). */
 export function usePlayerState(): PlayerState | null {
@@ -64,6 +65,24 @@ export function useLibrary() {
       .catch(() => setTracks([]))
       .finally(() => setLoading(false));
   }, []);
+  // A song read on the phone gets its tempo, key and jumps in the service's library: fetch again,
+  // or it says "Not read yet" until the app restarts.
+  const left = useRef(0);
+  useEffect(() => {
+    const check = () =>
+      SaicsPlayer.getState()
+        .then((s) => {
+          if (readOne(left.current, s.analysis)) reload();
+          left.current = leftToRead(s.analysis);
+        })
+        .catch(() => {});
+    const sub = addListener("onState", check);
+    const timer = setInterval(check, 2000);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [reload]);
   const groups = useMemo(() => groupTracks(tracks), [tracks]);
   return { tracks, groups, loading, reload };
 }

@@ -79,7 +79,6 @@ Answer the questionnaire as a music player. There is no user content, no chat, n
 
 - **Covers and lyrics on the phone**: the phone shows them only when the music folder brings them (from the PC). The website fetches them itself, and the phone doesn't yet.
 - **Rule-based romanisation on the phone**: the website has it; the phone has only the forms the PC made.
-- **Test on API 37** (Android 17 hardens background audio): use the emulator with the helmet `adb` presses from CLAUDE.md.
 
 ## Checked 2026-12-22
 
@@ -88,3 +87,5 @@ Answer the questionnaire as a music player. There is no user content, no chat, n
 - **16 KB pages**: every arm64 native library is aligned to at least 16 KB.
 - **No network calls** in the app's own code (checked by searching it). "Report a problem" only opens Android's share sheet.
 - **Google Drive** backing up `C:\saics` makes Gradle fail (read-only folders, locked files). Exclude the build folders from Drive, or pause it while building.
+- **A stranger's first run, on Android 16 and 17 emulators** (fresh install, six songs, no PC): the first screen, the permissions, the folder picker, the phone reading the songs (about 10 s each), stations, and the headset buttons with the screen off (sent with `adb shell cmd media_session dispatch`) all work. It found three things, now fixed: the app crashed when opened within seconds of being installed (Android 17 refused the audio output for a moment), the library kept saying "Not read yet" until a restart, and a song read on the phone showed no tempo.
+- `adb shell input keyevent` does nothing with the screen off on an emulator; use `cmd media_session dispatch`. Without a headset, Play from a button stays paused on purpose (never the phone speaker).

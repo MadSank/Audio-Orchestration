@@ -632,17 +632,22 @@ class Engine(private val context: Context, private val listener: Listener) {
   private fun audioLoop() {
     Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
     val min = AudioTrack.getMinBufferSize(ENGINE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
-    val track = AudioTrack.Builder()
-      .setAudioAttributes(
-        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
-      )
-      .setAudioFormat(
-        AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(ENGINE_RATE)
-          .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build(),
-      )
-      .setBufferSizeInBytes(maxOf(min * 2, (ENGINE_RATE * 0.12).toInt() * 8))
-      .setTransferMode(AudioTrack.MODE_STREAM)
-      .build()
+    val track = keepTrying({ running }, { ms ->
+      log("audio output refused; asking again in $ms ms")
+      LockSupport.parkNanos(ms * 1_000_000L)
+    }) {
+      AudioTrack.Builder()
+        .setAudioAttributes(
+          AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
+        )
+        .setAudioFormat(
+          AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(ENGINE_RATE)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build(),
+        )
+        .setBufferSizeInBytes(maxOf(min * 2, (ENGINE_RATE * 0.12).toInt() * 8))
+        .setTransferMode(AudioTrack.MODE_STREAM)
+        .build()
+    } ?: return
     val buf = FloatArray(BLOCK * 2)
     var started = false
     while (running) {
