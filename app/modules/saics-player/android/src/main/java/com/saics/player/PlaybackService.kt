@@ -26,6 +26,7 @@ import com.saics.player.engine.Arc
 import com.saics.player.engine.FileCovers
 import com.saics.player.engine.Heard
 import com.saics.player.engine.HelmetMap
+import com.saics.player.engine.HelmetTour
 import com.saics.player.engine.NotAgain
 import com.saics.player.engine.OnlineFiles
 import com.saics.player.engine.UpNext
@@ -261,7 +262,33 @@ class PlaybackService : MediaLibraryService() {
 
   // ── helmet actions (PLAN.md button mapping) ──────────────────────────────────
 
+  private val tour = HelmetTour()
+  private val tourEnd = Runnable {
+    if (!tour.on(SystemClock.elapsedRealtime())) feedback.say("The buttons work again.", always = true)
+    emitState()
+  }
+
+  /** "Learn the buttons" (the Helmet screen): presses say what they do until it ends. */
+  fun setTour(on: Boolean) {
+    main.removeCallbacks(tourEnd)
+    if (on) {
+      tour.start(SystemClock.elapsedRealtime())
+      main.postDelayed(tourEnd, HelmetTour.IDLE_MS)
+      feedback.say("Press a button, once, twice or three times.", always = true)
+    } else {
+      tour.stop()
+    }
+    emitState()
+  }
+
   private fun onButton(button: HelmetButtons.Button, count: Int) {
+    tour.heard(button.name, count, SystemClock.elapsedRealtime())?.let { said ->
+      main.removeCallbacks(tourEnd)
+      if (tour.on(SystemClock.elapsedRealtime())) main.postDelayed(tourEnd, HelmetTour.IDLE_MS)
+      feedback.say(said, always = true)
+      emitState()
+      return
+    }
     when (HelmetMap.action(button.name, count)) {
       HelmetMap.Action.PLAY_PAUSE -> togglePlay()
       HelmetMap.Action.VINYL -> toggleVinyl()
@@ -915,6 +942,7 @@ class PlaybackService : MediaLibraryService() {
       "jukeboxPins" to jukeboxPins.mapKeys { it.key.toString() }, "jukeboxCompletions" to jukeboxCompletions,
       "jukeboxIncludes" to jukeboxIncludes.map { (u, f, t) -> mapOf("uri" to u, "from" to f, "to" to t) },
       "jukeboxSeed" to jukeboxSeed,
+      "tour" to tour.tried.takeIf { tour.on(SystemClock.elapsedRealtime()) },
       "jukeboxAvoid" to jukeboxAvoid.entries.associate { (k, v) -> k.toString() to v.toList() },
       "shuffle" to shuffle, "speed" to mapOf("name" to Speed.ALL[speedIndex].name, "rate" to (if (speedIndex == 0) 1.0 else player.engine.rate().toDouble())), "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
       "arc" to arc?.takeIf { station == ARC }?.let { mapOf("bpm" to Math.round(it.target()).toInt(), "minutes" to it.minutes, "played" to it.played) },

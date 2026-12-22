@@ -354,6 +354,7 @@ class SaicsPlayerModule : Module() {
         null
       }
     }
+    AsyncFunction("setButtonTour") { on: Boolean, promise: Promise -> onService(promise) { it.setTour(on); null } }
     AsyncFunction("getButtonLog") { promise: Promise -> onService(promise) { it.buttonLog.toList() } }
     AsyncFunction("getSettings") { promise: Promise -> onService(promise) { it.settings() } }
     AsyncFunction("setSettings") { values: Map<String, Any?>, promise: Promise ->

@@ -165,6 +165,8 @@ export interface PlayerState {
   error?: { text: string; at: number } | null;
   jukeboxAvoid?: Record<string, string[]>;
   jukeboxSeed?: number;
+  /** "Learn the buttons" is on: the presses heard so far, as "NEXT 2". */
+  tour?: string[] | null;
   /** Shuffle on: the two-stage shuffle and the portal walk; off: library order, each song whole. */
   shuffle?: boolean;
   /** Speed: plain varispeed, made from the song itself (Normal ×1, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3). */
@@ -296,6 +298,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   toggleVinyl(): Promise<void>;
   getState(): Promise<PlayerState>;
   simulatePress(button: HelmetButton): Promise<void>;
+  /** While on, a press says what it does instead of doing it; ends by itself after 30 quiet seconds. */
+  setButtonTour(on: boolean): Promise<void>;
   getButtonLog(): Promise<ButtonEvent[]>;
   getSettings(): Promise<PlayerSettings>;
   setSettings(values: Partial<PlayerSettings>): Promise<PlayerSettings>;

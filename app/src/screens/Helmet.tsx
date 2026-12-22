@@ -29,6 +29,7 @@ export default function Helmet() {
   const router = useRouter();
   const state = usePlayerState();
   const k = useK();
+  const tour = state?.tour ?? null;
   const [log, setLog] = useState<ButtonEvent[]>([]);
   const [settings, setSettings] = useState<PlayerSettings | null>(null);
   const [speakEvents, setSpeakEvents] = useState(false);
@@ -44,17 +45,18 @@ export default function Helmet() {
     const sub = addListener("onButton", (e) => setLog((l) => [e, ...l].slice(0, 100)));
     const app = AppState.addEventListener("change", (a) => { // back from the system battery dialog
       if (a === "active") setBatteryOk(SaicsPlayer.isIgnoringBatteryOptimizations());
+      else if (a === "background") SaicsPlayer.setButtonTour(false).catch(() => {});
     });
-    return () => { sub.remove(); app.remove(); };
+    return () => { sub.remove(); app.remove(); SaicsPlayer.setButtonTour(false).catch(() => {}); };
   }, []);
 
   useEffect(() => {
     const e = log[0];
-    if (speakEvents && e && e.type === "action") {
+    if (speakEvents && !tour && e && e.type === "action") {
       const name = e.button === "PLAY_PAUSE" ? "play pause" : e.button.toLowerCase();
       SaicsPlayer.speak(`${name} ${e.count === 1 ? "single" : e.count === 2 ? "double" : "triple"}`);
     }
-  }, [log, speakEvents]);
+  }, [log, speakEvents]); // the tour speaks for itself
 
   async function scan() {
     setScanning(true);
@@ -87,7 +89,7 @@ export default function Helmet() {
 
   const map = useMemo(() => {
     let d = "";
-    const rows: { n: string; text: string; y: number }[] = [];
+    const rows: { n: string; text: string; y: number; key: string }[] = [];
     const buttons: { y: number; button: HelmetButton; label: string; icon: string }[] = [];
     let cursor = 20;
     for (const g of MAP) {
@@ -97,7 +99,7 @@ export default function Helmet() {
       g.acts.forEach(([n, text], i) => {
         const y = y0 + (i - (g.acts.length - 1) / 2) * SPACE;
         d += `M110 ${y0} C126 ${y0} 126 ${y} 142 ${y}`;
-        rows.push({ n, text, y });
+        rows.push({ n, text, y, key: `${g.button} ${i + 1}` });
       });
       cursor += h + 24;
     }
@@ -109,6 +111,9 @@ export default function Helmet() {
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
         <Serif size={44 * k}>Under{"\n"}your thumb</Serif>
         <Mono numberOfLines={2} style={{ marginTop: 6 }}>THREE HEADSET BUTTONS · TAP ONE TO TEST</Mono>
+        <Word label={tour ? `Learning: ${tour.length} of 9 heard` : "Learn the buttons"} on={!!tour}
+          onPress={() => SaicsPlayer.setButtonTour(!tour).catch(() => {})} />
+        <Narrow c={color.paperDim}>{tour ? "Press a button on your headset. It says what it does, and doesn't do it." : "Hear what each press does, without doing it."}</Narrow>
       </View>
 
       <View style={{ height: map.height }}>
@@ -127,7 +132,7 @@ export default function Helmet() {
         {map.rows.map((r) => (
           <View key={`${r.y}`} style={[s.act, { top: r.y - 13 }]}>
             <Mono c={color.vermilion}>{r.n}</Mono>
-            <Serif size={18} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flex: 1 }}>{r.text}</Serif>
+            <Serif size={18} c={tour?.includes(r.key) ? color.vermilion : undefined} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flex: 1 }}>{r.text}</Serif>
           </View>
         ))}
       </View>

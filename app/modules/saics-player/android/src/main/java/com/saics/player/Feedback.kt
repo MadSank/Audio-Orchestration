@@ -87,8 +87,9 @@ class Feedback(context: Context, private val duck: (Boolean) -> Unit) {
     null
   }
 
-  fun say(text: String) {
-    if (!speech || !ttsReady) return
+  /** [always]: also with spoken confirmations off, for something just asked for. */
+  fun say(text: String, always: Boolean = false) {
+    if (!(speech || always) || !ttsReady) return
     tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "saics-${System.nanoTime()}")
   }
 
