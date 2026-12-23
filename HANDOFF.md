@@ -41,8 +41,12 @@ needs are repeated below. Last updated 2026-12-23.
   closed, the new one doesn't, and one press then plays; music stays silent through a call, also when Play is
   tapped on the screen, and comes back after it (Android itself takes headset presses during a call); it plays on
   after `pkill audioserver` (Android reconnected by itself, so `Outlet`'s own path is still untried); the "y" is
-  whole; Last ride's list, Clear, Never again and allowing it again in the song playing. **Not yet seen**: "Stopped
-  earlier" on Last ride (added after this), TalkBack itself, the Welcome line.
+  whole; Last ride's list, Clear, Never again and allowing it again in the song playing. Later the same
+  afternoon, on a newer build: "Stopped earlier" on Last ride, also after Clear; a clean first run with the Welcome
+  line; the Stations dial, which now shrinks on short screens to clear the heading (`dialScale`); and **TalkBack
+  switched on**: every control on Stations, The crate and Now Playing gets focus in order, a double tap plays a song,
+  and flicking up or down on the record moves one bar. TalkBack ignores `input swipe`: send touches with
+  `adb emu event mouse`. Its spoken words weren't checked, nor the other pages.
 - **Privacy and TalkBack** (2026-12-23): `privacy.html` and the app's own page now cover the phone app and the
   songs it remembers; the live website still has the old page. With TalkBack, the dial's faded stations are
   skipped and a swipe up or down on the versions record changes version (`versionStep.ts`). `play-check` guards both.
