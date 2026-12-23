@@ -3,16 +3,14 @@ import type { SongWalk } from "../analysis/pipeline";
 import { parseBundle } from "../core/bundle";
 import type { Source } from "../audio/source";
 import { parseLrc } from "../core/lrc";
-import { indicToLatin, LANG_OF_SCRIPT, scriptOf } from "./romanise";
+import { romanLines } from "./romanise";
 import { songId, type SongEntry, type SongStore } from "./store";
 import { toLrc } from "./gemini";
 
 /** Hindi and Telugu lyrics in English letters by the PC's letter rules (null for other songs). */
 function romanByRule(lrc: string): string | null {
-  const lines = parseLrc(lrc);
-  const lang = LANG_OF_SCRIPT[scriptOf(lines.map((l) => l.line).join("\n"))];
-  if (lang !== "hi" && lang !== "te") return null;
-  return toLrc(lines.map((l) => ({ t: l.t, text: /^[\x20-\x7e]*$/.test(l.line) ? l.line : indicToLatin(l.line, lang) })));
+  const lines = romanLines(parseLrc(lrc));
+  return lines && toLrc(lines.map((l) => ({ t: l.t, text: l.line })));
 }
 
 /** A source that can say how big a file is (to tell a song apart from an edited copy). */
@@ -125,11 +123,6 @@ export class LocalSource implements Source {
     }
     if (p === "portals.json") return this.portals().graph;
     if (p === "jukebox.json") return this.portals().jukebox;
-    if (p === "covers/index.json") {
-      const out: Record<string, { file: string }> = {};
-      for (const f of this.files) if (this.current(f.id)?.cover) out[f.id] = { file: `${f.id}.img` };
-      return JSON.stringify(out);
-    }
     let m = /^tracks\/([0-9a-f]+)\.json$/.exec(p);
     if (m) return this.current(m[1])?.bundle ?? null;
     m = /^lyrics\/([0-9a-f]+)(\.roman|\.en)?\.lrc$/.exec(p);
@@ -151,11 +144,6 @@ export class LocalSource implements Source {
   }
 
   async url(path: string): Promise<string | null> {
-    const m = /^\.saics\/covers\/([0-9a-f]+)\.img$/.exec(path);
-    if (m) {
-      const c = this.current(m[1])?.cover;
-      return c ? URL.createObjectURL(c) : null;
-    }
     return path.startsWith(".saics/") ? null : this.base.url(path);
   }
 }

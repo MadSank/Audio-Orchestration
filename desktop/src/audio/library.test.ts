@@ -22,4 +22,10 @@ describe("a PC folder's library.json", () => {
     const lib = await loadLibrary(folder({ ".saics/library.json": json }, ["a.mp3"]));
     expect(lib.tracks.map((t) => t.id)).toEqual(["x1"]);
   });
+
+  it("replays a merge made on the phone between songs the PC never saw", async () => {
+    const lib = await loadLibrary(folder({ ".saics/groups_overrides.csv": "merge,a.mp3,b.mp3\n" }, ["a.mp3", "b.mp3", "c.mp3"]));
+    expect(lib.tracks.map((t) => t.group)).toEqual(["split:b.mp3", "split:b.mp3", ""]);
+    expect(lib.tracks.map((t) => t.groupName)).toEqual(["b", "b", ""]);
+  });
 });

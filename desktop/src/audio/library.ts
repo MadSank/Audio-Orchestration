@@ -105,7 +105,10 @@ export async function loadLibrary(source: Source): Promise<Library> {
     if (action === "split") tracks = tracks.map((t) => (t.file === file ? { ...t, group: `split:${file}`, groupName: t.title } : t));
     if (action === "merge") {
       const target = tracks.find((t) => t.file === value);
-      if (target) tracks = tracks.map((t) => (t.file === file ? { ...t, group: target.group, groupName: target.groupName } : t));
+      if (!target) continue;
+      // A song the PC never saw has no group: it gets one of its own first (OverrideRows.kt does the same).
+      const joined = { group: target.group || `split:${value}`, groupName: target.groupName || target.title };
+      tracks = tracks.map((t) => (t.file === file || t.file === value ? { ...t, ...joined } : t));
     }
   }
 

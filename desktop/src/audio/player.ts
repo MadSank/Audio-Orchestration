@@ -1,15 +1,22 @@
 import { barAt, barTimes, type Bundle } from "../core/bundle";
-import { nextPlays, PlayCounter } from "../core/plays";
+import { nextPlays, rarelyPlayed, PlayCounter } from "../core/plays";
 import { ForeverSetting } from "../core/forever";
-import { ForeverWalk, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
+import { ForeverWalk, PACE, REPEAT_ONE_GAP_S } from "../core/foreverWalk";
 import { JukeboxWalk, PlanError, type JukeboxPlan, type Pins } from "../core/jukebox";
 import { MixWalk, Seams, type Move } from "../core/mixWalk";
 import { Rng } from "../core/rng";
 import { LIMIT_RANGE, limitCurve } from "./limiter";
 import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
-import { pickedFirst } from "../core/picked";
-import type { Library, Track } from "./library";
+import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
+import { perSide, sides, versusBlocked, versusQueue } from "../core/versus";
+import { arcBpm, arcPool } from "../core/arc";
+import { notAgain, readHidden, saveHidden, songKey } from "../core/hidden";
+import { heard, readHeard, type Heard } from "../core/history";
+import { insertNext } from "../core/upNext";
+import { likeThis } from "../core/likeThis";
+import { inOrder, pickedFirst, placeOf } from "../core/picked";
+import { groupTracks, type Library, type Track } from "./library";
 import { Plans } from "./plans";
 import { readLiked } from "./saved";
 
@@ -23,8 +30,12 @@ const SEAM_S = 0.03; // render.py's 30 ms seam crossfade, centred on the downbea
 const SWITCH_S = 0.05; // a song picked by hand, a version, a cut
 const MAX_BOOST_DB = 10;
 const KEEP_DECODED = 4; // whole songs in memory (about 90 MB each as float audio)
-export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox"] as const;
+export const STATIONS = ["Infinite Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "Rarely played", "More like this"] as const;
 export const JUKEBOX = 3; // the Planned Jukebox: pinned songs, bridges planned between them
+export const LIKE = 7; // More like this (Round 4 experiment): songs like the one that was playing
+export const RARE = 6; // Rarely played (Round 4 experiment): the songs played least on this PC
+export const ARC = 5; // Tempo arc (Round 4 experiment): calm, a peak, calm again (core/arc.ts)
+export const VERSUS = 4; // Artist vs Artist: two artists' songs, never the same artist twice in a row (core/versus.ts)
 
 interface Loaded {
   track: Track;
@@ -41,7 +52,8 @@ interface Seg {
   gain: GainNode;
   at: number; // context time it's fully in
   offset: number; // song seconds at `at`
-  why: "start" | "jump" | "move" | "repeat" | "skip";
+  rate: number; // song seconds per second (Speed)
+  why: "start" | "jump" | "move" | "repeat" | "skip" | "speed";
   move?: Move;
   label?: string;
   came?: [string, number, number];
@@ -75,7 +87,14 @@ export interface PlayerState {
   camelot: string;
   next: { kind: string; title: string; inBars: number; atBar: number } | null;
   jukebox: { slot: number; done: number; completions: number; plan: JukeboxPlan | null } | null;
+  upNext: string | null; // Play next (experiment): the title of the song picked to come next
+  upNextMore: number; // and how many picks wait after it
+  like: string | null; // More like this (experiment): the title of the song it started from
   endsAt: number | null; // End on time: when the song will reach its real ending (epoch ms)
+  shuffle: boolean; // off: the crate's order, each song whole
+  versus: { a: string; b: string } | null; // Artist vs Artist's two names, while it plays
+  speed: { name: string; rate: number };
+  arc: { bpm: number; minutes: number; played: number } | null; // Tempo arc, while it plays: the tempo it aims at now
 }
 
 const dbToGain = (db: number) => 10 ** (Math.max(-30, Math.min(MAX_BOOST_DB, db)) / 20);
@@ -114,6 +133,20 @@ export class Player {
     return this.foreverSetting.now;
   }
   liked = readLiked();
+  /** Not again (Round 4 experiment): songs (by group) kept out of every station and the walk. */
+  notAgainSongs = readHidden();
+  /** Just played (Round 4 experiment): the last songs heard, newest first. */
+  justPlayed: Heard[] = readHeard(localStorage.getItem("saics.heard"));
+  /** On: a station walks through portals in a shuffled order. Off ("In order"): the crate's order, each song whole. */
+  shuffle = localStorage.getItem("saics.shuffle") !== "false";
+  /** Speed (core/speed.ts): not saved, every visit starts at Normal. A change waits for a seam already on its way. */
+  private speedIndex = 0;
+  /** Artist vs Artist: the two names, and each song's side (by file), from the library as it is now. */
+  private versus: { a: string; b: string; side: Map<string, "a" | "b"> } | null = null;
+  private wantSpeed: number | null = null;
+  private get rate(): number {
+    return SPEEDS[this.speedIndex].rate;
+  }
   private playCounts: Record<string, number> = readPlays();
   private counter = new PlayCounter();
   private heardAt = 0; // the audio clock at the last tick, for counting plays
@@ -166,7 +199,7 @@ export class Player {
     }
     if (this.mix) {
       this.mix.forever = this.forever;
-      this.mix.blocked = (id) => this.isBad(this.byId.get(id)?.file);
+      this.mix.blocked = this.walkBlocked;
     }
     this.emit();
   }
@@ -186,6 +219,7 @@ export class Player {
     this.byId = new Map(lib.tracks.filter((t) => t.id).map((t) => [t.id, t]));
     const byFile = new Map(lib.tracks.map((t) => [t.file, t]));
     this.queue = this.queue.map((t) => byFile.get(t.file) ?? t);
+    this.upNext = null; // a new walk: a waiting Play next is let go
     this.mix = lib.graph ? new MixWalk(lib.graph, new Rng()) : null;
     if (lib.graph) {
       this.plans ??= new Plans();
@@ -193,7 +227,7 @@ export class Player {
     }
     if (this.mix) {
       this.mix.forever = this.forever;
-      this.mix.blocked = (id) => this.isBad(this.byId.get(id)?.file);
+      this.mix.blocked = this.walkBlocked;
       if (this.stationIndex >= 0) this.mix.pool = new Set(this.stationPool(this.stationIndex).map((t) => t.id).filter(Boolean));
     }
     this.plan = null;
@@ -203,9 +237,81 @@ export class Player {
     return true;
   }
 
+  /** Tempo arc: its length, the seconds heard so far, its tempo range, and the target its pool was made for. */
+  private arc: { minutes: number; played: number; lo: number; hi: number; poolAt: number } | null = null;
+
+  private get inArc(): boolean {
+    return this.stationIndex === ARC && !!this.arc && !this.jukeOn;
+  }
+
+  private arcTarget(): number {
+    const a = this.arc!;
+    return arcBpm(a.played, a.minutes * 60, a.lo, a.hi);
+  }
+
+  /** The library's tempos, analysed songs only (the graph has them). */
+  private tempos(): { id: string; bpm: number }[] {
+    const g = this.lib?.graph;
+    return g ? this.lib!.tracks.filter((t) => t.id && (g.get(t.id)?.bpm ?? 0) > 0).map((t) => ({ id: t.id, bpm: g.get(t.id)!.bpm })) : [];
+  }
+
+  /**
+   * Tempo arc (Round 4 experiment): over `minutes`, from the library's calm end to its lively end
+   * and back. The walk keeps its portals; its pool is the songs nearest the tempo the arc is at.
+   * False without analysed tempos.
+   */
+  startArc(minutes: number): boolean {
+    const bpms = this.tempos().map((t) => t.bpm).sort((x, y) => x - y);
+    if (bpms.length < 4) return false;
+    const at = (q: number) => bpms[Math.min(bpms.length - 1, Math.floor(q * bpms.length))];
+    this.arc = { minutes, played: 0, lo: at(0.2), hi: at(0.8), poolAt: 0 };
+    this.startStation(ARC);
+    return true;
+  }
+
+  private get inVersus(): boolean {
+    return this.stationIndex === VERSUS && !!this.versus && !this.jukeOn;
+  }
+
+  /** Songs the station's walk may not go to: unplayable now, or (Artist vs Artist) the wrong artist. */
+  private walkBlocked = (id: string): boolean => {
+    if (this.isBad(this.byId.get(id)?.file)) return true;
+    const t = this.byId.get(id);
+    if (t && this.notAgainSongs.has(songKey(t))) return true;
+    if (!this.inVersus) return false;
+    const side = this.versus!.side; // by file: a song not analysed yet still has its artist
+    const sideOf = (x: string) => side.get(this.byId.get(x)?.file ?? x) ?? null;
+    return versusBlocked(sideOf, () => this.live?.loaded.track.file ?? null)(id);
+  };
+
+  /** Each song's side, from the library as it is now (more songs come in as the website listens). */
+  private versusSides(): { a: Track[]; b: Track[] } | null {
+    if (!this.versus || !this.lib) return null;
+    const s = sides(this.lib.tracks, this.versus.a, this.versus.b);
+    this.versus.side = new Map([...(s?.a ?? []).map((t) => [t.file, "a"] as const), ...(s?.b ?? []).map((t) => [t.file, "b"] as const)]);
+    return s;
+  }
+
+  /**
+   * Artist vs Artist: `a`'s and `b`'s songs in turn, through portals when one goes across, else a
+   * cut on the phrase. False when a name finds no songs, or both names are the same artist.
+   */
+  startVersus(a: string, b: string): boolean {
+    if (!this.lib || !sides(this.lib.tracks, a, b)) return false;
+    this.versus = { a: a.trim(), b: b.trim(), side: new Map() };
+    this.versusSides();
+    this.startStation(VERSUS);
+    return true;
+  }
+
   /** The Jukebox is on (its plan holds the library as it was when it started). */
   get inJukebox(): boolean {
     return this.jukeOn;
+  }
+
+  /** The track playing now, if any. */
+  get currentTrack(): Track | null {
+    return this.live?.loaded.track ?? null;
   }
 
   /** The song playing now, if any. */
@@ -242,6 +348,13 @@ export class Player {
       camelot: L?.bundle?.camelot ?? "",
       next: p && (this.mixOn || this.jukeOn) ? { kind: p.kind, title: this.byId.get(p.to)?.title ?? "", inBars: Math.max(0, p.at - bar), atBar: p.at } : null,
       endsAt: this.endsAt,
+      shuffle: this.shuffle,
+      versus: this.inVersus && this.versus ? { a: this.versus.a, b: this.versus.b } : null,
+      speed: SPEEDS[this.wantSpeed ?? this.speedIndex],
+      arc: this.inArc && this.arc ? { bpm: Math.round(this.arcTarget()), minutes: this.arc.minutes, played: this.arc.played } : null,
+      upNext: this.upNext?.picks[0]?.title ?? null,
+      like: this.stationIndex === LIKE && this.like && !this.jukeOn ? this.like.title : null,
+      upNextMore: Math.max(0, (this.upNext?.picks.length ?? 0) - 1),
       jukebox: this.jukeOn && this.juke ? { slot: this.juke.slot, done: this.juke.done, completions: this.juke.completions, plan: this.juke.plan } : null,
     };
   }
@@ -249,7 +362,7 @@ export class Player {
   /** Seconds into the song now playing. */
   position(): number {
     const s = this.live;
-    return s ? s.offset + Math.max(0, this.ctx.currentTime - s.at) : 0;
+    return s ? songAt(s, this.ctx.currentTime) : 0;
   }
 
   duration(): number {
@@ -280,6 +393,7 @@ export class Player {
       const buffer = await this.ctx.decodeAudioData(bytes);
       const barT = bundle && bundle.downbeats.length > 1 ? barTimes(bundle, buffer.duration) : null;
       const walk = bundle && barT ? new ForeverWalk(barT, bundle.sections, bundle.jumps, bundle.outroBar, bundle.loopable && !t.notLoopable, this.rng.nextSeed()) : null;
+      if (walk) walk.forever = true; // only asked in Forever
       return { track: t, buffer, bundle, barT, walk, gain: dbToGain(bundle?.gainDb ?? 0) };
     })();
     p.catch(() => {
@@ -308,12 +422,13 @@ export class Player {
   private source(L: Loaded, when: number, offset: number, fade: number): { src: AudioBufferSourceNode; gain: GainNode } {
     const src = this.ctx.createBufferSource();
     src.buffer = L.buffer;
+    src.playbackRate.value = this.rate;
     const gain = this.ctx.createGain();
     src.connect(gain).connect(this.master);
     const start = Math.max(this.ctx.currentTime, when - fade / 2);
     gain.gain.setValueAtTime(fade ? 0 : L.gain, start);
     if (fade) gain.gain.linearRampToValueAtTime(L.gain, when + fade / 2);
-    src.start(start, Math.max(0, offset - (when - start)));
+    src.start(start, startOffset(offset, when, start, this.rate));
     return { src, gain };
   }
 
@@ -329,7 +444,7 @@ export class Player {
       old.src.stop(when + fade / 2 + 0.05);
     }
     const { src, gain } = this.source(L, when, offset, fade);
-    const seg: Seg = { loaded: L, src, gain, at: when, offset, ...info };
+    const seg: Seg = { loaded: L, src, gain, at: when, offset, rate: this.rate, ...info };
     if (!old) {
       this.live = seg;
       this.songStarted(null, seg);
@@ -362,8 +477,7 @@ export class Player {
 
   /** When the song playing reaches `songSeconds`, in context time. */
   private when(songSeconds: number): number {
-    const s = this.live!;
-    return s.at + (songSeconds - s.offset);
+    return ctxAt(this.live!, songSeconds);
   }
 
   // ── the clock ──────────────────────────────────────────────────────────────
@@ -379,8 +493,11 @@ export class Player {
       const prev = this.live;
       this.live = this.pending;
       this.pending = null;
+      if (this.stopping === prev && this.live.why === "speed") this.stopping = this.live; // the same ending, faster or slower
       this.songStarted(prev, this.live);
     }
+    if (this.wantSpeed != null && !this.pending) this.applySpeed();
+    else if (!this.pending && this.live.rate !== this.rate) this.matchRate(); // a speed seam was cancelled (Shuffle, End on time…)
     const L = this.live.loaded;
     if (this.stopping) {
       if (this.stopping !== this.live) this.letGoOfEnding(); // a seek, Previous or another song: not this ending
@@ -449,19 +566,19 @@ export class Player {
   endOnTime(seconds: number | null): LengthPlan | null {
     this.letGoOfEnding();
     const L = this.live?.loaded;
-    if (seconds == null || !L?.barT || !L.bundle || (this.pending && this.pending.why !== "jump")) return null;
+    if (seconds == null || !L?.barT || !L.bundle || this.jukeOn || (this.pending && this.pending.why !== "jump")) return null; // the Jukebox: the plan would take over from its walk
     const pos = this.position();
     const boundary = barAt(L.barT, pos) + 1;
     const n = L.barT.length - 1;
     if (boundary < 1 || boundary >= n) return null;
     const lead = L.barT[boundary] - pos;
-    const remaining = seconds - lead;
+    const remaining = songSecondsFor(seconds, this.rate) - lead;
     const plan = endPlan(L.barT, L.bundle.jumps, remaining, boundary);
     if (!plan) return null;
     if (this.pending) this.cancelPending(); // a Forever jump already scheduled for that downbeat
     this.lastBar = boundary - 1;
     this.ending = new EndOnTime(plan, n, boundary);
-    this.endsAt = Date.now() + (lead + plan.seconds) * 1000;
+    this.endsAt = Date.now() + ((lead + plan.seconds) / this.rate) * 1000;
     this.decide(boundary);
     this.emit();
     return plan;
@@ -531,7 +648,7 @@ export class Player {
     if (!next) return;
     void this.load(next).then((N) => {
       if (this.live?.loaded !== L || this.pending) return;
-      this.index = this.queue.indexOf(next);
+      this.index = placeOf(this.queue, this.index + 1, next);
       this.seam(N, Math.max(this.ctx.currentTime + 0.05, this.when(L.buffer.duration)), 0, 0, { why: "start" });
     });
   }
@@ -539,7 +656,7 @@ export class Player {
   private nextInQueue(): Track | null {
     for (let k = 1; k <= this.queue.length; k++) {
       const t = this.queue[(this.index + k) % this.queue.length];
-      if (!this.isBad(t.file)) return t;
+      if (!this.isBad(t.file) && !this.notAgainSongs.has(songKey(t))) return t;
     }
     return null;
   }
@@ -599,7 +716,8 @@ export class Player {
       this.songStartMs = performance.now();
       this.entered = false;
       L.walk?.newVisit();
-      const i = this.queue.indexOf(L.track);
+      const i = placeOf(this.queue, this.index, L.track); // its next turn: a queue may hold a song twice
+      this.upNextArrived(L.track.file); // Play next: a pick has come
       if (i >= 0) this.index = i;
       if (prev && (seg.why === "move" || seg.why === "skip")) {
         this.emit({ type: "portal", kind: seg.move?.kind ?? "cut", title: L.track.title, pair: seg.move?.kind === "portal" ? seg.move.pair : "" });
@@ -649,33 +767,263 @@ export class Player {
     this.startStation(0, t);
   }
 
-  /** A station: one version per song, shuffled, walked as an Infinite Ride (a picked song first). */
-  /** A station's songs: Slowed, Liked or all, analysed ones only when there are any. */
-  private stationPool(i: number): Track[] {
+  /** A station's songs (Slowed, Liked or all, analysed ones only when there are any), without the ones marked Not again (unless that leaves none). */
+  private stationPool(i: number, analysedOnly = true): Track[] {
+    return i === VERSUS ? this.stationPoolAll(i, analysedOnly) : notAgain(this.stationPoolAll(i, analysedOnly), this.notAgainSongs);
+  }
+
+  private stationPoolAll(i: number, analysedOnly = true): Track[] {
     const all = this.lib!.tracks;
+    if (i === LIKE) {
+      const seed = this.like;
+      const g = this.lib?.graph;
+      if (!seed || !g) return [];
+      const songs = all.filter((t) => t.id && (g.get(t.id)?.bpm ?? 0) > 0).map((t) => ({ id: t.id, camelot: g.get(t.id)!.camelot, bpm: g.get(t.id)!.bpm }));
+      const ids = likeThis(seed, songs, LIKE_POOL);
+      return all.filter((t) => ids.has(t.id));
+    }
+    if (i === RARE) {
+      const songs = analysedOnly && all.some((t) => t.id) ? all.filter((t) => t.id) : all;
+      const keys = [...new Set(songs.map((t) => t.group || t.file))];
+      if (!this.rareOrder) { // ties (most songs, never played) fall at random, drawn once per start so the pool holds still
+        this.rareOrder = [...keys];
+        for (let k = keys.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [this.rareOrder[k], this.rareOrder[j]] = [this.rareOrder[j], this.rareOrder[k]]; }
+      }
+      const drawn = new Set(this.rareOrder);
+      keys.splice(0, keys.length, ...this.rareOrder.filter((k) => keys.includes(k)), ...keys.filter((k) => !drawn.has(k)));
+      const rare = rarelyPlayed(keys, this.playCounts, 0.34, 12);
+      return songs.filter((t) => rare.has(t.group || t.file));
+    }
+    if (i === ARC) {
+      if (!this.arc) return [];
+      const target = this.arcTarget();
+      this.arc.poolAt = target;
+      const ids = arcPool(this.tempos(), target, ARC_POOL);
+      const near = all.filter((t) => ids.has(t.id));
+      return near.length ? near : all.filter((t) => t.id);
+    }
+    if (i === VERSUS) {
+      const v = this.versusSides();
+      if (!v) return [];
+      const ok = { a: notAgain(v.a, this.notAgainSongs), b: notAgain(v.b, this.notAgainSongs) }; // side by side, so neither artist vanishes
+      const p = analysedOnly ? perSide(ok.a, ok.b, (t) => !!t.id) : ok; // side by side: an artist with none analysed yet keeps every song
+      return [...p.a, ...p.b];
+    }
     let pool = i === 1 ? all.filter((t) => t.version.includes("slowed")) : i === 2 ? all.filter((t) => this.liked.has(t.file)) : all;
     if (!pool.length) pool = all;
-    const analysed = pool.filter((t) => t.id);
+    const analysed = analysedOnly ? pool.filter((t) => t.id) : [];
     return analysed.length ? analysed : pool;
   }
 
+  /**
+   * Play next (Round 4 experiment): `t` comes right after the song playing. In a walk, the walk's
+   * pool narrows to that one song, so it comes in through a portal when there is one, else by a
+   * cut, at the walk's usual time; in order, it joins the queue after this song. Not in the Jukebox
+   * or Artist vs Artist, whose order is their point. False when it can't.
+   */
+playNext(t: Track): boolean {
+    const here = this.live?.loaded?.track.file ?? this.queue[this.index]?.file; // the song playing, or the one loading (just after a page load)
+    if (!this.lib || this.stationIndex < 0 || !here || this.jukeOn || this.inVersus || t.file === here || this.notAgainSongs.has(songKey(t)) || this.isBad(t.file)) return false; // a hidden or failed song: the walk would refuse it
+    if (this.upNext?.picks.some((p) => p.file === t.file)) return false; // already waiting
+    const walk = this.mixOn && !!this.mix; // the walk picks the songs (in order, Next follows the queue even with Forever on)
+    if (walk && (!t.id || !this.lib?.graph?.get(t.id)?.walkable)) return false; // the walk can only go to an analysed song
+    if (this.upNext && (this.upNext.pool !== undefined) !== walk) this.letGoOfUpNext(); // Shuffle changed since: start again
+    if (walk) {
+      if (this.upNext) this.upNext.picks.push(t);
+      else {
+        this.upNext = { picks: [t], pool: this.mix!.pool };
+        this.aimAt(t);
+      }
+    } else {
+      const waiting = this.upNext?.picks.length ?? 0;
+      const before = this.queue.slice(0, Math.max(0, this.index)).filter((x) => x.file === t.file).length;
+      this.queue = insertNext(this.queue, this.index, t, waiting);
+      this.index -= before;
+      if (this.upNext) this.upNext.picks.push(t);
+      else this.upNext = { picks: [t], pool: undefined };
+    }
+    this.emit();
+    return true;
+  }
+
+  /** Play next: the songs picked, in order, and (in a walk) the pool to give back once they have all come. */
+  private upNext: { picks: Track[]; pool: Set<string> | null | undefined } | null = null;
+
+  /** The walk's next song must be `t`: its pool narrows to it (a portal when there is one, else a cut). */
+  private aimAt(t: Track): void {
+    if (!this.mix) return;
+    this.mix.pool = new Set([t.id]);
+    if (this.mix.fallback !== t.id) this.mix.fallback = null; // the stored cut target was for the old pool
+  }
+
+  /** A picked song has come: on to the next pick, or (the last) the walk gets its pool back. */
+  private upNextArrived(file: string): void {
+    const u = this.upNext;
+    if (!u || u.picks[0]?.file !== file) return;
+    u.picks.shift();
+    if (!u.picks.length) this.letGoOfUpNext();
+    else if (u.pool !== undefined) this.aimAt(u.picks[0]);
+  }
+
+  /** Not again on a song waiting to come next: it leaves the picks (the walk aims at the next, or gets its pool back). */
+  private dropPicks(key: string): void {
+    const u = this.upNext;
+    if (!u || !u.picks.some((p) => songKey(p) === key)) return;
+    const firstGoes = songKey(u.picks[0]) === key;
+    u.picks = u.picks.filter((p) => songKey(p) !== key);
+    if (!u.picks.length) this.letGoOfUpNext();
+    else if (firstGoes && u.pool !== undefined) this.aimAt(u.picks[0]);
+    if (u.pool === undefined) this.queue = this.queue.filter((t, i) => i <= this.index || songKey(t) !== key); // in order: out of the queue ahead
+  }
+
+  /** The walk's pool; while a Play next waits, the pool it gets back once the songs have come. */
+  private setPool(p: Set<string> | null): void {
+    if (this.upNext && this.upNext.pool !== undefined) this.upNext.pool = p;
+    else if (this.mix) this.mix.pool = p;
+  }
+
+  /** The picks have all come, or the station changed: the walk gets its pool back. */
+  private letGoOfUpNext(): void {
+    const u = this.upNext;
+    if (!u) return;
+    this.upNext = null;
+    if (u.pool !== undefined && this.mix) this.mix.pool = u.pool;
+  }
+
+    /** More like this: the song it started from (its key and tempo). */
+  private like: { id: string; camelot: string; bpm: number; title: string } | null = null;
+
+  /**
+   * More like this (Round 4 experiment): from the song playing, a walk through songs in a
+   * compatible key near its tempo. The song carries on; what follows is like it. False without
+   * an analysed song playing, or in the Jukebox. `from` (a song picked in the Crate): starts with that song instead.
+   */
+  startLike(from?: Track): boolean {
+    const L = this.live?.loaded;
+    const t = from ?? L?.track;
+    const g = t?.id ? this.lib?.graph?.get(t.id) : undefined;
+    if (!t || !g || g.bpm <= 0) return false;
+    if (!L || t.file !== L.track.file) { // another song: the station starts with it
+      this.like = { id: t.id, camelot: g.camelot, bpm: g.bpm, title: t.title };
+      this.startStation(LIKE, t);
+      return this.stationIndex === LIKE;
+    }
+    if (this.jukeOn) return false; // the Jukebox's song: pick it in the Crate to start from it
+    this.letGoOfUpNext();
+    this.like = { id: L.track.id, camelot: g.camelot, bpm: g.bpm, title: L.track.title };
+    if (this.pending && this.pending.why !== "jump") this.cancelPending(); // a song change on its way was the old station's
+    const pool = this.stationPool(LIKE);
+    this.queue = this.stationQueue(LIKE, pool, L.track);
+    this.index = 0;
+    this.stationIndex = LIKE;
+    this.mixOn = true;
+    if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
+    this.plan = null;
+    this.reenter(L.barT ? Math.max(0, barAt(L.barT, this.position())) : 0);
+    this.emit();
+    return true;
+  }
+
+  /** Rarely played: the random order its ties fall in, drawn once per start. */
+  private rareOrder: string[] | null = null;
+
   startStation(i: number, picked?: Track): void {
+    this.letGoOfUpNext();
+    if (i === RARE) this.rareOrder = null; // a new draw
     if (!this.lib || i === JUKEBOX) return; // the Jukebox starts from its plan (startJukebox)
+    if (i === VERSUS && !this.versus) return; // it starts from its two names (startVersus)
+    if (i === ARC && !this.arc) return; // it starts from its length (startArc)
+    if (i === LIKE && !this.like) return; // it starts from the song playing (startLike)
     const pool = this.stationPool(i);
+    const queue = this.stationQueue(i, pool, picked);
+    if (!queue.length) return;
+    this.queue = queue;
+    this.index = 0;
+    this.stationIndex = i;
+    this.mixOn = this.shuffle || this.stationIndex === ARC || this.stationIndex === LIKE; // the Tempo arc and More like this always walk
+    this.leaveJukebox();
+    if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
+    void this.startNow(queue[0]);
+  }
+
+  /** Shuffled: one version per song in random order (Late Night: any slowed one). In order: the crate's order. */
+  private stationQueue(i: number, pool: Track[], picked?: Track): Track[] {
+    if (i === VERSUS) {
+      const v = this.versusSides();
+      if (!v) return [];
+      const inPool = new Set(pool);
+      const a = v.a.filter((t) => inPool.has(t));
+      const b = v.b.filter((t) => inPool.has(t));
+      const order = (side: Track[], first?: Track) =>
+        this.shuffle ? (first ? pickedFirst(this.oneEach(i, side), first) : this.oneEach(i, side)) : inOrder(groupTracks(side), first);
+      return versusQueue(a, b, order, picked && (a.includes(picked) || b.includes(picked)) ? picked : undefined); // the playing song's side leads
+    }
+    if (!this.shuffle) return inOrder(groupTracks(this.stationPool(i, false)), picked); // whole songs: analysed or not
+    const shuffled = this.oneEach(i, pool);
+    return picked ? pickedFirst(shuffled, picked) : shuffled;
+  }
+
+  /** One version per song, in random order (Late Night: any slowed one; else the original half the time). */
+  private oneEach(i: number, pool: Track[]): Track[] {
     const groups = new Map<string, Track[]>();
     for (const t of pool) groups.set(t.group || t.file, [...(groups.get(t.group || t.file) ?? []), t]);
     const shuffled = [...groups.values()]
       .map((vs) => (Math.random() < 0.5 && i !== 1 ? vs.find((v) => v.version === "original") : undefined) ?? vs[Math.floor(Math.random() * vs.length)])
       .sort(() => Math.random() - 0.5);
-    const queue = picked ? pickedFirst(shuffled, picked) : shuffled;
-    if (!queue.length) return;
-    this.queue = queue;
-    this.index = 0;
-    this.stationIndex = i;
-    this.mixOn = true;
-    this.leaveJukebox();
-    if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
-    void this.startNow(queue[0]);
+    return shuffled;
+  }
+
+  /** Shuffle on or off, from the song playing: it keeps playing, and what follows it changes. Saved. */
+  toggleShuffle(): void {
+    this.letGoOfUpNext(); // the queue and the walk are rebuilt for the other mode
+    this.shuffle = !this.shuffle;
+    localStorage.setItem("saics.shuffle", String(this.shuffle));
+    const L = this.live?.loaded;
+    if (L && !this.jukeOn && this.stationIndex >= 0 && this.stationIndex !== JUKEBOX) {
+      if (this.pending && this.pending.why !== "jump") this.cancelPending(); // a song change on its way was the other mode's
+      this.queue = this.stationQueue(this.stationIndex, this.stationPool(this.stationIndex), L.track);
+      this.index = 0;
+      this.mixOn = this.shuffle || this.stationIndex === ARC || this.stationIndex === LIKE; // the Tempo arc and More like this always walk
+      this.plan = null;
+      this.reenter(L.barT ? Math.max(0, barAt(L.barT, this.position())) : 0);
+    }
+    this.emit();
+  }
+
+  /** Speed: Normal, Slowed, Sped up or Nightcore, for every song from now on (`i`: SPEEDS). */
+  setSpeed(i: number): void {
+    if (i < 0 || i >= SPEEDS.length) return;
+    this.wantSpeed = i;
+    if (!this.pending) this.applySpeed();
+    this.emit();
+  }
+
+  /** The next speed along: Normal → Slowed → Sped up → Nightcore → Normal. */
+  cycleSpeed(): void {
+    this.setSpeed(nextSpeed(this.wantSpeed ?? this.speedIndex));
+  }
+
+  /** The new speed from just after now, at the same place in the song, with a 50 ms crossfade. */
+  private applySpeed(): void {
+    const i = this.wantSpeed;
+    this.wantSpeed = null;
+    if (i == null || i === this.speedIndex) return;
+    const old = this.rate;
+    this.speedIndex = i;
+    if (this.endsAt != null) {
+      const from = this.pausedAt || Date.now();
+      this.endsAt = from + wallMsLeft(this.endsAt - from, old, this.rate);
+    }
+    this.matchRate();
+    this.emit();
+  }
+
+  /** The part playing goes on at the speed chosen, from the same place (nothing else scheduled). */
+  private matchRate(): void {
+    const s = this.live;
+    if (!s || this.pending || s.rate === this.rate) return;
+    const when = this.ctx.currentTime + 0.06;
+    this.seam(s.loaded, when, Math.min(songAt(s, when), s.loaded.buffer.duration - 0.05), SWITCH_S, { why: "speed" });
   }
 
   async togglePlay(): Promise<void> {
@@ -717,6 +1065,12 @@ export class Player {
       else this.jukeSkip = hard;
       return;
     }
+    if (!this.mixOn && this.stationIndex >= 0) {
+      // In order (shuffle off): the next song in the crate's order, Forever on or off.
+      const nxt = this.nextInQueue();
+      if (nxt) void this.startNow(nxt, "skip");
+      return;
+    }
     if (!(hard && this.forever) && this.mixActive && this.entered && this.mix) {
       const m = this.mix.nextNow(bar);
       if (m) {
@@ -730,7 +1084,9 @@ export class Player {
         void this.issueMove(m);
         return;
       }
-      const others = this.lib.tracks.filter((t) => t.file !== L.track.file && (!L.track.group || t.group !== L.track.group) && !this.isBad(t.file));
+      const v = this.inVersus ? this.versus!.side : null;
+      const others = this.lib.tracks.filter((t) => t.file !== L.track.file && (!L.track.group || t.group !== L.track.group) && !this.isBad(t.file) && !this.notAgainSongs.has(songKey(t))
+        && (!v || (v.has(t.file) && v.get(t.file) !== v.get(L.track.file))));
       const pick = others[Math.floor(Math.random() * others.length)];
       if (pick) void this.startNow(pick, "skip");
       return;
@@ -772,7 +1128,8 @@ export class Player {
       return;
     }
     if (this.position() < 5 && this.index > 0 && !this.mixOn) {
-      void this.startNow(this.queue[this.index - 1], "skip");
+      this.index--; // the song before, not an earlier turn of the same song
+      void this.startNow(this.queue[this.index], "skip");
       return;
     }
     this.cancelPending();
@@ -914,12 +1271,13 @@ export class Player {
     }
     const t = first ? this.byId.get(first) : undefined;
     if (!first || !t) throw new PlanError("No analysed songs to play.");
-    const w = new JukeboxWalk(graph, lib.jukebox, plan, completions, new Rng(), [60, 120], first);
+    const w = new JukeboxWalk(graph, lib.jukebox, plan, completions, new Rng(), PACE, first);
     w.pool = pool;
     w.blocked = (id) => this.isBad(this.byId.get(id)?.file);
     this.foreverSetting.enterJukebox(); // a new ride: the saved Forever doesn't hold its songs
     w.forever = this.forever;
     this.juke = w;
+    this.letGoOfUpNext();
     this.jukeOn = true;
     this.jukeSkip = null;
     this.mixOn = false;
@@ -961,10 +1319,31 @@ export class Player {
     this.heardAt = now;
     const L = this.live?.loaded;
     if (!L || !this.playing || dt <= 0) return;
-    const key = this.counter.add(L.track.group || L.track.file, dt, L.buffer.duration);
+    if (this.inArc && this.arc) {
+      this.arc.played += dt; // wall time: the ride's length is a length of time
+      // The pool follows the arc: renewed when the target has moved 2 BPM.
+      if (Math.abs(this.arcTarget() - this.arc.poolAt) >= 2 && this.mix) this.setPool(new Set(this.stationPool(ARC).map((t) => t.id)));
+    }
+    const key = this.counter.add(L.track.group || L.track.file, dt * (this.live?.rate ?? 1), L.buffer.duration);
     if (!key) return;
     this.playCounts = nextPlays(this.playCounts, key);
+    this.justPlayed = heard(this.justPlayed, { file: L.track.file, at: Date.now() });
+    localStorage.setItem("saics.heard", JSON.stringify(this.justPlayed));
     localStorage.setItem("saics.plays", JSON.stringify(this.playCounts));
+  }
+
+  /** Not again: keep this song (every version) out of stations and the walk, and move on; again: bring it back. */
+  toggleNotAgain(t: Track | null): void {
+    if (!t || !this.lib) return;
+    const k = songKey(t);
+    const hiding = !this.notAgainSongs.has(k);
+    if (hiding) this.notAgainSongs.add(k);
+    else this.notAgainSongs.delete(k);
+    saveHidden(this.notAgainSongs);
+    if (hiding) this.dropPicks(k); // a hidden song can't come next: the walk would refuse it
+    if (this.mix && this.stationIndex >= 0) this.setPool(new Set(this.stationPool(this.stationIndex).map((x) => x.id).filter(Boolean)));
+    if (hiding && this.live?.loaded.track && songKey(this.live.loaded.track) === k && !this.jukeOn) this.next(true);
+    this.emit();
   }
 
   toggleLike(t: Track | null): void {
@@ -1028,3 +1407,7 @@ function silentWav(): string {
   new Uint8Array(b.buffer).forEach((x) => (s += String.fromCharCode(x)));
   return `data:audio/wav;base64,${btoa(s)}`;
 }
+
+const ARC_POOL = 12; // Tempo arc: the walk's pool, at least this many songs near the target
+
+const LIKE_POOL = 12; // More like this: at least this many songs in the walk's pool

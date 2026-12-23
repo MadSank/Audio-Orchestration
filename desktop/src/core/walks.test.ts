@@ -1,7 +1,7 @@
 // Ports of ForeverWalkTest.kt and MixWalkTest.kt: the desktop walks follow the phone's rules.
 import { describe, expect, it } from "vitest";
 import { barAt, barTimes, parseBundle, type Bundle, type Jump, type Section } from "./bundle";
-import { AVOID_MAX_USES, ForeverWalk } from "./foreverWalk";
+import { AVOID_MAX_USES, ForeverWalk, PACE } from "./foreverWalk";
 import { makeTrack, MixWalk, MIN_DWELL_S, parseGraph, Seams, type Edge, type GraphTrack, type Move, type PortalGraph } from "./mixWalk";
 import { Rng } from "./rng";
 
@@ -68,13 +68,36 @@ describe("ForeverWalk", () => {
     }
   });
 
-  it("never lands a paced jump within a minute of the last chance, and waits a minute first", () => {
+  it("keeps a paced jump clear of the last chance, and waits before the first", () => {
     for (let seed = 0; seed < 20; seed++) {
       const taken = walk(forever(seed), 3600)[0];
-      for (const j of taken.filter((x) => x.why === "pacing")) expect(barT[60] - barT[j.to]).toBeGreaterThanOrEqual(60);
+      for (const j of taken.filter((x) => x.why === "pacing")) expect(barT[60] - barT[j.to]).toBeGreaterThanOrEqual(PACE[0]);
       const first = taken.find((x) => x.why === "pacing");
-      if (first) expect(first.atS).toBeGreaterThanOrEqual(60);
+      if (first) expect(first.atS).toBeGreaterThanOrEqual(PACE[0]);
     }
+  });
+
+  // Owner, 2026-12-22: usually only one jump a song was heard; aim for at least 4 or 5.
+  it("gives a song with jumps to spare four or more before it ends", () => {
+    const three = Array.from({ length: 81 }, (_, i) => i * 3); // a four-minute song
+    const secs = Array.from({ length: 10 }, (_, k) => ({ startBar: k * 8, endBar: k * 8 + 8, group: k % 2 }));
+    const js = [[20, 4], [28, 12], [36, 20], [52, 36], [60, 44], [72, 56]].map(([a, b]) => ({ fromBar: a, toBar: b, score: 0.9, kind: "repeat", label: `${a} → ${b}` }) as Jump);
+    const heard: number[] = [];
+    for (let seed = 0; seed < 20; seed++) {
+      const w = Object.assign(new ForeverWalk(three, secs, js, null, true, seed), { forever: true });
+      let bar = -1;
+      let n = 0;
+      for (let i = 0; i < 600; i++) {
+        const s = w.step(bar + 1);
+        if (s.kind === "end") break;
+        if (s.jump) n++;
+        bar = s.bar;
+      }
+      heard.push(n);
+    }
+    heard.sort((a, b) => a - b);
+    expect(heard[10]).toBeGreaterThanOrEqual(4);
+    expect(heard[0]).toBeGreaterThanOrEqual(3);
   });
 
   it("sends songs that aren't loopable straight to the ending", () => {
@@ -83,6 +106,72 @@ describe("ForeverWalk", () => {
     const [taken, ended] = walk(w, 3600);
     expect(ended).toBe(true);
     expect(taken.some((j) => j.why === "avoid the ending")).toBe(false);
+  });
+
+  // Owner, 2026-12-20 (engine/tests/test_forever_runs.py checks the same on the Python side).
+  const bars = Array.from({ length: 65 }, (_, i) => i * 4);
+  const secs8: Section[] = [0, 1, 0, 1, 2, 0, 1, 3].map((group, k) => ({ startBar: k * 8, endBar: k * 8 + 8, group }));
+  const inForever = (js: Jump[], seed: number) => Object.assign(new ForeverWalk(bars, secs8, js, 56, true, seed), { forever: true });
+  function runs(w: ForeverWalk, count: number, seconds = 20000): number[][] {
+    const out: number[][] = [[]];
+    let t = 0;
+    let bar = 0;
+    while (out.length <= count && t < seconds) {
+      const s = w.step(bar);
+      if (s.kind === "end") {
+        w.repeatOne();
+        out.push([]);
+        bar = 0;
+        continue;
+      }
+      if (s.jump) out[out.length - 1].push(t);
+      t += bars[s.bar + 1] - bars[s.bar];
+      bar = s.bar + 1;
+    }
+    return out;
+  }
+
+  it("gives all the jumps back when they run out, in Forever", () => {
+    for (let seed = 0; seed < 10; seed++) {
+      const got = runs(inForever([jump(52, 20, 0.9, "long")], seed), 1, 600);
+      expect(got.length).toBe(1); // one good jump: the song loops on
+      expect(got[0].length).toBeGreaterThan(2);
+    }
+    expect(runs(inForever([jump(52, 46, 0.9, "short")], 0), 4).slice(0, 4).map((r) => r.length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("lets a looping song end now and then", () => {
+    const lasted: number[] = [];
+    for (let seed = 0; seed < 40; seed++) {
+      const got = runs(inForever([jump(52, 20, 0.9, "long")], seed), 3);
+      expect(got.length).toBe(4); // it ended, and again
+      for (const r of got.slice(0, 3)) expect(r.length).toBeGreaterThan(1);
+      lasted.push(got[0][got[0].length - 1]);
+    }
+    lasted.sort((a, b) => a - b);
+    expect(lasted[0]).toBeGreaterThan(300);
+    expect(lasted[20]).toBeGreaterThan(600);
+    expect(lasted[20]).toBeLessThan(1500);
+  });
+
+  it("lets a song marked not loopable reach its end in Forever too", () => {
+    for (let seed = 0; seed < 10; seed++) {
+      const w = Object.assign(new ForeverWalk(bars, secs8, [jump(52, 20, 0.9, "back")], 56, false, seed), { forever: true });
+      const got = runs(w, 3);
+      expect(got.length).toBe(4);
+      for (const r of got) expect(r.length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("has a jump in each of the first three runs, and may go without later", () => {
+    let without = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const got = runs(inForever([jump(10, 34, 0.8, "on")], seed), 8);
+      for (const r of got.slice(0, 3)) expect(r.length).toBeGreaterThan(0);
+      without += got.slice(3, 8).filter((r) => !r.length).length;
+      expect(runs(inForever([jump(16, 40, 0.5, "poor")], seed), 3).flat()).toEqual([]);
+    }
+    expect(without).toBeGreaterThan(0);
   });
 });
 

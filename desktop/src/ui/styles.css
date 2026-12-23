@@ -104,6 +104,11 @@ button { font: inherit; color: inherit; }
 .search input { flex: 1; background: none; border: 0; color: var(--paper); font: 19px var(--narrow); outline: none; caret-color: var(--vermilion); }
 .row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: center; padding: 8px 0; cursor: pointer; background: none; border: 0; width: 100%; text-align: left; }
 .row:hover .row-title { color: var(--word-on); }
+.crate-item { position: relative; }
+.row-words { position: absolute; right: 0; top: 4px; bottom: 4px; z-index: 1; display: flex; align-items: center; gap: 14px; padding-left: 14px; background: var(--night); opacity: 0; } /* the night behind it hides the title under the words */
+.row-words .word { font-size: 16px; }
+.crate-item:hover .row-words, .row-words:focus-within { opacity: 1; }
+@media (hover: none) { .row-words { opacity: 1; } }
 .row-title { font-family: var(--serif); font-weight: 800; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-note { font-family: var(--mono); font-size: 12px; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-note.unread { color: var(--vermilion); }
@@ -172,4 +177,21 @@ button { font: inherit; color: inherit; }
   outline: none; caret-color: var(--vermilion);
 }
 .gemini-key input:focus-visible { border-bottom-color: var(--vermilion); }
+.lyric-heard { font-size: 14px; line-height: 1.4; color: var(--unread); }
 .lyric-lock { margin: 0; font-size: 14px; align-self: flex-start; }
+.crate-modes { display: flex; gap: 22px; margin: 4px 0 10px; }
+.crate-modes .word { font-size: 18px; }
+.arc-lengths { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin: 4px 0 10px; color: var(--paper-dim); }
+.arc-lengths span { flex-basis: 100%; }
+.arc-lengths .word { font-size: 18px; }
+.versus { display: flex; flex-direction: column; gap: 10px; }
+.versus-side { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.versus-side input {
+  font: inherit; font-size: 20px; color: var(--paper); background: transparent;
+  border: 0; border-bottom: 1px solid var(--groove); padding: 6px 0;
+}
+.versus-side input:focus-visible { outline: none; border-bottom-color: var(--vermilion); }
+.versus-vs { font-size: 34px; color: var(--vermilion); margin: 0; }
+.versus-why { min-height: 1.4em; }
+.versus-actions { display: flex; gap: 22px; }
+.versus-actions .word { font-size: 28px; }

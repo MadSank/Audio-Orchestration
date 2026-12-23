@@ -2,7 +2,7 @@ import type { SongWalk } from "../analysis/pipeline";
 
 /**
  * What this browser has worked out about one song in a folder that has no `.saics` from the PC:
- * its analysis, and the cover and lyrics found online. Kept in the browser's own storage
+ * its analysis, and the lyrics found online. Kept in the browser's own storage
  * (IndexedDB), never in the music folder and never sent anywhere.
  */
 export interface SongEntry {
@@ -12,7 +12,6 @@ export interface SongEntry {
   bundle?: string; // saics.analysis/9 JSON
   walk?: SongWalk | null;
   skipped?: string; // why it wasn't analysed (too short, couldn't decode)
-  cover?: Blob | null; // null: looked, found nothing
   tries?: number; // analyses started for this file (a crash leaves it counted)
   lyrics?: string | null; // synced LRC; null: looked, found nothing
   roman?: string; // the lyrics in English letters, from Gemini with the visitor's key

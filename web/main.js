@@ -735,6 +735,7 @@ function act(key, n) {
     return say(n === 2 ? "×2: Vinyl, on the phone. This page only plays it straight." : "×3: Next station, on the phone. This page has no stations.");
   }
   if (key === "next") {
+    if (n > 2) return say("×3: Slower or faster, on the phone. This page keeps to one speed.");
     cross();
     return say(n === 1 ? "×1: to the next portal" : "×2: a new song now");
   }
@@ -742,6 +743,7 @@ function act(key, n) {
     if (started) restart();
     return say("×1: from the top");
   }
+  if (n > 2) return say("×3: Shuffle, on the phone. This page has two songs.");
   setForever(!forever);
   return say(`×2: Forever ${forever ? "on" : "off"}`);
 }

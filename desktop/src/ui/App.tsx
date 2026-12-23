@@ -1,7 +1,8 @@
+import { songKey } from "../core/hidden";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { analyseFile } from "../analysis/client";
 import { LocalSource, type SizedSource } from "../web/local";
-import { lookOnline } from "../web/online";
+import { lookLyrics } from "../web/online";
 import { runQueue } from "../web/queue";
 import { IdbStore } from "../web/store";
 import { geminiKey, GeminiError, hasConsent, lyricLang, translateLyrics } from "../web/gemini";
@@ -11,7 +12,7 @@ import { bindKeys } from "../audio/keys";
 import { loadLibrary, type Library } from "../audio/library";
 import { Player, type PlayerEvent } from "../audio/player";
 import { canRead, DevSource, FilesSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
-import { displayName, versionLabel } from "./names";
+import { displayName, speedLabel, versionLabel } from "./names";
 import { bodyOpacity, copyOpacity, Grip, incomingStyle, landed, lensOpacity, obiShift, outgoingStyle, useCrossing, type Crossing } from "./Portal";
 import { forgetLyrics, Lyrics } from "./Lyrics";
 import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../core/lrc";
@@ -27,7 +28,7 @@ import { Arm, useTurntable } from "./Turntable";
 
 const player = new Player();
 if (import.meta.env.DEV) (window as unknown as { saics: Player }).saics = player; // for checking from the console
-const ONLINE = "saics.online"; // look up covers and lyrics (titles and artists only); on unless turned off
+const ONLINE = "saics.online"; // look up lyrics (titles and artists only); on unless turned off
 const canPickFolders = typeof window !== "undefined" && "showDirectoryPicker" in window;
 
 export function App() {
@@ -40,6 +41,8 @@ export function App() {
   const run = useRef(0); // the folder being worked through (a new pick stops the last one)
   const [tab, setTab] = useState<SideTab>("crate");
   const [lengthTools, setLengthTools] = useState(lengthToolsOn);
+  const experimentsRef = useRef(lengthTools);
+  experimentsRef.current = lengthTools;
   const [, setTick] = useState(0);
   const [finger, setFinger] = useState<{ key: number; inMs: number; dir: -1 | 1 } | null>(null);
   const [crossing, setCrossing] = useState<Crossing | null>(null);
@@ -78,7 +81,7 @@ export function App() {
       local,
       store: new IdbStore(local.name),
       analyse: (bytes) => analyseFile(bytes),
-      online: lookUp ? (file, s) => lookOnline(file, s, (url) => fetch(url)) : null,
+      online: lookUp ? (file, s) => lookLyrics(file, s, (url, headers) => fetch(url, { headers })) : null,
       first: () => player.currentFile,
       stopped: () => run.current !== me,
       onSong: () => {
@@ -128,7 +131,7 @@ export function App() {
     })();
   }, [open]);
 
-  useEffect(() => bindKeys(player), []);
+  useEffect(() => bindKeys(player, () => experimentsRef.current), []);
   // Gemini lyrics: the song waiting for a key or consent, and each song's state while translating.
   const [asking, setAsking] = useState<{ id: string; title: string } | null>(null);
   const [english, setEnglish] = useState<Record<string, string>>({});
@@ -263,7 +266,7 @@ export function App() {
                 localStorage.setItem(ONLINE, String(e.currentTarget.checked));
               }}
             />
-            Find covers and lyrics online. Only each song's title and artist are sent, to LRCLIB and iTunes.
+            Find lyrics online. Only each song's title and artist are sent, to LRCLIB.
           </label>
           <p className="mono" aria-live="polite">{busy ? "READING THE FOLDER…" : (error ?? "")}</p>
           <p className="welcome-links">
@@ -305,7 +308,11 @@ export function App() {
       : s.next ? `${s.next.kind === "portal" ? "Portal" : s.next.kind === "back" ? "Back" : "Cut"} in ${s.next.inBars} ${s.next.inBars === 1 ? "bar" : "bars"}: ${displayName(s.next.title).title}`
       : t && s.jumpPoints == null ? "Not analysed · plays straight through"
       : s.forever && s.jumpPoints === 0 ? "Forever · no loop points in this song"
+      : s.upNext ? `Up next: ${displayName(s.upNext).title}${s.upNextMore ? ` (and ${s.upNextMore} more)` : ""}`
       : s.jukebox ? `Jukebox · slot ${s.jukebox.slot} · ${s.forever ? "Forever" : `play ${Math.min(s.jukebox.done + 1, s.jukebox.completions)} of ${s.jukebox.completions}`}`
+      : s.like ? `More like ${displayName(s.like).title}`
+      : s.arc ? `Tempo arc · ${s.arc.bpm} BPM · ${Math.floor(s.arc.played / 60)} of ${s.arc.minutes} min`
+      : s.versus ? `${s.versus.a} vs ${s.versus.b}${s.forever ? ` · Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}` : ""}`
       : s.forever ? `Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}`
       : s.station ?? "");
 
@@ -340,7 +347,7 @@ export function App() {
         </button>
         <div className="np-text" style={{ opacity: crossing ? bodyOpacity(p) : 1 }}>
           <h1 className="np-title">{name.title}</h1>
-          <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
+          <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : "", t && s.speed.rate !== 1 ? speedLabel(s.speed) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
           {lyricMode !== "off" && !crossing ? (
             <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} mode={lyricMode} onKinds={setLyricKinds} version={lyricsVersion} />
           ) : null}
@@ -353,6 +360,16 @@ export function App() {
             <button className={`word${s.forever ? " on" : ""}`} onClick={() => player.toggleForever()} aria-pressed={s.forever}>
               Forever
             </button>
+            <button className={`word${s.speed.rate !== 1 ? " on" : ""}`} onClick={() => player.cycleSpeed()} aria-pressed={s.speed.rate !== 1}
+              title="Speed: Normal, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3, made from the song itself (V)">
+              {speedLabel(s.speed)}
+            </button>
+            {lengthTools && t ? (
+              <button className="word" onClick={() => player.toggleNotAgain(t)}
+                title={player.notAgainSongs.has(songKey(t)) ? "Let stations and the walk play this song again" : "New: keep this song out of stations and the walk (it stays in the Crate), and move on"}>
+                {player.notAgainSongs.has(songKey(t)) ? "Bring back" : "Not again"}
+              </button>
+            ) : null}
             <button className={`word${lyricMode !== "off" ? " on" : ""}`} aria-pressed={lyricMode !== "off"} onClick={cycleLyrics}>
               {modeLabel(lyricMode)}
             </button>

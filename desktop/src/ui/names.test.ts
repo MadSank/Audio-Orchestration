@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { matchesSearch } from "./names";
+import { matchesSearch, speedLabel } from "./names";
 
 const group = {
   name: "Silvr Kidd - Breeze",
@@ -21,4 +21,9 @@ test("search matches any version's title or file name", () => {
 
 test("an empty search matches everything", () => {
   expect(matchesSearch(group, "   ")).toBe(true);
+});
+
+test("Speed's word", () => {
+  expect(speedLabel({ name: "Normal", rate: 1 })).toBe("Speed");
+  expect(speedLabel({ name: "Nightcore", rate: 1.3 })).toBe("Nightcore ×1.3");
 });

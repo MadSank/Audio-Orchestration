@@ -7,7 +7,7 @@ import type { Player } from "./player";
  */
 const WINDOW_MS = 700;
 
-export function bindKeys(player: Player): () => void {
+export function bindKeys(player: Player, experiments: () => boolean = () => false): () => void {
   const counts: Record<string, { n: number; timer: number }> = {};
   const press = (key: "next" | "previous") => {
     const c = (counts[key] ??= { n: 0, timer: 0 });
@@ -43,6 +43,10 @@ export function bindKeys(player: Player): () => void {
       e.preventDefault();
       press("previous");
     } else if (e.key === "f") player.toggleForever();
+    else if (e.key === "s") player.toggleShuffle();
+    else if (e.key === "v") player.cycleSpeed();
+    else if (e.key === "x" && experiments()) player.toggleNotAgain(player.currentTrack); // Not again (experiment)
+    else if (e.key === "l" && experiments()) player.startLike(); // More like this, from the song playing (experiment)
   };
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);

@@ -28,3 +28,14 @@ export class PlayCounter {
 export function nextPlays(plays: Record<string, number>, key: string): Record<string, number> {
   return { ...plays, [key]: (plays[key] ?? 0) + 1 };
 }
+
+/** Most played (Round 4 experiment): the `n` songs played most, most first, ties by key; none played 0 times. */
+export function mostPlayed(plays: Record<string, number>, n: number): [string, number][] {
+  return Object.entries(plays).filter(([, c]) => c > 0).sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).slice(0, n);
+}
+
+/** Rarely played (Round 4 experiment): the least played `share` of the songs (never played first), at least `min`. */
+export function rarelyPlayed(keys: readonly string[], plays: Record<string, number>, share: number, min: number): Set<string> {
+  const n = Math.min(keys.length, Math.max(min, Math.round(keys.length * share)));
+  return new Set([...keys].sort((x, y) => (plays[x] ?? 0) - (plays[y] ?? 0)).slice(0, n));
+}

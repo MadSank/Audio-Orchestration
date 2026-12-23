@@ -262,6 +262,7 @@ export class MixWalk {
   }
 
   private foreverBar(bar: number): Decision {
+    if (this.walk) this.walk.forever = this.forever;
     const r = this.walk?.step(bar);
     if (!r) return { kind: "carry" };
     if (r.kind === "end") return { kind: "leave", move: this.songEnd(bar) };
@@ -327,7 +328,8 @@ export class MixWalk {
       const others = [...this.graph.keys()]
         .filter((id) => {
           const g = this.graph.get(id)!;
-          return id !== here.id && g.walkable && g.key !== here.key && (!this.pool || this.pool.has(id));
+          // Heard lately is let go here; unplayable or ruled out (Artist vs Artist) never is.
+          return id !== here.id && g.walkable && g.key !== here.key && (!this.pool || this.pool.has(id)) && !this.bad.has(id) && !this.blocked(id);
         })
         .sort();
       const last = new Map(this.history);
@@ -353,7 +355,7 @@ export class MixWalk {
 
   private cut(kind: string, bar: number): Move | null {
     const f = this.fallback;
-    const id = f && this.graph.has(f) && !this.bad.has(f) && !this.blocked(f) ? f : this.pickTarget();
+    const id = f && this.graph.has(f) && !this.bad.has(f) && !this.blocked(f) && (!this.pool || this.pool.has(f)) ? f : this.pickTarget(); // the pool may have moved (Tempo arc)
     if (!id) return null;
     return move(kind, id, this.graph.get(id)!.entries[0], bar, "cut");
   }
