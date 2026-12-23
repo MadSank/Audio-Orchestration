@@ -21,7 +21,7 @@ needs are repeated below. Last updated 2026-12-23.
 - **Open on 2026-12-23**: the laptop blue-screens (see `docs/public-release/FOR_OWNER.md`); the owner keeps Turbo
   on and said to carry on. One heavy job at a time, and commit first. While the GPU is busy, do light work (the
   owner's rule); GPU jobs wait in `docs/GPU_QUEUE.md`. The phone has commit 1c41f62;
-  the store bundle and a finished phone build (not installed: no phone was plugged in) have 41436f5. Run
+  the store bundle and a finished phone build (not installed: no phone was plugged in) have bfe7def (2026-12-23, 20:57; the first save of Don't loop, Split off or Merge now makes `.saics/` when the PC never did). Run
   `app/tools/unlock-build.ps1` before a build. The rating pages stay off until the owner asks.
 - **Headphones, voice, titles** (2026-12-23, evening), found by reading the code, test first: USB-C headphone
   adapters that call themselves "device" count as headphones (`SpeakerRule.isHeadset`; before, music from a helmet
