@@ -31,7 +31,7 @@ export default function Groups() {
   }, [groups, q, merging]);
 
   function saved(ok: boolean) {
-    if (!ok) Alert.alert("Couldn't save", "SAICS needs write access to the music folder. Tap Change folder on the Helmet screen and pick it again.");
+    if (!ok) Alert.alert("Couldn't save", "SAICS couldn't write to the music folder. On the Under your thumb page, tap Change folder and pick it again.");
     libraryChanged(); // the Crate, Stations and this screen all fetch the library again
   }
   function merge(into: SongGroup) {
@@ -53,7 +53,7 @@ export default function Groups() {
         <Narrow size={15}>
           {merging ? `Pick the song that “${displayName(merging.name).title}” belongs to.` : `Versions of one song live together. ${counted(groups.length, "song")}, ${counted(tracks.length, "version")}; no audio is touched.`}
         </Narrow>
-        {!canWrite ? <Mono c={color.vermilion} numberOfLines={2} style={{ marginTop: 4 }}>Read-only folder: tap Change folder on the Helmet screen to save changes.</Mono> : null}
+        {!canWrite ? <Mono c={color.vermilion} numberOfLines={2} style={{ marginTop: 4 }}>Read-only folder: tap Change folder on the Under your thumb page to save changes.</Mono> : null}
         <TextInput value={q} onChangeText={setQ} placeholder="Find a song" placeholderTextColor={color.paperDim} style={s.input} accessibilityLabel="Find a song" />
       </View>
       <FlatList

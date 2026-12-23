@@ -39,4 +39,25 @@ class OverrideRowsTest {
     assertEquals("\n$line", OverrideRows.added("split,C.mp3,", row))
     assertEquals(row, OverrideRows.groups(line)) // and reads back the same
   }
+
+  private fun song(file: String, group: String = "", name: String = "") = OverrideRows.Song(file, file.removeSuffix(".mp3"), group, name)
+
+  @Test fun songsThePcNeverSawCanBeMerged() {
+    val out = OverrideRows.regroup(listOf(song("A.mp3"), song("B.mp3"), song("C.mp3")), listOf(listOf("merge", "A.mp3", "B.mp3")))
+    assertEquals(listOf("split:B.mp3", "split:B.mp3", ""), out.map { it.group })
+    assertEquals(listOf("B", "B", ""), out.map { it.groupName })
+  }
+
+  @Test fun aMergeJoinsTheOtherSongsGroupAndASplitLeavesIt() {
+    val songs = listOf(song("A.mp3", "a", "Song A"), song("B.mp3", "b", "Song B"))
+    val merged = OverrideRows.regroup(songs, listOf(listOf("merge", "A.mp3", "B.mp3")))
+    assertEquals(listOf("b" to "Song B", "b" to "Song B"), merged.map { it.group to it.groupName })
+    val split = OverrideRows.regroup(merged, listOf(listOf("split", "A.mp3", "")))
+    assertEquals(listOf("split:A.mp3" to "A", "b" to "Song B"), split.map { it.group to it.groupName })
+  }
+
+  @Test fun rowsForSongsThatAreGoneChangeNothing() {
+    val songs = listOf(song("A.mp3"))
+    assertEquals(songs, OverrideRows.regroup(songs, listOf(listOf("merge", "A.mp3", "gone.mp3"), listOf("merge", "gone.mp3", "gone.mp3"), listOf("odd"))))
+  }
 }

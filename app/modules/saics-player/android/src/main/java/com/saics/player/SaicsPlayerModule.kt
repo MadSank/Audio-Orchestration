@@ -266,7 +266,7 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("setNotLoopable") { uri: String, value: Boolean, promise: Promise ->
       onService(promise) { svc ->
         val t = svc.library.firstOrNull { it.uri == uri } ?: return@onService false
-        if (!Overrides.setNotLoopable(context.contentResolver, Uri.parse(prefs.getString("folder", null)), prefs.getString("saicsDoc", null), t.file, value)) return@onService false
+        if (!Overrides.setNotLoopable(context.contentResolver, Uri.parse(prefs.getString("folder", null)), saicsToWrite(), t.file, value)) return@onService false
         svc.updateTracks { l -> l.map { if (it.uri == uri) it.copy(notLoopable = value) else it } }
         svc.player.engine.setNotLoopable(uri, value)
         true
@@ -275,10 +275,11 @@ class SaicsPlayerModule : Module() {
     /** Every version of group [from] joins group [into]. */
     AsyncFunction("mergeGroups") { from: String, into: String, promise: Promise ->
       onService(promise) { svc ->
-        val target = svc.library.firstOrNull { it.group == into } ?: return@onService false
-        val rows = svc.library.filter { it.group == from }.map { listOf("merge", it.file, target.file) }
-        if (!Overrides.appendGroups(context.contentResolver, Uri.parse(prefs.getString("folder", null)), prefs.getString("saicsDoc", null), rows)) return@onService false
-        svc.updateTracks { l -> l.map { if (it.group == from) it.copy(group = into, groupName = target.groupName) else it } }
+        fun song(t: Track) = t.group.ifEmpty { t.uri } // as the screens count songs (usePlayer.ts)
+        val target = svc.library.firstOrNull { song(it) == into } ?: return@onService false
+        val rows = svc.library.filter { song(it) == from }.map { listOf("merge", it.file, target.file) }
+        if (!Overrides.appendGroups(context.contentResolver, Uri.parse(prefs.getString("folder", null)), saicsToWrite(), rows)) return@onService false
+        svc.updateTracks { Overrides(groups = rows).applyGroups(it) } // as the next scan will
         true
       }
     }
@@ -286,8 +287,9 @@ class SaicsPlayerModule : Module() {
     AsyncFunction("splitTrack") { uri: String, promise: Promise ->
       onService(promise) { svc ->
         val t = svc.library.firstOrNull { it.uri == uri } ?: return@onService false
-        if (!Overrides.appendGroups(context.contentResolver, Uri.parse(prefs.getString("folder", null)), prefs.getString("saicsDoc", null), listOf(listOf("split", t.file, "")))) return@onService false
-        svc.updateTracks { l -> l.map { if (it.uri == uri) it.copy(group = "split:${it.file}", groupName = it.title) else it } }
+        val rows = listOf(listOf("split", t.file, ""))
+        if (!Overrides.appendGroups(context.contentResolver, Uri.parse(prefs.getString("folder", null)), saicsToWrite(), rows)) return@onService false
+        svc.updateTracks { Overrides(groups = rows).applyGroups(it) }
         true
       }
     }
@@ -409,6 +411,23 @@ class SaicsPlayerModule : Module() {
   private fun canWrite(): Boolean {
     val folder = prefs.getString("folder", null) ?: return false
     return context.contentResolver.persistedUriPermissions.any { it.uri.toString() == folder && it.isWritePermission }
+  }
+
+  /** `.saics`'s document id, for the override files. Made on the first save when the PC never put one
+   *  there; null when the folder can't be written to. */
+  private fun saicsToWrite(): String? {
+    prefs.getString("saicsDoc", null)?.let { return it }
+    if (!canWrite()) return null
+    return try {
+      val tree = Uri.parse(prefs.getString("folder", null))
+      val top = DocumentsContract.getTreeDocumentId(tree)
+      val doc = children(tree, top)[".saics"] ?: DocumentsContract.createDocument(
+        context.contentResolver, DocumentsContract.buildDocumentUriUsingTree(tree, top), DocumentsContract.Document.MIME_TYPE_DIR, ".saics",
+      )?.let { DocumentsContract.getDocumentId(it) }
+      doc?.also { prefs.edit().putString("saicsDoc", it).apply() }
+    } catch (e: Exception) {
+      null
+    }
   }
 
   /** file (relative to the folder holding .saics) -> bundle id, group, version from library.json. */

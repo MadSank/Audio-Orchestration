@@ -17,19 +17,8 @@ class Overrides(
 ) {
   /** Replays merge/split rows over the scanned library. */
   fun applyGroups(tracks: List<Track>): List<Track> {
-    var out = tracks
-    for (row in groups) {
-      val action = row.getOrNull(0) ?: continue
-      val file = row.getOrNull(1) ?: continue
-      when (action) {
-        "split" -> out = out.map { if (it.file == file) it.copy(group = "split:$file", groupName = it.title) else it }
-        "merge" -> {
-          val target = out.firstOrNull { it.file == row.getOrNull(2) } ?: continue
-          out = out.map { if (it.file == file) it.copy(group = target.group, groupName = target.groupName) else it }
-        }
-      }
-    }
-    return out
+    val songs = OverrideRows.regroup(tracks.map { OverrideRows.Song(it.file, it.title, it.group, it.groupName) }, groups)
+    return tracks.zip(songs) { t, s -> t.copy(group = s.group, groupName = s.groupName) }
   }
 
   companion object {

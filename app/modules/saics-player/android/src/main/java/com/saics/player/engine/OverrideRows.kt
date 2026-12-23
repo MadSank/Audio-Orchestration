@@ -33,6 +33,29 @@ object OverrideRows {
     if (action == "merge" || action == "split") listOf(action) + row.drop(1).map { it.replace('\\', '/') } else listOf(action) + row.drop(1)
   }
 
+  data class Song(val file: String, val title: String, val group: String, val groupName: String)
+
+  private fun own(file: String) = "split:$file"
+
+  /** The songs with merge and split rows replayed over them, in the order given. A song the PC never
+   *  saw has no group: merging into it gives it one of its own first. */
+  fun regroup(songs: List<Song>, rows: List<List<String>>): List<Song> {
+    var out = songs
+    for (row in rows) {
+      val file = row.getOrNull(1) ?: continue
+      when (row[0]) {
+        "split" -> out = out.map { if (it.file == file) it.copy(group = own(file), groupName = it.title) else it }
+        "merge" -> {
+          val into = out.firstOrNull { it.file == row.getOrNull(2) } ?: continue
+          val group = into.group.ifEmpty { own(into.file) }
+          val name = into.groupName.ifEmpty { into.title }
+          out = out.map { if (it.file == file || it.file == into.file) it.copy(group = group, groupName = name) else it }
+        }
+      }
+    }
+    return out
+  }
+
   /** What to add to a file holding [text] for these rows: a last line left open is closed first. */
   fun added(text: String, rows: List<List<String>>): String =
     (if (text.isEmpty() || text.endsWith("\n")) "" else "\n") + rows.joinToString("") { r -> r.joinToString(",") { quote(it) } + "\n" }
