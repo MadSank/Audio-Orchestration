@@ -6,7 +6,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { MiniRecord, Mono, Narrow, Serif, useK, Word } from "../obi";
-import { dialCentre } from "../scale";
+import { dialScale } from "../scale";
 import { useLibrary, usePlayerState } from "../usePlayer";
 import { color } from "../theme/tokens";
 
@@ -50,9 +50,10 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  const CX = -120 * k;
-  const CY = dialCentre(H, k, insets.top + 18 + 84 * k); // the heading and the line under it
-  const R = 300 * k;
+  const CY = Math.round(H * 0.51);
+  const dk = dialScale(CY, k, insets.top + 18 + 84 * k); // the heading and the line under it
+  const CX = -120 * dk;
+  const R = 300 * dk;
 
   const stationIndex = state?.stationIndex ?? 0;
   const stops = useMemo(() => STOPS.filter((x) => !EXPERIMENT_STOPS.includes(x.index) || !!state?.experiments || stationIndex === x.index), [state?.experiments, stationIndex]); // kept while it plays
@@ -110,17 +111,17 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   }), [CX, CY]);
 
   const grooves = useMemo(() => Array.from({ length: 14 }, (_, i) => 124 + i * 13), []);
-  const D = 2 * (R + 24 * k);
+  const D = 2 * (R + 24 * dk);
   const ticks = useMemo(() => {
     let d = "";
     const C = D / 2;
     for (let t = 0; t < 360; t += 2) {
       const a = (t * Math.PI) / 180;
-      const len = t % 10 === 0 ? 14 * k : 6 * k;
-      d += `M${(C + (R + 6 * k) * Math.cos(a)).toFixed(1)} ${(C + (R + 6 * k) * Math.sin(a)).toFixed(1)}L${(C + (R + 6 * k + len) * Math.cos(a)).toFixed(1)} ${(C + (R + 6 * k + len) * Math.sin(a)).toFixed(1)}`;
+      const len = t % 10 === 0 ? 14 * dk : 6 * dk;
+      d += `M${(C + (R + 6 * dk) * Math.cos(a)).toFixed(1)} ${(C + (R + 6 * dk) * Math.sin(a)).toFixed(1)}L${(C + (R + 6 * dk + len) * Math.cos(a)).toFixed(1)} ${(C + (R + 6 * dk + len) * Math.sin(a)).toFixed(1)}`;
     }
     return d;
-  }, [D, R, k]);
+  }, [D, R, dk]);
   const spin = rotation.interpolate({ inputRange: [0, 360], outputRange: ["0deg", "360deg"] });
 
   function choose(stop: Stop) {
@@ -150,16 +151,16 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
         <Animated.View style={{ transform: [{ rotate: spin }] }}>
           <Svg width={D} height={D}>
             <Circle cx={D / 2} cy={D / 2} r={R} fill={color.vinyl} />
-            {grooves.map((r) => <Circle key={r} cx={D / 2} cy={D / 2} r={r * k} fill="none" stroke={color.groove} />)}
+            {grooves.map((r) => <Circle key={r} cx={D / 2} cy={D / 2} r={r * dk} fill="none" stroke={color.groove} />)}
             <Path d={ticks} stroke="#6E6556" strokeWidth={1.5} />
             <Path d={wedge(D / 2, R, -70, -30)} fill={color.paper} opacity={0.05} />
             <Path d={wedge(D / 2, R, 110, 150)} fill={color.paper} opacity={0.05} />
-            <Circle cx={D / 2} cy={D / 2} r={108 * k} fill={color.vermilion} />
+            <Circle cx={D / 2} cy={D / 2} r={108 * dk} fill={color.vermilion} />
           </Svg>
         </Animated.View>
       </View>
       <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
-        <Path d={`M${60 * k} ${CY} L${178 * k} ${CY}`} stroke={color.vermilion} strokeWidth={4} strokeLinecap="round" />
+        <Path d={`M${60 * dk} ${CY} L${178 * dk} ${CY}`} stroke={color.vermilion} strokeWidth={4} strokeLinecap="round" />
       </Svg>
 
       <View style={{ position: "absolute", left: 24, right: 24, top: insets.top + 18 }}>
@@ -175,8 +176,8 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
         const closeness = Math.max(0, 1 - Math.abs(angle) / (STEP / 2));
         const ends = Math.max(0, Math.min(1, (SPAN / 2 - Math.abs(angle)) / 12));
         const a = (angle * Math.PI) / 180;
-        const x = Math.round(CX + (R + 30 * k) * Math.cos(a));
-        const y = Math.round(CY + (R + 30 * k) * Math.sin(a));
+        const x = Math.round(CX + (R + 30 * dk) * Math.cos(a));
+        const y = Math.round(CY + (R + 30 * dk) * Math.sin(a));
         const tuned = closeness > 0.5;
         // fade a name out before it reaches the title, the mini player or the screen's edge
         const clear = (d: number) => Math.max(0, Math.min(1, d / (36 * k)));
