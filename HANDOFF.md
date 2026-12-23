@@ -37,6 +37,8 @@ needs are repeated below. Last updated 2026-12-23.
   code; **never seen happen, and the fix isn't tried yet**. To check on the emulator: play, swipe SAICS away,
   send Play twice, wait 15 s, look for ForegroundServiceDidNotStartInTimeException in logcat; then Play once
   must still start the music. Try it on the old build first, to see the crash.
+- **On the owner's phone since 2026-12-23, 16:03**: the build of commit 1c41f62, and the 33 songs with round 9's extra jumps
+  (synced and rescanned, 525 files). Last ride was empty, so its mixes are still unchecked: look after the next ride.
 - **Checked on the emulator** (2026-12-23, 15:00, API 37): the old build does crash 30 s after Play x2 with SAICS
   closed, the new one doesn't, and one press then plays; music stays silent through a call, also when Play is
   tapped on the screen, and comes back after it (Android itself takes headset presses during a call); it plays on
