@@ -1,6 +1,8 @@
 package com.saics.player.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceTest {
@@ -26,5 +28,10 @@ class VoiceTest {
   @Test fun nothingWhenNothingFits() {
     assertEquals(Voice.Match.None, Voice.match("something else entirely", stations, songs))
     assertEquals(Voice.Match.None, Voice.match("", stations, songs))
+  }
+
+  @Test fun playMusicNamesNothingInParticular() {
+    for (q in listOf(null, "", "play some music on SAICS", "music")) assertTrue("$q", Voice.anything(q))
+    assertFalse(Voice.anything("play Liked"))
   }
 }

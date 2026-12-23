@@ -41,4 +41,10 @@ class SpeakerRuleTest {
     assertTrue(saved == listOf(true))
     assertTrue("a new install that has since been used stays open", rule(saved = false, usedBefore = true).mayPlay(headsetNow = false, fromScreen = false))
   }
+
+  @Test fun aUsbCAdapterOrACableCountsAsAHeadsetAndThePhonesOwnSpeakerNever() {
+    // AudioDeviceInfo's numbers: Bluetooth, wired, USB headset, USB device, USB accessory, aux and line out
+    for (t in listOf(8, 7, 26, 3, 4, 22, 11, 12, 19, 5)) assertTrue("type $t", SpeakerRule.isHeadset(t))
+    for (t in listOf(1, 2, 24, 18, 25)) assertFalse("type $t", SpeakerRule.isHeadset(t)) // earpiece, speaker, safe speaker, telephony, submix
+  }
 }

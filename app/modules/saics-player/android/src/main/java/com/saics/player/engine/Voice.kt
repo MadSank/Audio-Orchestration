@@ -19,6 +19,9 @@ object Voice {
   private fun words(s: String): Set<String> =
     s.lowercase().split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() && it !in FILLER }.toSet()
 
+  /** "Play some music": no song or station named. */
+  fun anything(query: String?): Boolean = words(query ?: "").isEmpty()
+
   fun match(query: String, stations: List<String>, songs: List<Song>): Match {
     val q = words(query)
     if (q.isEmpty()) return Match.None

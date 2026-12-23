@@ -967,9 +967,7 @@ class PlaybackService : MediaLibraryService() {
         playPicked(m.uri)
         library.firstOrNull { it.uri == m.uri }?.let { feedback.say("Playing ${it.title}") }
       }
-      Voice.Match.None ->
-        if (query.isBlank()) { if (player.mediaItemCount > 0) player.play() else startStation(0, announce = true) }
-        else feedback.confirm("error", "Nothing called $query.")
+      Voice.Match.None -> feedback.confirm("error", "Nothing called $query.")
     }
   }
 
@@ -1149,7 +1147,7 @@ class PlaybackService : MediaLibraryService() {
   // ── never the phone speaker (Bluetooth drop, call end, resumption) ──────────
 
   private fun hasPrivateOutput(): Boolean = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
-    it.type in PRIVATE_OUTPUTS
+    SpeakerRule.isHeadset(it.type)
   }
 
   private fun guardSpeaker() {
@@ -1161,12 +1159,12 @@ class PlaybackService : MediaLibraryService() {
 
   private val deviceCallback = object : AudioDeviceCallback() {
     override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
-      if (added.any { it.type in PRIVATE_OUTPUTS }) speakerRule.headset()
+      if (added.any { SpeakerRule.isHeadset(it.type) }) speakerRule.headset()
     }
 
     override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
       // Helmet off or out of range: pause (becoming-noisy also does this; belt and braces).
-      if (removed.any { it.type in PRIVATE_OUTPUTS } && !hasPrivateOutput() && player.isPlaying) player.pause()
+      if (removed.any { SpeakerRule.isHeadset(it.type) } && !hasPrivateOutput() && player.isPlaying) player.pause()
     }
   }
 
@@ -1366,17 +1364,33 @@ class PlaybackService : MediaLibraryService() {
       return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
     }
 
+    /** Voice: "play some music" names no song, so the music carries on; a name is looked up (experiment). */
+    override fun onSetMediaItems(
+      mediaSession: MediaSession,
+      controller: MediaSession.ControllerInfo,
+      mediaItems: MutableList<MediaItem>,
+      startIndex: Int,
+      startPositionMs: Long,
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+      val asked = mediaItems.firstOrNull()
+      if (asked == null || asked.mediaId.isNotEmpty() || asked.requestMetadata.mediaUri != null || asked.localConfiguration != null) {
+        return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+      }
+      val query = asked.requestMetadata.searchQuery
+      main.post {
+        if (experiments && query != null && !Voice.anything(query)) voicePlay(query)
+        else if (!player.playWhenReady) togglePlay()
+      }
+      // Done here: a failed answer makes Media3 leave the queue as it is.
+      return Futures.immediateFailedFuture(UnsupportedOperationException("answered by SAICS"))
+    }
+
     override fun onAddMediaItems(
       mediaSession: MediaSession,
       controller: MediaSession.ControllerInfo,
       mediaItems: MutableList<MediaItem>,
     ): ListenableFuture<MutableList<MediaItem>> {
       val first = mediaItems.firstOrNull()?.mediaId
-      val query = mediaItems.firstOrNull()?.requestMetadata?.searchQuery
-      if (experiments && first.isNullOrEmpty() && query != null) { // a voice "play …" (experiment)
-        main.post { voicePlay(query) }
-        return Futures.immediateFuture(mutableListOf())
-      }
       if (first != null && first.startsWith("station:")) { // Android Auto / voice: a station
         main.post { // as the helmet's ring starts them
           when (val i = first.removePrefix("station:").toIntOrNull() ?: 0) {
@@ -1412,11 +1426,6 @@ class PlaybackService : MediaLibraryService() {
     private const val START_NOTE = 7302 // LiveCard has 7301
     /** Vinyl chain loudness compensation (D18): measured offline against versions.py. */
     const val VINYL_COMP_DB = 3.0 // vinyl is -3.0 LU on average (12 library songs, sd 1.0)
-    private val PRIVATE_OUTPUTS = setOf(
-      AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET,
-      AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
-      AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
-    )
     val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "More like this", "Rarely played")
     const val JUKEBOX = 4 // STATIONS index of the Planned Jukebox
     const val DOUBLE_TAP_MS = 600L // two taps of |< this close: the song from its top
