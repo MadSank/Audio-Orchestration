@@ -25,6 +25,11 @@ export function versionLabel(v: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** "1 SONG", "24 SONGS". */
+export function counted(n: number, one: string): string {
+  return `${n} ${one}${n === 1 ? "" : one === one.toUpperCase() ? "S" : "s"}`;
+}
+
 /** The artist line, unless the song's name already starts with it. */
 export function artistLine(name: string, artist: string): string {
   const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();

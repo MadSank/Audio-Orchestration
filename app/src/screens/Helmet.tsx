@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer, { addListener, type ButtonEvent, type HelmetButton, type PlayerSettings } from "../../modules/saics-player";
 import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { counted } from "../names";
 import { libraryChanged, usePlayerState } from "../usePlayer";
 import { color } from "../theme/tokens";
 
@@ -143,7 +144,7 @@ export default function Helmet() {
       <View style={s.settings}>
         <Mono>MUSIC FOLDER</Mono>
         <Narrow numberOfLines={2} c={color.paper}>{folder ? decodeURIComponent(folder.split("/tree/")[1] ?? folder) : "Not chosen yet"}</Narrow>
-        <Mono>{scanning ? "scanning…" : `${count ?? state?.libraryCount ?? 0} files`}</Mono>
+        <Mono>{scanning ? "scanning…" : counted(count ?? state?.libraryCount ?? 0, "file")}</Mono>
         {scanError ? <Mono c={color.vermilion} numberOfLines={3}>Scan failed: {scanError}</Mono> : null}
         <View style={s.row}>
           <Word label={folder ? "Change folder" : "Choose folder"} on={!folder} onPress={pick} />

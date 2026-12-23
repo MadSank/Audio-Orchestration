@@ -400,7 +400,7 @@ export default function NowPlaying() {
       <Animated.View {...scrub.panHandlers} style={[{ position: "absolute", left: discLeft, top: discTop, width: D, height: D }, outgoing]}
         accessible={!!timeline} accessibilityRole="adjustable" accessibilityLabel="Place in the song: turn the record"
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-        onAccessibilityAction={(e) => seekBars(e.nativeEvent.actionName === "increment" ? 1 : -1)}>
+        onAccessibilityAction={(e) => seekBars(e.nativeEvent.actionName === "increment" ? 4 : -4)}>
         <Animated.View style={{ transform: [{ rotate: timeline ? turnRot : rotate }] }}>
           <Record size={D} text={`${name.title} · `.repeat(3).slice(0, 44)} grooves={grooves} />
         </Animated.View>

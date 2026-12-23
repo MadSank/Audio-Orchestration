@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer, { type Analysis, type JustPlayedRow, type MostPlayedRow, type PortalGroup, readingNote, type Track } from "../../modules/saics-player";
-import { artistLine, displayName, versionLabel } from "../names";
+import { artistLine, counted, displayName, versionLabel } from "../names";
 import { keyColor, MiniRecord, Mono, Narrow, Serif, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
@@ -72,7 +72,7 @@ export default function Crate() {
           <Serif size={44 * k}>The crate</Serif>
           <Word label="Groups" size={17} onPress={() => router.push("/groups")} />
         </View>
-        <Mono>{loading ? "LOADING…" : `${groups.length} SONGS · ${tracks.length} VERSIONS`}</Mono>
+        <Mono>{loading ? "LOADING…" : `${counted(groups.length, "SONG")} · ${counted(tracks.length, "VERSION")}`}</Mono>
         {reading ? <Mono c={color.vermilion}>{reading}</Mono> : null}
         {state?.experiments ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 18, marginTop: 6 }}>

@@ -7,6 +7,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import SaicsPlayer from "../../modules/saics-player";
 import { MiniRecord, Mono, Narrow, Serif, useK, Word } from "../obi";
 import { dialScale } from "../scale";
+import { counted } from "../names";
 import { useLibrary, usePlayerState } from "../usePlayer";
 import { color } from "../theme/tokens";
 
@@ -166,7 +167,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
       <View style={{ position: "absolute", left: 24, right: 24, top: insets.top + 18 }}>
         <Serif size={44 * k}>Tune in</Serif>
         <Mono style={{ marginTop: 4 }}>
-          {hasFolder ? `${groups.length} SONGS · ${tracks.length} VERSIONS` : "NO MUSIC FOLDER YET"}
+          {hasFolder ? `${counted(groups.length, "SONG")} · ${counted(tracks.length, "VERSION")}` : "NO MUSIC FOLDER YET"}
         </Mono>
         {!hasFolder ? <Word label="Choose your music folder" size={19} on onPress={onOpenHelmet} /> : null}
       </View>

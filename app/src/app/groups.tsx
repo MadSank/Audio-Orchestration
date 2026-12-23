@@ -4,7 +4,7 @@ import { Alert, FlatList, Pressable, StyleSheet, TextInput, View } from "react-n
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { type Track } from "../../modules/saics-player";
-import { displayName, versionLabel } from "../names";
+import { counted, displayName, versionLabel } from "../names";
 import { Mono, Narrow, Serif, useK, Word } from "../obi";
 import { libraryChanged, type SongGroup, useLibrary } from "../usePlayer";
 import { color, font } from "../theme/tokens";
@@ -51,7 +51,7 @@ export default function Groups() {
           <Word label={merging ? "Cancel" : "Done"} size={18} on onPress={() => (merging ? setMerging(null) : router.back())} />
         </View>
         <Narrow size={15}>
-          {merging ? `Pick the song that “${displayName(merging.name).title}” belongs to.` : `Versions of one song live together. ${groups.length} songs, ${tracks.length} versions; no audio is touched.`}
+          {merging ? `Pick the song that “${displayName(merging.name).title}” belongs to.` : `Versions of one song live together. ${counted(groups.length, "song")}, ${counted(tracks.length, "version")}; no audio is touched.`}
         </Narrow>
         {!canWrite ? <Mono c={color.vermilion} numberOfLines={2} style={{ marginTop: 4 }}>Read-only folder: tap Change folder on the Helmet screen to save changes.</Mono> : null}
         <TextInput value={q} onChangeText={setQ} placeholder="Find a song" placeholderTextColor={color.paperDim} style={s.input} accessibilityLabel="Find a song" />

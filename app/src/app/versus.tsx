@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { counted } from "../names";
 import { useLibrary, usePlayerState } from "../usePlayer";
 import { norm, sides, songsOf, suggestions } from "../versus";
 import { color, font } from "../theme/tokens";
@@ -63,13 +64,13 @@ export default function Versus() {
       <View style={s.row}>
         <TextInput value={a} onChangeText={setA} onFocus={() => setWhich("a")} placeholder="First artist"
           placeholderTextColor={color.paperDim} style={[s.input, which === "a" && s.on]} accessibilityLabel="First artist" />
-        <Mono>{a.trim() ? `${countA} SONGS` : ""}</Mono>
+        <Mono>{a.trim() ? counted(countA, "SONG") : ""}</Mono>
       </View>
       <Serif size={22} c={color.vermilion}>vs</Serif>
       <View style={s.row}>
         <TextInput value={b} onChangeText={setB} onFocus={() => setWhich("b")} placeholder="Second artist"
           placeholderTextColor={color.paperDim} style={[s.input, which === "b" && s.on]} accessibilityLabel="Second artist" />
-        <Mono>{b.trim() ? `${countB} SONGS` : ""}</Mono>
+        <Mono>{b.trim() ? counted(countB, "SONG") : ""}</Mono>
       </View>
 
       <View style={[s.row, { marginTop: 8 }]}>
