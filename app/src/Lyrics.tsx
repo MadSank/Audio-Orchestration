@@ -5,6 +5,7 @@ import SaicsPlayer from "../modules/saics-player";
 import { heardBySaics, LYRIC_KINDS, lineAt, parseLrc, type LrcLine, type LyricKind, type LyricMode } from "./lrc";
 import { Narrow, Serif } from "./obi";
 import { romanLines } from "./romanise";
+import { positionAt, reported, type SongClock } from "./songclock";
 import { color } from "./theme/tokens";
 
 type Forms = Partial<Record<LyricKind, LrcLine[]>> & { heard?: boolean }; // heard: written down by ear on the PC
@@ -57,8 +58,8 @@ export function Lyrics({ trackId, positionMs, playing, k, mode, onKinds }: {
       reread.delete(f);
     };
   }, [trackId]);
-  const base = useRef({ pos: positionMs, at: Date.now() });
-  base.current = base.current.pos === positionMs ? base.current : { pos: positionMs, at: Date.now() };
+  const clock = useRef<SongClock | null>(null);
+  clock.current = reported(clock.current, positionMs, playing, Date.now());
 
   useEffect(() => {
     if (!trackId) return setForms({});
@@ -88,7 +89,7 @@ export function Lyrics({ trackId, positionMs, playing, k, mode, onKinds }: {
   }, [lines, playing]);
 
   if (!lines) return null;
-  const now = (base.current.pos + (playing ? Date.now() - base.current.at : 0)) / 1000;
+  const now = positionAt(clock.current, Date.now()) / 1000;
   const i = lineAt(lines, now);
   return (
     <View accessibilityLabel="Lyrics" style={{ minHeight: 58 * k, justifyContent: "flex-end", marginTop: 4 }}>
