@@ -18,8 +18,8 @@ needs are repeated below. Last updated 2026-12-23.
 
 ### Done recently (newest first)
 
-- **Open on 2026-12-23**: the laptop blue-screens (see `docs/public-release/FOR_OWNER.md`), so app builds and
-  the emulator wait for the owner to turn Turbo off. Still to build and then check on the emulator: the
+- **Open on 2026-12-23**: the laptop blue-screens (see `docs/public-release/FOR_OWNER.md`), but the owner
+  keeps Turbo on and said to carry on (2026-12-23). One heavy job at a time, and commit first. Still to build and then check on the emulator: the
   one-line titles, the Welcome line about the buttons, Clear on Last ride, TalkBack on the dial and the
   versions record, and a stopped jump taking effect, and being allowed
   again, in the song playing (`Engine.setJumpBans`). Then the phone version (arm64), the store bundle, and
@@ -37,6 +37,12 @@ needs are repeated below. Last updated 2026-12-23.
   code; **never seen happen, and the fix isn't tried yet**. To check on the emulator: play, swipe SAICS away,
   send Play twice, wait 15 s, look for ForegroundServiceDidNotStartInTimeException in logcat; then Play once
   must still start the music. Try it on the old build first, to see the crash.
+- **Checked on the emulator** (2026-12-23, 15:00, API 37): the old build does crash 30 s after Play x2 with SAICS
+  closed, the new one doesn't, and one press then plays; music stays silent through a call, also when Play is
+  tapped on the screen, and comes back after it (Android itself takes headset presses during a call); it plays on
+  after `pkill audioserver` (Android reconnected by itself, so `Outlet`'s own path is still untried); the "y" is
+  whole; Last ride's list, Clear, Never again and allowing it again in the song playing. **Not yet seen**: "Stopped
+  earlier" on Last ride (added after this), TalkBack itself, the Welcome line.
 - **Privacy and TalkBack** (2026-12-23): `privacy.html` and the app's own page now cover the phone app and the
   songs it remembers; the live website still has the old page. With TalkBack, the dial's faded stations are
   skipped and a swipe up or down on the versions record changes version (`versionStep.ts`). `play-check` guards both.

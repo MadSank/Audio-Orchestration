@@ -34,9 +34,11 @@ Pick any; nothing here is built. Best first.
 2. **Line up 12 testers** with Android phones for the 14-day closed test that Google requires of new personal accounts. Invite 15 or more: anyone who leaves early doesn't count. The message to send, what to ask them to try and the questions Google asks afterwards are in `TESTERS.md` (2026-12-23).
 3. **Look at the store banner**: `store/feature-1024x500.png` (new, 2026-12-23). Google requires one. Its words are "Your songs, without an end".
 4. The Play Console steps are in `PLAY_STORE.md` ("The owner's steps"). The bundle builds: `app\android\app\build\outputs\bundle\release\app-release.aab`, signed with the debug key until you make the upload key.
-5. **The laptop's blue screens** (looked into 2026-12-23). Windows logged about 17 restarts without a clean shutdown since 31 October. The recorded codes differ (0x3B, 0x101, 0x20001, 0x1E), which points to the processor or memory more than to one program. Not proven. In order:
-   - Switch Armoury Crate from Turbo to Performance or Silent for a few days, and see if it stops.
-   - Run Windows Memory Diagnostic (search for it in Start; it restarts the laptop).
+5. **The laptop's blue screens** (looked into 2026-12-23). Windows logged about 17 restarts without a clean shutdown since 31 October. The recorded codes differ (0x3B, 0x101, 0x20001, 0x1E), which points to the processor or memory more than to one program.
+   - **The processor is the likely cause** (added 2026-12-23, afternoon). Windows also logged 44 corrected processor errors since 22 October (WHEA-Logger, event 19: internal parity and translation buffer errors), 6 of them on 23 December. All came from the same two cores (APIC ids 32/33 and 40/41). Bad memory or a driver wouldn't normally pick the same two cores each time.
+   - **Show ASUS this list and ask about warranty.** On a laptop the processor is part of the mainboard, so they would replace that. To see it: Event Viewer, Windows Logs, System, filter by source WHEA-Logger.
+   - Turbo stays on: you decided on 2026-12-23, because of the fans in the other modes.
+   - Windows Memory Diagnostic is still worth one run, to rule memory out (search for it in Start; it restarts the laptop).
    - If it still crashes, take it to ASUS with those codes. The BIOS (322) is already the newest on ASUS's page.
 6. **Publish the new privacy page before filling in the store form** (2026-12-23). The form asks for a privacy link. The page on the live website covers only the browser version, so Google could reject the app for it. The new page covers the phone app too, but it's only on this laptop until you OK a push and a website update.
 7. **The rating pages are off**, as you asked on 2026-12-23. Say so when you want them back.

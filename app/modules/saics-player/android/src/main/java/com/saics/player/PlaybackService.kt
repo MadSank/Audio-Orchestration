@@ -679,6 +679,13 @@ class PlaybackService : MediaLibraryService() {
     }
   }
 
+  /** Every stopped jump, as [rideList]'s rows: the list alone forgets them after a break or Clear. */
+  fun stoppedList(): List<Map<String, Any?>> = player.engine.jumpBans.list.mapNotNull { b ->
+    library.firstOrNull { it.uri == b.uri }?.let {
+      mapOf("at" to 0.0, "kind" to "jump", "uri" to b.uri, "title" to it.title, "version" to it.version, "from" to b.from, "to" to b.to, "stopped" to true)
+    }
+  }
+
   /** Forgets the list. Stopped jumps stay stopped. */
   fun clearRide() {
     ride = emptyList()
