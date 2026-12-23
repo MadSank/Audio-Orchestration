@@ -52,7 +52,7 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
 - **Category**: Music & Audio. **Contact email**: the owner's, entered in Play Console (not in the repo).
 - **Privacy policy URL**: the website's `privacy.html` once the 2026-12-23 version is published (the live one doesn't mention the phone app), for example `https://<your GitHub Pages site>/app/privacy.html`.
 - **Icon and feature graphic**: `store/icon-512.png` and `store/feature-1024x500.png`, both in Google's sizes; `store/make_art.py` draws them. Alt text for the graphic: "Two vinyl records and the words: Your songs, without an end".
-- **Screenshots**: phone 9:16, at least 2: Stations, Now Playing with the record, the helmet map and Ride. Take them on a phone with your own library.
+- **Screenshots**: phone 9:16, at least 2: Stations, Now Playing with the record, the helmet map and Ride. Taken on the emulator with made-up songs (`store/make_demo_songs.py`), so no real artist or anyone's library shows.
 
 ## Data safety answers
 
