@@ -43,3 +43,4 @@ Pick any; nothing here is built. Best first.
 6. **Publish the new privacy page before filling in the store form** (2026-12-23). The form asks for a privacy link. The page on the live website covers only the browser version, so Google could reject the app for it. The new page covers the phone app too, but it's only on this laptop until you OK a push and a website update.
 7. **The rating pages are off**, as you asked on 2026-12-23. Say so when you want them back.
 8. **On your next ride** (the new version is on your phone since 2026-12-23): look at Last ride afterwards and check that songs, jumps and mixes are listed. With SAICS closed, press Play twice, wait half a minute, then press Play once: the music should start.
+9. **Plug the phone in for a newer version** (2026-12-23, 17:36): it is built, but the phone wasn't connected.

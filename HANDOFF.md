@@ -20,9 +20,16 @@ needs are repeated below. Last updated 2026-12-23.
 
 - **Open on 2026-12-23**: the laptop blue-screens (see `docs/public-release/FOR_OWNER.md`); the owner keeps Turbo
   on and said to carry on. One heavy job at a time, and commit first. While the GPU is busy, do light work (the
-  owner's rule); GPU jobs wait in `docs/GPU_QUEUE.md`. The phone and the store bundle have commit 1c41f62.
-  **Newer, and in no build yet**: f031852 ("1 SONG"; four bars a flick with TalkBack). Run
+  owner's rule); GPU jobs wait in `docs/GPU_QUEUE.md`. The phone has commit 1c41f62;
+  the store bundle and a finished phone build (not installed: no phone was plugged in) have 41436f5. Run
   `app/tools/unlock-build.ps1` before a build. The rating pages stay off until the owner asks.
+- **Headphones, voice, titles** (2026-12-23, evening), found by reading the code, test first: USB-C headphone
+  adapters that call themselves "device" count as headphones (`SpeakerRule.isHeadset`; before, music from a helmet
+  button was blocked or stopped with only one of those connected); "play some music" by voice carries on where it was
+  (`onSetMediaItems`; before, it queued an entry that couldn't play); "Announce the next song" speaks when the new song
+  starts (`NextTitle.kt`; before, 2.5 s after the press, so often the old title). TalkBack: page titles are headings.
+  On the emulator the title came within 0.2 s of the song change, three times of three. The adapter and voice fixes
+  have unit tests or a compile check only: neither can be tried on the emulator.
 - **Calls, lost sound, stuck volume** (2026-12-23), tried on the emulator the same day (below):
   Play during a call no longer plays over it, and plays when it ends (`Focus.kt`); the sound output is made
   again if Android's audio service restarts (`Outlet.kt`); music turned down for a spoken line comes back within
