@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { MiniRecord, Mono, Narrow, Serif, useK, Word } from "../obi";
+import { dialCentre } from "../scale";
 import { useLibrary, usePlayerState } from "../usePlayer";
 import { color } from "../theme/tokens";
 
@@ -50,7 +51,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   const insets = useSafeAreaInsets();
 
   const CX = -120 * k;
-  const CY = Math.round(H * 0.51);
+  const CY = dialCentre(H, k, insets.top + 18 + 84 * k); // the heading and the line under it
   const R = 300 * k;
 
   const stationIndex = state?.stationIndex ?? 0;
