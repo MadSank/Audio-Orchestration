@@ -20,6 +20,7 @@ import android.provider.MediaStore
 import com.saics.player.engine.Decoder
 import com.saics.player.engine.ENGINE_RATE
 import com.saics.player.engine.Lite
+import com.saics.player.engine.LiteIndex
 import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
@@ -33,15 +34,10 @@ import java.nio.ByteOrder
  */
 class LiteAnalyzer(private val context: Context, private val onChanged: () -> Unit) {
   private val dir = File(context.filesDir, "lite").apply { mkdirs() }
-  private val indexFile = File(dir, "index.json")
   private val main = Handler(Looper.getMainLooper())
   private val thread = HandlerThread("saics-lite", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
   private val work = Handler(thread.looper)
-  private val index: JSONObject = try {
-    JSONObject(indexFile.readText())
-  } catch (e: Exception) {
-    JSONObject()
-  }
+  private val index = LiteIndex(File(dir, "index.json"))
   private val queued = HashSet<String>()
   private val trace = ArrayDeque<String>()
   private var observer: ContentObserver? = null
@@ -68,15 +64,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
       "beats" -> 0.85
       else -> 0.0
     }
-    val failed = HashMap<String, String>()
-    for (k in index.keys()) {
-      val e = index.optJSONObject(k) ?: continue
-      when {
-        e.has("failed") -> failed[k] = "failed"
-        e.has("skipped") -> failed[k] = e.getString("skipped")
-      }
-    }
-    return mapOf("queue" to queue, "current" to current, "progress" to progress, "unreadable" to failed)
+    return mapOf("queue" to queue, "current" to current, "progress" to progress, "unreadable" to index.unreadable())
   }
 
   private fun log(msg: String) = synchronized(trace) {
@@ -84,7 +72,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     while (trace.size > 40) trace.removeFirst()
   }
 
-  fun dump(): String = "lite: queue=$pending current=$current index=${index.length()}\n" + synchronized(trace) { trace.joinToString("\n") }
+  fun dump(): String = "lite: queue=$pending current=$current index=${index.size}\n" + synchronized(trace) { trace.joinToString("\n") }
 
   /** Watches the media library, so that a finished download starts its analysis. */
   fun start() {
@@ -137,7 +125,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     val names = folder.map { nameOf(it) }.toHashSet()
     val all = folder + downloads().filter { nameOf(it) !in names }
     val merged = all.map { t ->
-      val e = if (t.trackId.isEmpty()) index.optJSONObject(nameOf(t)) else null
+      val e = if (t.trackId.isEmpty()) index[nameOf(t)] else null
       if (e == null || !e.has("bundle")) t else t.copy(
         gainDb = e.getDouble("gain_db"), bundle = Uri.fromFile(File(dir, e.getString("bundle"))).toString(),
         trackId = e.getString("id"), bpm = e.getDouble("bpm"),
@@ -145,7 +133,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     }
     for (t in merged) {
       val name = nameOf(t)
-      if (t.trackId.isEmpty() && canTry(name) && queued.add(name)) {
+      if (t.trackId.isEmpty() && index.canTry(name) && queued.add(name)) {
         pending++
         synchronized(waiting) { waiting.add(name) }
         work.post { analyse(t, name) }
@@ -154,25 +142,12 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     return merged
   }
 
-  /** Not done, and hasn't taken the app down twice: music comes before analysis. */
-  private fun canTry(name: String): Boolean {
-    val e = index.optJSONObject(name) ?: return true
-    return e.length() == 1 && e.optInt("attempts") in 1 until MAX_ATTEMPTS
-  }
-
-  private fun put(name: String, entry: JSONObject) {
-    index.put(name, entry)
-    indexFile.writeText(index.toString())
-  }
-
   private fun analyse(t: Track, name: String) {
     current = name
     stage = "opening"
     synchronized(waiting) { waiting.remove(name) }
     val t0 = SystemClock.elapsedRealtime()
-    val before = index.optJSONObject(name)
-    // Written first: a native crash here takes the process down before any catch can run.
-    put(name, JSONObject().put("attempts", (before?.optInt("attempts") ?: 0) + 1))
+    val before = index.begin(name)
     try {
       // Before decoding: a whole hour-long file would take the memory the music needs.
       val known = MediaMetadataRetriever().run {
@@ -185,7 +160,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
       }
       // Before the memory check: such a file would wait for room it can never have.
       if (known != null && known > MAX_MS) {
-        put(name, JSONObject().put("skipped", "length ${known / 1000} s"))
+        index.put(name, JSONObject().put("skipped", "length ${known / 1000} s"))
         log("$name: skipped, ${known / 1000} s")
         stage = ""
         current = null
@@ -198,12 +173,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
       val need = (known ?: MAX_MS) / 1000.0 * ENGINE_RATE * BYTES_PER_FRAME
       val rt = Runtime.getRuntime()
       if (rt.maxMemory() - (rt.totalMemory() - rt.freeMemory()) < need * 1.3) {
-        if (before == null) {
-          index.remove(name)
-          indexFile.writeText(index.toString())
-        } else {
-          put(name, before) // not an attempt
-        }
+        index.undo(name, before)
         closeModel() // it may be a long wait
         log("$name: waiting for memory (needs ${(need / 1e6).toInt()} MB)")
         stage = ""
@@ -217,11 +187,12 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
       decoding = pcm
       job()
       decoding = null
+      if (pcm.failed) throw IllegalStateException(pcm.error ?: "no audio came out")
       stage = "listening"
       val frames = pcm.frames
       val duration = frames.toDouble() / ENGINE_RATE
-      if (pcm.failed || duration * 1000 < MIN_MS || duration * 1000 > MAX_MS) {
-        put(name, JSONObject().put("skipped", "length ${duration.toInt()} s"))
+      if (duration * 1000 < MIN_MS || duration * 1000 > MAX_MS) {
+        index.put(name, JSONObject().put("skipped", "length ${duration.toInt()} s"))
         log("$name: skipped, ${duration.toInt()} s")
       } else {
         val mono = FloatArray(frames) { (pcm.left(it) + pcm.right(it)) / 2 }
@@ -237,7 +208,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         val id = "phone-" + Integer.toHexString(name.hashCode())
         File(dir, "$id.json").writeText(Lite.toJson(result, lufs, duration))
         val bpm = JSONObject(Lite.toJson(result, lufs, duration)).getJSONObject("tempo").getDouble("bpm")
-        put(name, JSONObject().put("bundle", "$id.json").put("id", id).put("gain_db", -14.0 - lufs).put("bpm", bpm))
+        index.put(name, JSONObject().put("bundle", "$id.json").put("id", id).put("gain_db", -14.0 - lufs).put("bpm", bpm))
         log(
           "$name: ${duration.toInt()} s of audio in ${(SystemClock.elapsedRealtime() - t0) / 1000.0} s " +
             "(mel ${(t1 - t0) / 1000.0}, model ${(t2 - t1) / 1000.0}): ${beats.size} beats, " +
@@ -246,7 +217,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         main.post(onChanged)
       }
     } catch (e: Exception) {
-      put(name, JSONObject().put("failed", e.toString()))
+      index.failed(name, e.toString())
       log("$name: failed: $e")
     } catch (e: OutOfMemoryError) {
       log("$name: out of memory; tries again next time")
@@ -297,7 +268,6 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     private const val MEDIA_URI = "content://media/"
     private const val MODEL = "beat_small.onnx"
     private const val MODEL_THREADS = 2
-    private const val MAX_ATTEMPTS = 2
     private const val BYTES_PER_FRAME = 12.0
     private const val MEMORY_RETRY_MS = 60_000L
     private const val SETTLE_MS = 5000L

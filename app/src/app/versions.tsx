@@ -9,7 +9,7 @@ import { displayName, versionLabel } from "../names";
 import { Mono, Narrow, Serif, useK, Word } from "../obi";
 import { usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
-import { versionBeside } from "../versionStep";
+import { pageShown, versionBeside } from "../versionStep";
 
 const PER_RECORD = 6;
 const BAND = 34;
@@ -22,10 +22,11 @@ export default function Versions() {
   const state = usePlayerState();
   const k = useK();
   const insets = useSafeAreaInsets();
-  const [page, setPage] = useState(0);
+  const [turned, setPage] = useState(0);
   const versions = useMemo(() => state?.versions ?? [], [state?.versions]);
   const current = versions[(state?.versionIndex ?? 1) - 1]?.uri;
   const pages = Math.max(1, Math.ceil(versions.length / PER_RECORD));
+  const page = pageShown(turned, versions.length, PER_RECORD); // the song may have changed since
   const shown = versions.slice(page * PER_RECORD, (page + 1) * PER_RECORD);
   const size = 470 * k;
 

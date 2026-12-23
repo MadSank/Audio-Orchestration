@@ -3,3 +3,7 @@ export function versionBeside(list: { uri: string }[], current: string | undefin
   const i = list.findIndex((v) => v.uri === current);
   return i < 0 ? null : list[i + by]?.uri ?? null;
 }
+
+/** The page of versions to show: the one turned to, or the last there is. */
+export const pageShown = (turned: number, versions: number, perPage: number): number =>
+  Math.min(turned, Math.max(0, Math.ceil(versions / perPage) - 1));

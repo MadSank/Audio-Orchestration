@@ -1,0 +1,66 @@
+package com.saics.player.engine
+
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Where each song read on the phone stands, by file name, kept in [file]: its bundle, why it was
+ * skipped, or how often it was tried. The reading thread writes it while the app asks how far things
+ * are, so every look inside takes the lock.
+ */
+class LiteIndex(private val file: File) {
+  private val index: JSONObject = try {
+    JSONObject(file.readText())
+  } catch (e: Exception) {
+    JSONObject()
+  }
+
+  val size: Int @Synchronized get() = index.length()
+
+  @Synchronized operator fun get(name: String): JSONObject? = index.optJSONObject(name)
+
+  fun put(name: String, entry: JSONObject?) {
+    val text = synchronized(this) {
+      if (entry == null) index.remove(name) else index.put(name, entry)
+      index.toString()
+    }
+    file.writeText(text) // outside the lock: only the reading thread writes
+  }
+
+  /** Counts a try before it starts (a native crash ends the app before any catch can run); returns what stood there. */
+  fun begin(name: String): JSONObject? {
+    val before = get(name)
+    put(name, JSONObject().put("attempts", tries(before) + 1))
+    return before
+  }
+
+  /** The try didn't happen after all. */
+  fun undo(name: String, before: JSONObject?) = put(name, before)
+
+  fun failed(name: String, why: String) =
+    put(name, JSONObject().put("failed", why).put("attempts", maxOf(1, tries(get(name)))))
+
+  /** Not read yet, and not tried [MAX_ATTEMPTS] times: a failure is often passing (short of memory
+   *  or decoders), but music comes before analysis. */
+  fun canTry(name: String): Boolean {
+    val e = get(name) ?: return true
+    return !e.has("bundle") && !e.has("skipped") && tries(e) < MAX_ATTEMPTS
+  }
+
+  /** The songs that couldn't be read, and why. */
+  @Synchronized fun unreadable(): Map<String, String> {
+    val out = HashMap<String, String>()
+    for (k in index.keys()) {
+      val e = index.optJSONObject(k) ?: continue
+      if (e.has("failed")) out[k] = "failed" else if (e.has("skipped")) out[k] = e.getString("skipped")
+    }
+    return out
+  }
+
+  /** A failure from before tries were kept with it counts as one. */
+  private fun tries(e: JSONObject?): Int = e?.optInt("attempts", if (e.has("failed")) 1 else 0) ?: 0
+
+  private companion object {
+    const val MAX_ATTEMPTS = 2
+  }
+}

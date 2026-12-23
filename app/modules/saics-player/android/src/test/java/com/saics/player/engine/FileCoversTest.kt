@@ -32,6 +32,13 @@ class FileCoversTest {
     assertEquals(1, reads)
   }
 
+  @Test fun aCoverTooBigForTheMemoryLeftIsNoCoverAndNotACrash() {
+    val c = covers { throw OutOfMemoryError("a big picture") }
+    c.cover("big"); work()
+    assertNull(c.cover("big"))
+    assertEquals(0, arrived)
+  }
+
   @Test fun aFileWithNoCoverOrThatCannotBeReadShowsNoneAndIsNotReadAgain() {
     var reads = 0
     val c = covers { reads++; if (it == "odd") throw IllegalArgumentException("unreadable") else null }

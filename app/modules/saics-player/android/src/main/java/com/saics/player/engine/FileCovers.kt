@@ -36,6 +36,8 @@ class FileCovers(private val dir: File, private val work: Executor, private val 
       found[song] = file
     } catch (e: Exception) {
       return // unreadable, or no room: no cover
+    } catch (e: OutOfMemoryError) {
+      return // the songs come first: a picture must not take the music down
     }
     arrived()
   }
