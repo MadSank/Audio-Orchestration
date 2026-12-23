@@ -40,6 +40,7 @@ import com.saics.player.engine.LikeThis
 import com.saics.player.engine.Voice
 import com.saics.player.engine.SpeakerRule
 import com.saics.player.engine.Speed
+import com.saics.player.engine.NextTitle
 import com.saics.player.engine.StartPromise
 import com.saics.player.engine.Versus
 import com.saics.player.engine.JukeboxAsks
@@ -196,6 +197,7 @@ class PlaybackService : MediaLibraryService() {
     if (station == JUKEBOX) resumeJukebox() else resumeStation()
     player.addListener(object : Player.Listener {
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        currentTrack()?.let { if (nextTitle.started(it.group.ifEmpty { it.uri }, SystemClock.elapsedRealtime())) feedback.say("Next: ${it.title}") }
         saveState()
         emitState()
       }
@@ -359,7 +361,7 @@ class PlaybackService : MediaLibraryService() {
     player.engine.next(hardCut)
     feedback.earcon("step")
     if (hardCut) main.postDelayed({ feedback.earcon("step") }, 120) // the spec's double tick
-    if (announceTitles && !forever) main.postDelayed({ feedback.say("Next: ${currentTrack()?.title ?: ""}") }, 2500)
+    if (announceTitles && !forever) currentTrack()?.let { nextTitle.pressed(it.group.ifEmpty { it.uri }, SystemClock.elapsedRealtime()) }
     emit("onAction", mapOf("action" to if (hardCut) "cut" else "next"))
   }
 
@@ -371,6 +373,7 @@ class PlaybackService : MediaLibraryService() {
     emit("onAction", mapOf("action" to "previous"))
   }
 
+  private val nextTitle = NextTitle()
   private var lastPreviousTap = 0L
 
   /** The on-screen |<. In the Jukebox: one tap, one more pass; a second tap within
@@ -983,6 +986,7 @@ class PlaybackService : MediaLibraryService() {
   /** Builds the station's queue (two-stage shuffle: one version per song group) and plays. */
   fun startStation(index: Int, announce: Boolean, picked: Track? = null) {
     upNext = null
+    nextTitle.forget()
     if (index == RARE) rareOrder = null // a new draw
     if (index == JUKEBOX) {
       try {
