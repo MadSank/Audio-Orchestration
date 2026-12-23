@@ -7,7 +7,7 @@ Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 1. **Push the Telugu and two-language lyrics code?** Two commits are local only: `1f2fff6` (Telugu matched by consonants) and `0362991` (songs in English and another language heard in both). You said to push when you're sure they work. Play Seheri and Stranger Than Heaven on the phone, and say "push" when they're right.
 2. **Lyrics and covers on the phone for strangers.** Settled 2026-12-22, after reading the terms:
    - **Lyrics: LRCLIB, off until switched on** ("Find lyrics online"). It sends only the title and artist, and says it is SAICS with the GitHub link, as LRCLIB requires. LRCLIB's terms (lrclib.net/terms) leave the right to show lyrics to the app, so that risk is yours.
-   - **Covers: the picture inside the music file.** Nothing is looked up. Apple's terms allow iTunes covers only to promote its store, beside its badge, so the iTunes look-up is gone from the phone and the website's code. **The live website still has it until you OK a push.**
+   - **Covers: the picture inside the music file.** Nothing is looked up. Apple's terms allow iTunes covers only to promote its store, beside its badge, so the iTunes look-up is gone from the phone and the website's code. The live website too, since 2026-12-23.
    - The store form still can't say "no data collected" because of the lyrics. The answers are in `PLAY_STORE.md`.
 
 3. **Play without headphones, for strangers.** Decided 2026-12-22 (go): on a phone that has never had a headset connected, buttons may use the speaker. From the first headset on, your rule holds as before. Your own phone counts as having had one.
@@ -40,7 +40,7 @@ Pick any; nothing here is built. Best first.
    - Turbo stays on: you decided on 2026-12-23, because of the fans in the other modes.
    - Windows Memory Diagnostic is still worth one run, to rule memory out (search for it in Start; it restarts the laptop).
    - If it still crashes, take it to ASUS with those codes. The BIOS (322) is already the newest on ASUS's page.
-6. **Publish the new privacy page before filling in the store form** (2026-12-23). The form asks for a privacy link. The page on the live website covers only the browser version, so Google could reject the app for it. The new page covers the phone app too, but it's only on this laptop until you OK a push and a website update.
+6. **The new privacy page is live** (2026-12-23), so you can fill in the store form: https://madsank.github.io/Audio-Orchestration/app/privacy.html. It covers the phone app too.
 7. **The rating pages are off**, as you asked on 2026-12-23. Say so when you want them back.
 8. **On your next ride** (the new version is on your phone since 2026-12-23): look at Last ride afterwards and check that songs, jumps and mixes are listed. With SAICS closed, press Play twice, wait half a minute, then press Play once: the music should start.
 9. **Plug the phone in for a newer version** (2026-12-23, 20:55): it is built, but the phone wasn't connected.

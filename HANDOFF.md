@@ -18,6 +18,10 @@ needs are repeated below. Last updated 2026-12-23.
 
 ### Done recently (newest first)
 
+- **Website published** (2026-12-23, 23:25; `main` 99c5b15 = main plus v6's `web/`, `desktop/` and `app/src/versus.ts`; v6 itself not
+  pushed). It fixes the single-jump bug the owner reported: the old live app used each jump once and never gave it back. Over the
+  owner's loopable songs, 10 minutes each: median 2 jumps before, 5 now. 87 of the 98 songs still on one jump have only 1-3 to
+  offer; more needs new jump finding, so ratings first. Also back: the hand's pictures, missing since 2026-12-08.
 - **Open on 2026-12-23**: the laptop blue-screens (see `docs/public-release/FOR_OWNER.md`); the owner keeps Turbo
   on and said to carry on. One heavy job at a time, and commit first. While the GPU is busy, do light work (the
   owner's rule); GPU jobs wait in `docs/GPU_QUEUE.md`. The phone has commit 1c41f62;
@@ -55,7 +59,7 @@ needs are repeated below. Last updated 2026-12-23.
   and flicking up or down on the record moves one bar. TalkBack ignores `input swipe`: send touches with
   `adb emu event mouse`. Its spoken words weren't checked, nor the other pages.
 - **Privacy and TalkBack** (2026-12-23): `privacy.html` and the app's own page now cover the phone app and the
-  songs it remembers; the live website still has the old page. With TalkBack, the dial's faded stations are
+  songs it remembers; live since 2026-12-23. With TalkBack, the dial's faded stations are
   skipped and a swipe up or down on the versions record changes version (`versionStep.ts`). `play-check` guards both.
 - **Store files** (2026-12-23): `docs/public-release/store/` (icon, banner, the script that draws them) and
   `TESTERS.md` for the 14-day test.

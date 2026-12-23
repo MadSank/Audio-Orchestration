@@ -50,7 +50,7 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
   >
   > Your songs are never uploaded or changed. No account, no ads, no tracking.
 - **Category**: Music & Audio. **Contact email**: the owner's, entered in Play Console (not in the repo).
-- **Privacy policy URL**: the website's `privacy.html` once the 2026-12-23 version is published (the live one doesn't mention the phone app), for example `https://<your GitHub Pages site>/app/privacy.html`.
+- **Privacy policy URL**: https://madsank.github.io/Audio-Orchestration/app/privacy.html (live since 2026-12-23, covers the phone app).
 - **Icon and feature graphic**: `store/icon-512.png` and `store/feature-1024x500.png`, both in Google's sizes; `store/make_art.py` draws them. Alt text for the graphic: "Two vinyl records and the words: Your songs, without an end".
 - **Screenshots**: phone 9:16, at least 2: Stations, Now Playing with the record, the helmet map and Ride. `store/shot-1` to `shot-4` (Now Playing, Stations, The crate, the button map; 1080 x 1920), taken 2026-12-23 on the emulator with made-up songs (`store/make_demo_songs.py`), so no real artist or anyone's library shows.
 
