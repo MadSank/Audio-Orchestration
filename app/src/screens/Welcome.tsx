@@ -47,7 +47,7 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
-        <Serif size={44 * k}>Your music,{"\n"}without an end</Serif>
+        <Serif accessibilityRole="header" size={44 * k}>Your music,{"\n"}without an end</Serif>
         <Narrow>
           SAICS listens to each of your songs once, on this phone, and then plays them as endless loops and seamless mixes. Nothing is
           uploaded, and your files are never changed.

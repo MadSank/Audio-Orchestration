@@ -35,7 +35,7 @@ export default function Aside() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 10 }}>
-        <Serif size={44 * k}>Off the{"\n"}shelf</Serif>
+        <Serif accessibilityRole="header" size={44 * k}>Off the{"\n"}shelf</Serif>
         <Mono style={{ marginTop: 6 }}>NOTHING HERE IS DELETED · RESTORED FROM THE LAPTOP</Mono>
       </View>
       <FlatList

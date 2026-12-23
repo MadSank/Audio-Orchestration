@@ -17,7 +17,7 @@ export default function Privacy() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 8 }}>
-        <Serif size={40}>Privacy</Serif>
+        <Serif accessibilityRole="header" size={40}>Privacy</Serif>
         <Narrow>SAICS has no account, no server of its own, no analytics and no ads.</Narrow>
         {part("YOUR MUSIC", "SAICS reads the folder you choose and the songs in Download, and analyses them on this phone. Your songs are never uploaded and never changed. What it learns stays in the app's own storage; uninstalling the app removes it.")}
         {part("WHAT IT REMEMBERS", "The songs you played, the ones you liked and your settings, on this phone only. Last ride, on the helmet screen, has a Clear button for its list. Nothing is backed up or sent; uninstalling the app removes all of it.")}

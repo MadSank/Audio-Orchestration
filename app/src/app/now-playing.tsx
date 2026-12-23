@@ -476,7 +476,7 @@ export default function NowPlaying() {
       </Pressable>
 
       <Animated.View style={[s.body, { left: 24 * k, right: (OBI_WIDTH + 24) * k, bottom: bottom + 20 * k, opacity: lerp([0, 0.14, 0.26, 0.8, 0.92, 1], [1, 1, 0, 0, 1, 1]) }]}>
-        <Serif size={32 * k} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{name.title || "Nothing playing"}</Serif>
+        <Serif accessibilityRole="header" size={32 * k} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{name.title || "Nothing playing"}</Serif>
         <Pressable accessibilityRole="button" accessibilityLabel="Open versions" onPress={() => router.push("/versions")} style={{ minHeight: 28, justifyContent: "center" }}>
           <Narrow numberOfLines={1}>{[name.artist, state?.version ? versionLabel(state.version) : "", state?.speed && state.speed.name !== "Normal" ? speedLabel(state.speed) : ""].filter(Boolean).join(" · ")}</Narrow>
         </Pressable>

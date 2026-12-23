@@ -204,7 +204,7 @@ export default function Plan() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 6 }}>
-        <Serif size={44 * k}>Plan the{"\n"}Jukebox</Serif>
+        <Serif accessibilityRole="header" size={44 * k}>Plan the{"\n"}Jukebox</Serif>
         <Mono style={{ marginTop: 6 }}>
           {playing ? `NOW IN SLOT ${nowSlot} · ` : ""}PINNED SONGS KEEP THEIR TURN · SKIPS COUNT
         </Mono>
@@ -219,7 +219,7 @@ export default function Plan() {
 
       {adding ? (
         <View style={{ flex: 1, paddingHorizontal: 24 }}>
-          <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Find a song" placeholderTextColor={color.unread}
+          <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Find a song" accessibilityLabel="Find a song" placeholderTextColor={color.unread}
             style={s.search} />
           {pick ? (
             <FlatList

@@ -47,7 +47,7 @@ export default function Groups() {
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
         <View style={s.head}>
-          <Serif size={44 * k}>Groups</Serif>
+          <Serif accessibilityRole="header" size={44 * k}>Groups</Serif>
           <Word label={merging ? "Cancel" : "Done"} size={18} on onPress={() => (merging ? setMerging(null) : router.back())} />
         </View>
         <Narrow size={15}>

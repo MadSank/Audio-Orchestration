@@ -165,7 +165,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
       </Svg>
 
       <View style={{ position: "absolute", left: 24, right: 24, top: insets.top + 18 }}>
-        <Serif size={44 * k}>Tune in</Serif>
+        <Serif accessibilityRole="header" size={44 * k}>Tune in</Serif>
         <Mono style={{ marginTop: 4 }}>
           {hasFolder ? `${counted(groups.length, "SONG")} · ${counted(tracks.length, "VERSION")}` : "NO MUSIC FOLDER YET"}
         </Mono>

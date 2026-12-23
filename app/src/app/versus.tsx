@@ -58,7 +58,7 @@ export default function Versus() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night, paddingHorizontal: 24 }}>
-      <Serif size={40 * k} style={{ marginTop: 18 }}>Artist vs Artist</Serif>
+      <Serif accessibilityRole="header" size={40 * k} style={{ marginTop: 18 }}>Artist vs Artist</Serif>
       <Narrow style={{ marginTop: 4 }}>Two artists, their songs taking turns.</Narrow>
 
       <View style={s.row}>
@@ -77,7 +77,7 @@ export default function Versus() {
         <Word label="Play" size={22} on={!!split} disabled={!split} onPress={play} />
         <Word label="Back" size={19} onPress={() => router.back()} />
       </View>
-      {why ? <Narrow c={color.paperDim}>{why}</Narrow> : null}
+      {why ? <Narrow accessibilityLiveRegion="polite" c={color.paperDim}>{why}</Narrow> : null}
 
       <Mono style={{ marginTop: 18 }}>{names.length ? "FROM YOUR SONG NAMES" : "NO ARTISTS IN YOUR SONG NAMES YET"}</Mono>
       <FlatList
@@ -86,7 +86,7 @@ export default function Versus() {
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <View style={s.row}>
-            <Word label={item.name} size={19} onPress={() => pick(item.name)} />
+            <Word label={item.name} accessibilityLabel={`${item.name}, ${counted(item.songs, "song")}`} size={19} onPress={() => pick(item.name)} />
             <Mono>{item.songs}</Mono>
           </View>
         )}

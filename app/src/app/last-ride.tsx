@@ -48,7 +48,7 @@ export default function LastRide() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 10 }}>
-        <Serif size={44 * k}>Last{"\n"}ride</Serif>
+        <Serif accessibilityRole="header" size={44 * k}>Last{"\n"}ride</Serif>
         {rows?.length ? <Mono numberOfLines={2} style={{ marginTop: 6 }}>{songsAndJumps(rows)}</Mono> : null}
       </View>
       <FlatList

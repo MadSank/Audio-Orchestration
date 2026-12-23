@@ -40,8 +40,8 @@ export default function Versions() {
     <View style={{ flex: 1, backgroundColor: color.night, overflow: "hidden" }}>
       <View style={{ position: "absolute", left: 24, right: 24, top: insets.top + 16 }}>
         <Mono>{displayName(state?.title ?? "").title.toUpperCase()}</Mono>
-        <Serif size={40 * k} numberOfLines={1}>One song,</Serif>
-        <Serif size={40 * k} numberOfLines={1}>every groove</Serif>
+        <Serif accessibilityRole="header" accessibilityLabel="One song, every groove" size={40 * k} numberOfLines={1}>One song,</Serif>
+        <Serif importantForAccessibility="no" size={40 * k} numberOfLines={1}>every groove</Serif>
       </View>
 
       <Pressable accessibilityRole="adjustable" accessibilityLabel={`Versions: ${versions.map((v) => versionLabel(v.version)).join(", ")}`}

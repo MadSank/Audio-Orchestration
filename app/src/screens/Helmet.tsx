@@ -112,8 +112,8 @@ export default function Helmet() {
   const head = (
     <View>
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
-        <Serif size={44 * k} numberOfLines={1}>Under</Serif>
-        <Serif size={44 * k} numberOfLines={1}>your thumb</Serif>
+        <Serif accessibilityRole="header" accessibilityLabel="Under your thumb" size={44 * k} numberOfLines={1}>Under</Serif>
+        <Serif importantForAccessibility="no" size={44 * k} numberOfLines={1}>your thumb</Serif>
         <Mono numberOfLines={2} style={{ marginTop: 6 }}>THREE HEADSET BUTTONS · TAP ONE TO TEST</Mono>
         <Word label={tour ? `Learning: ${tour.length} of 9 heard` : "Learn the buttons"} on={!!tour}
           onPress={() => SaicsPlayer.setButtonTour(!tour).catch(() => {})} />

@@ -69,7 +69,7 @@ export default function Crate() {
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
         <View style={s.head}>
-          <Serif size={44 * k}>The crate</Serif>
+          <Serif accessibilityRole="header" size={44 * k}>The crate</Serif>
           <Word label="Groups" size={17} onPress={() => router.push("/groups")} />
         </View>
         <Mono>{loading ? "LOADING…" : `${counted(groups.length, "SONG")} · ${counted(tracks.length, "VERSION")}`}</Mono>
