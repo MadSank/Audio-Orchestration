@@ -18,14 +18,12 @@ needs are repeated below. Last updated 2026-12-23.
 
 ### Done recently (newest first)
 
-- **Open on 2026-12-23**: the laptop blue-screens (see `docs/public-release/FOR_OWNER.md`), but the owner
-  keeps Turbo on and said to carry on (2026-12-23). One heavy job at a time, and commit first. Still to build and then check on the emulator: the
-  one-line titles, the Welcome line about the buttons, Clear on Last ride, TalkBack on the dial and the
-  versions record, and a stopped jump taking effect, and being allowed
-  again, in the song playing (`Engine.setJumpBans`). Then the phone version (arm64), the store bundle, and
-  store screenshots with made-up song names. The phone also needs `saics sync-phone` for round 9's 33 songs.
-  The rating pages stay off until the owner asks.
-- **Calls, lost sound, stuck volume** (2026-12-23), from reading the code; unit tests only, not tried on a device:
+- **Open on 2026-12-23**: the laptop blue-screens (see `docs/public-release/FOR_OWNER.md`); the owner keeps Turbo
+  on and said to carry on. One heavy job at a time, and commit first. While the GPU is busy, do light work (the
+  owner's rule); GPU jobs wait in `docs/GPU_QUEUE.md`. The phone and the store bundle have commit 1c41f62.
+  **Newer, and in no build yet**: f031852 ("1 SONG"; four bars a flick with TalkBack). Run
+  `app/tools/unlock-build.ps1` before a build. The rating pages stay off until the owner asks.
+- **Calls, lost sound, stuck volume** (2026-12-23), tried on the emulator the same day (below):
   Play during a call no longer plays over it, and plays when it ends (`Focus.kt`); the sound output is made
   again if Android's audio service restarts (`Outlet.kt`); music turned down for a spoken line comes back within
   12 s even if the voice dies; a line said before the voice has started waits for it, up to 5 s (`HeldLine.kt`).
