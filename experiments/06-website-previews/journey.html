@@ -151,11 +151,12 @@ $("#guess").onclick = async () => {
 };
 
 // ── every frame ──────────────────────────────────────────────────────
-let scale = Math.min(devicePixelRatio, 1.25), slow = 0, wasEars = false;
+let ease = 1, slow = 0, settled = 12000, wasEars = false;
 const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } };
 function frame(now) {
   const gap = now - last, dt = clamp(gap / 1000, 0, 0.05); last = now;
-  if (gap < 120) slow = mix(slow, gap, 0.05); if (slow > 26 && scale > 0.6 && now > 4000) { scale *= 0.85; slow = 14; }
+  // as sharp as the screen, a little less while a slow computer can't keep up, and back again once it can
+  if (gap < 60) slow = mix(slow, gap, 0.05); if (now > settled + 3000) { if (slow > 28 && ease > 0.85) { ease *= 0.9; settled = now; slow = 16; } else if (slow < 17.5 && ease < 1 && now > settled + 9000) { ease = Math.min(1, ease / 0.9); settled = now; } }
   const w = innerWidth, h = innerHeight, small = w < 700; size = [w, h]; obi = $(".obi").offsetWidth;
 
   // where on the page: whole numbers are scenes at rest, the rest is on the way
@@ -203,7 +204,7 @@ function frame(now) {
     road.draw(rg, w - obi, h, dt, { aim: soft[0], sunk: disc ? smooth(0.6, 0.98, stage) : 1, open: smooth(1.2, 1.95, stage), up: smooth(2.02, 2.42, stage), sun: { x: o[0], y: o[1], r: e[0] - o[0] }, side: small || calm ? 0 : 1 - ridden, bass: beat, flash, disc: 1, still: calm });
   }
   if (!disc || onRoad === 1) { g.clearRect(0, 0, w, h); return; }
-  const res = Math.min(scale, Math.sqrt(1.1e6 / (w * h))) * (dive > 0.05 ? 0.8 : 1), on = second > 0.5 ? 1 : 0, r = song ? rOf(player.bar, barS) : R0, mark = arc ?? (player.next && !player.next.crossed ? player.next : null);
+  const res = Math.min(Math.max(devicePixelRatio, 1.5), 2, Math.max(1, Math.sqrt(1.7e6 / (w * h)))) * ease, on = second > 0.5 ? 1 : 0, r = song ? rOf(player.bar, barS) : R0, mark = arc ?? (player.next && !player.next.crossed ? player.next : null);
   disc.listen(player.playing || held ? player.ears : null, now / 1000);
   disc.draw(Math.round(w * res), Math.round(h * res), {
     uShift: cam.shift, uCam: cam.pos, uRight: cam.right, uUp: cam.up, uFwd: cam.fwd, uFov: cam.fov, uAng: on ? angle * 0.1 : angle, uAng2: on ? angle : angle * 0.1, uNear: [c, n], uDive0: NEEDLE - angle,
@@ -227,7 +228,7 @@ function frame(now) {
   g.globalAlpha = 1;
 }
 const loop = (now) => { frame(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-window.preview = player; window.step = (n) => { for (let i = 0; i < n; i++) frame(last + 16); }; window.view = () => ({ stage, scale });
+window.preview = player; window.step = (n) => { for (let i = 0; i < n; i++) frame(last + 16); }; window.view = () => ({ stage, ease, res: cv.width / innerWidth });
 /** For checking: rest the page at a scene, or partway to the next. */
 window.go = async (v) => { const i = Math.floor(v), el = sections[i], h = innerHeight, bottom = el.offsetTop + el.offsetHeight; scrollTo({ top: v === i ? el.offsetTop + (i === RIDE ? el.offsetHeight * 0.45 : 0) : bottom - h * 1.1 + (v - i) * h * 0.95, behavior: "instant" }); await new Promise((r) => setTimeout(r, 120)); step(220); return stage; };
 </script>

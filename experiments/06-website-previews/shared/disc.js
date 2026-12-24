@@ -36,18 +36,23 @@ vec3 shade(vec3 p,vec3 c,float a,vec3 rd,float dist,float which){
   vec2 q=p.xz-c.xz; float r=length(q); vec3 v=-rd;
   float px=dist*uFov/uRes.y*2./mix(1.,clamp(-rd.y,.2,1.),1.-uDive);
   vec3 rad=vec3(q.x/r,0.,q.y/r), tan=vec3(-rad.z,0.,rad.x);
-  if(r<.335){
-    float th=atan(q.y,q.x)-a; vec2 u=vec2(cos(th),sin(th))*r/.335*.5+.5;
-    vec3 t=texture(uLabel,vec2(u.x*.5+which*.5,u.y)).rgb; t*=t;
-    if(r<.022) return NIGHT;
-    vec3 l=normalize(vec3(uLight.x,1.4,uLight.y)-p); return t*(.35+.75*max(l.y,0.))*(1.-uDark*.93);
+  float soft=px*.75, paper=1.-smoothstep(.335-soft,.335+soft,r); vec3 lab=vec3(0.);
+  if(paper>0.){
+    float ca=cos(a), sa=sin(a); vec2 u=clamp(vec2(q.x*ca+q.y*sa,q.y*ca-q.x*sa)/.335*.5+.5,.002,.998);
+    // how far one pixel reaches along the label and up it, so letters stay crisp seen from the side
+    vec2 side=normalize(vec2(-v.z,v.x)+1e-5), up=vec2(-side.y,side.x); float one=dist*uFov/uRes.y*2., tall=one/clamp(-rd.y,.12,1.);
+    vec2 gx=vec2(side.x*ca+side.y*sa,side.y*ca-side.x*sa)*one/.67, gy=vec2(up.x*ca+up.y*sa,up.y*ca-up.x*sa)*tall/.67;
+    vec3 t=textureGrad(uLabel,vec2(u.x*.5+which*.5,u.y),gx*vec2(.5,1.),gy*vec2(.5,1.)).rgb; t*=t;
+    vec3 l=normalize(vec3(uLight.x,1.4,uLight.y)-p); lab=mix(NIGHT,t*(.35+.75*max(l.y,0.))*(1.-uDark*.93),smoothstep(.022-soft,.022+soft,r));
+    if(paper>=1.) return lab;
   }
   float e=max(PITCH*.02,px*.6);
   float fade=clamp(PITCH*.55/px,0.,1.);
-  float hx=height(q+vec2(e,0),a)-height(q-vec2(e,0),a), hz=height(q+vec2(0,e),a)-height(q-vec2(0,e),a);
-  vec3 n=normalize(vec3(-hx*fade,2.*e,-hz*fade));
+  float s0=turn(q,a), up1=smoothstep(.12,.92,abs(fract(s0-e/PITCH)-.5)*2.), dn1=smoothstep(.12,.92,abs(fract(s0+e/PITCH)-.5)*2.);
+  float hr=r>R0||r<IN?0.:(up1-dn1)*PITCH*mix(.12,.8,uDive); // the slope runs out from the middle, so two looks do
+  vec3 n=normalize(vec3(-rad.x*hr*fade,2.*e,-rad.z*hr*fade));
   float grooved=smoothstep(IN,IN+.004,r)*smoothstep(R0,R0-.004,r);
-  float song=turn(q,a);
+  float song=s0;
   float bands=.72+.28*sin(floor(song/3.7)*2.4);
   vec3 col=vec3(.0075,.0062,.0048);
   vec3 L[3]; L[0]=normalize(vec3(uLight.x,1.1,uLight.y)-p); L[1]=normalize(vec3(-1.9,.7,-1.6)-p); L[2]=normalize(vec3(2.6,.5,-1.)-p);
@@ -72,7 +77,7 @@ vec3 shade(vec3 p,vec3 c,float a,vec3 rd,float dist,float which){
     float hh=wall(q,a), aw=.016+dist*uFov/uRes.y*2./(PITCH*.42); float ln=abs(fract(hh*7.)-.5)/7.; float band=1.-smoothstep(aw*.5,aw*1.5,ln);
     vec3 ink=mix(RED*1.5,PAPER,smoothstep(.25,.9,hh)); col=col*.55+ink*band*(.28+uBass*.75)*uDive*exp(-f*.055);
     col+=RED*.9*uDive*smoothstep(.88,1.,hh)*exp(-f*.04)*(.3+uBass*.5);}
-  return col;
+  return mix(col,lab,paper);
 }
 void main(){
   vec2 u=(gl_FragCoord.xy*2.-uRes)/uRes.y; u-=uShift*vec2(uRes.x/uRes.y,1.);
@@ -95,7 +100,7 @@ void main(){
         if(!hit) col=NIGHT;
       }
       if(hit){ vec3 s=shade(p,c,a,rd,t,which); float far=exp(-max(0.,t-.02)*mix(0.,3.4,uDive)); 
-        float edge=smoothstep(.985,.978,r); col=mix(col,s,edge*mix(1.,far,uDive)); }
+        float edge=smoothstep(.985,.985-max(.003,t*uFov/uRes.y*2./max(-rd.y,.2)*1.5),r); col=mix(col,s,edge*mix(1.,far,uDive)); }
     } else {
       float d=min(length(p.xz),length(p.xz-vec2(${TWO},0.)))-.985; col*=1.-.7*exp(-d*9.);
       col+=PAPER*.045*exp(-pow((d-.004)/.005,2.))*(1.-uDark*.6);
@@ -118,7 +123,7 @@ const loc = {}; const U = (n) => (loc[n] ??= gl.getUniformLocation(prog, n));
 
 async function labels() {
   await Promise.all([document.fonts.load('800 60px "Shippori Mincho"'), document.fonts.load('600 40px "Archivo Narrow"')]);
-  const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const g = c.getContext("2d");
+  const c = document.createElement("canvas"); c.width = 4096; c.height = 2048; const g = c.getContext("2d"); g.scale(2, 2);
   [["#E8452A", "#0E0C0A", "First demo song   116   8A   "], ["#EEE5D3", "#0E0C0A", "Second demo song   116   8B   "]].forEach(([bg, ink, words], i) => {
     g.fillStyle = bg; g.fillRect(i * 1024, 0, 1024, 1024); g.save(); g.translate(i * 1024 + 512, 512); g.fillStyle = ink;
     g.font = '600 62px "Archivo Narrow"'; g.textAlign = "center";
@@ -128,6 +133,7 @@ async function labels() {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  const fine = gl.getExtension("EXT_texture_filter_anisotropic"); if (fine) gl.texParameteri(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(fine.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
 }
 const wave = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, wave);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
