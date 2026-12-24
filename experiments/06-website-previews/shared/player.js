@@ -9,7 +9,7 @@ export class Player {
   #pos = 0; #t = 0; #last = 0; #uses = new Map(); #want = false; #on = {};
   constructor() {
     this.ready = this.#press(0);
-    this.ready.then(() => this.#press(1));
+    this.both = this.ready.then(() => this.#press(1));
     setInterval(() => this.#plan(), 100);
   }
   on(name, f) { (this.#on[name] ??= []).push(f); return this; }
