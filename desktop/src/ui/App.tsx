@@ -348,7 +348,7 @@ export function App() {
           </>
         ) : null}
         <Arm refs={tt.refs} style={{ left: box.left, top: box.top, width: box.w, height: box.w }} lifted={1 - armOpacity} />
-        <RoadView player={player} up={road && !crossing} />
+        <RoadView player={player} up={road && !crossing} hand={tt.hand} />
         {finger ? <img key={finger.key} className="finger go" src="hand/hand1.webp" alt="" style={fingerStyle} /> : null}
         <button className="heart" onClick={() => player.toggleLike(t)} aria-pressed={!!t && player.liked.has(t.file)} aria-label="Like this song">
           <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">

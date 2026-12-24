@@ -15,6 +15,13 @@ export function beatAt(beats: number[], s: number): number {
   return lo + (s - beats[lo]) / Math.max(0.05, beats[lo + 1] - beats[lo]);
 }
 
+/** Beats the road moves this frame. With the song it rolls on, unjolted by a jump; under the hand it goes wherever the record is turned. */
+export function ride(was: number | null, at: number, held: boolean, on: boolean, dt: number): number {
+  if (was == null) return 0;
+  const by = at - was;
+  return held || (by >= 0 && by <= 1) ? by : on ? dt * 2 : 0;
+}
+
 /** The line just passed and those up to `ahead` beats on, nearest first; `one`: a bar starts there. */
 export function beatLines(downbeats: number[], from: number, ahead: number): { beat: number; one: boolean }[] {
   const out: { beat: number; one: boolean }[] = [];

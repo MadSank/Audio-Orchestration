@@ -314,7 +314,13 @@ export function useTurntable(player: Player, recordBox: RefObject<HTMLDivElement
   /** Where the needle is, 0 at the middle to 1 at the rim, for the light on the groove. */
   const needle = useCallback(() => radiusAt(st.shown, st.total) / 298, [st]);
 
-  return { refs, eject, needle, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
+  /** Where a hand is turning the record to, or null: the road goes there with it. */
+  const hand = useCallback(() => {
+    const tl = st.drag?.moved ? player.timeline() : null;
+    return tl ? { s: secondsAt(tl.barT, st.target), bar: st.target } : null;
+  }, [player, st]);
+
+  return { refs, eject, needle, hand, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
 }
 
 /** The tonearm, the way out before a portal, and the fling itself: fixed, while the record turns. */

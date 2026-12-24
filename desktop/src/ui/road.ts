@@ -4,7 +4,7 @@
  * the horizon; a gate is the next jump or song, reached on its downbeat. The sky is left clear: the
  * record shows through it as the sun.
  */
-import { beatAt, beatLines, fakeBeats, groupAt } from "../core/roadTime";
+import { beatAt, beatLines, fakeBeats, groupAt, ride } from "../core/roadTime";
 import type { Player } from "../audio/player";
 
 type Rgb = [number, number, number];
@@ -29,8 +29,13 @@ const STEP = 0.36, FAR = 15, NEAR = 0.55, COLS = 34, BEAT = 0.9, ROAD = 0.62, WI
 /** Where the horizon is, down the panel. The record sits on it (styles.css, .np.road). */
 export const HORIZON = 0.52;
 
+interface Row { z: number; h: Float32Array }
+
 export class Road {
-  private rows: { z: number; h: Float32Array }[] = [];
+  private rows: Row[] = [];
+  /** Land ridden past and land not reached yet, nearest last: a hand turning the record back finds the same hills. */
+  private behind: Row[] = [];
+  private ahead: Row[] = [];
   private made = 0;
   private dist = 0;
   private lean = 0;
@@ -42,7 +47,8 @@ export class Road {
   look: [Rgb, Rgb, Rgb] = LOOKS[0].map((c) => [...c]) as [Rgb, Rgb, Rgb];
 
   constructor() {
-    for (let z = NEAR; z < FAR; z += STEP) this.rows.push(this.row(z, null));
+    this.rows.push(this.row(NEAR, null));
+    this.travel(0);
   }
 
   private row(z: number, lv: Float32Array | null) {
@@ -56,35 +62,51 @@ export class Road {
     return { z, h };
   }
 
+  land(): readonly Row[] { return this.rows; }
+
+  /** Moves the land towards you by `d`, or away when it's less than 0. */
+  travel(d: number, lv: Float32Array | null = null) {
+    const rows = this.rows, eps = 1e-6;
+    for (const r of rows) r.z -= d;
+    const put = (r: Row | undefined, z: number) => (r ? ((r.z = z), r) : this.row(z, lv));
+    while (rows[0].z > NEAR + eps) rows.unshift(put(this.behind.pop(), rows[0].z - STEP));
+    while (rows[rows.length - 1].z < FAR - eps) rows.push(put(this.ahead.pop(), rows[rows.length - 1].z + STEP));
+    while (rows[0].z < NEAR - STEP - eps) this.behind.push(rows.shift()!);
+    while (rows[rows.length - 2].z >= FAR - eps) this.ahead.push(rows.pop()!);
+    if (this.behind.length > 3000) this.behind.splice(0, 1000);
+    if (this.ahead.length > 3000) this.ahead.splice(0, 1000);
+  }
+
   /** A jump or a new song: speed lines, never a full flash. */
   through() { this.flash = 1; }
 
   /** rise: 0 the land is below the screen, 1 it's all here. Returns the look now, for the sun and the sky. */
-  draw(g: CanvasRenderingContext2D, W: number, H: number, dt: number, o: { player: Player | null; aim: number; rise: number; still: boolean }) {
+  draw(g: CanvasRenderingContext2D, W: number, H: number, dt: number, o: { player: Player | null; aim: number; rise: number; still: boolean; hand?: { s: number; bar: number } | null }) {
     const song = o.player?.road() ?? null;
     const on = !!o.player?.playing && !!song;
     const beats = song ? (song.beats ?? this.fake.beats) : this.fake.beats;
     const downbeats = song ? (song.beats ? song.downbeats : []) : this.fake.downbeats;
-    const at = song ? beatAt(beats, o.player!.position()) : this.dist / BEAT;
+    const at = song ? beatAt(beats, o.hand?.s ?? o.player!.position()) : this.dist / BEAT;
 
     // The land moves by the beats that went by, so it slows with the song; a jump doesn't jolt it.
-    let by = song ? (this.beat == null || song.file !== this.file ? 0 : at - this.beat) : o.still ? 0 : 0.35 * dt;
-    if (by < 0 || by > 1) by = on ? dt * 2 : 0;
+    // Under a hand it goes back and forth with the record.
+    const same = song != null && song.file === this.file, held = !!o.hand;
+    const by = song ? ride(same ? this.beat : null, at, held, on, dt) : o.still ? 0 : 0.35 * dt;
+    if (song && !held && (!same || (this.beat != null && Math.abs(at - this.beat) > 1))) this.behind = [], this.ahead = []; // elsewhere now
     this.beat = song ? at : null;
     this.file = song?.file ?? "";
     this.dist += by * BEAT;
     this.lean = mix(this.lean, o.still ? 0 : o.aim, 1 - Math.exp(-dt * 3));
     this.flash = Math.max(0, this.flash - dt * 1.7);
-    const group = song && song.bar >= 0 ? groupAt(song.sections, song.bar) : null;
+    const bar = o.hand ? Math.floor(o.hand.bar) : (song?.bar ?? -1);
+    const group = song && bar >= 0 ? groupAt(song.sections, bar) : null;
     const want = LOOKS[group == null ? 0 : Math.abs(group) % LOOKS.length];
     this.look = this.look.map((c, i) => c.map((x, k) => mix(x, want[i][k], 1 - Math.exp(-dt * 2.2)))) as [Rgb, Rgb, Rgb];
     const levels = on ? o.player!.levels(12) : null;
     const bass = levels ? clamp(levels[0] * 0.7 + levels[1] * 0.5) : 0;
 
     const rows = this.rows;
-    for (const r of rows) r.z -= by * BEAT;
-    while (rows.length && rows[0].z < NEAR - STEP) rows.shift();
-    while (!rows.length || rows[rows.length - 1].z < FAR) rows.push(this.row((rows[rows.length - 1]?.z ?? NEAR) + STEP, levels));
+    this.travel(by * BEAT, levels);
 
     const line = this.look[2];
     const cx = W / 2, hz = H * HORIZON + (1 - o.rise) * H * 0.6, F = Math.max(H * 0.62, W * 0.4), lean = this.lean;

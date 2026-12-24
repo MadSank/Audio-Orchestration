@@ -105,7 +105,7 @@ export function Shine({ player, needle }: { player?: Player; needle?: () => numb
       for (const i of [0, 1]) light[i] += (aim[i] - light[i]) * 0.08;
       const lv = player?.playing && !still ? player.levels(8) : null;
       bass = Math.max(bass * 0.86, lv ? Math.min(1, lv[0] * 0.7 + lv[1] * 0.5) : 0);
-      const size = Math.min(1100, Math.round(cv.offsetWidth * Math.min(devicePixelRatio, 1.5)));
+      const size = Math.min(1800, Math.round(cv.offsetWidth * Math.min(devicePixelRatio, 2)));
       const n = player?.timeline() ? (at.current?.() ?? 0) : 0;
       const now = [size, light[0].toFixed(3), light[1].toFixed(3), n.toFixed(3), bass.toFixed(2)].join();
       if (now === was) return; // nothing moved: nothing to draw

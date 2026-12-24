@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; }
   100% { opacity: 0; }
 }
 /* The record is the timeline: turned by hand, under a tonearm (Turntable.tsx). */
-.np-record[role="slider"] { cursor: grab; touch-action: none; border-radius: 50%; }
+.np-record[role="slider"] { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 50%; }
 .np-record[role="slider"]:active { cursor: grabbing; }
 .np-record[role="slider"]:focus-visible { outline: 3px solid var(--vermilion); outline-offset: -4px; }
 .arm { position: absolute; overflow: visible; pointer-events: none; }

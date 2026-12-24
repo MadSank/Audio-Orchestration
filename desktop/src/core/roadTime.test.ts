@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beatAt, beatLines, fakeBeats, groupAt } from "./roadTime";
+import { beatAt, beatLines, fakeBeats, groupAt, ride } from "./roadTime";
 
 const waltz = { beats: Array.from({ length: 13 }, (_, i) => 1 + i * 0.5), downbeats: [0, 3, 6, 9, 12] };
 
@@ -33,5 +33,20 @@ describe("the road's beats", () => {
     expect(groupAt(s, 3)).toBe(2);
     expect(groupAt(s, 4)).toBe(0);
     expect(groupAt(s, 40)).toBeNull();
+  });
+});
+
+describe("how far the road moves in a frame", () => {
+  it("follows the song, and a jump doesn't jolt it", () => {
+    expect(ride(10, 10.1, false, true, 0.016)).toBeCloseTo(0.1);
+    expect(ride(10, 42, false, true, 0.016)).toBeCloseTo(0.032);
+    expect(ride(10, 2, false, false, 0.016)).toBe(0);
+  });
+  it("follows the hand both ways, however fast", () => {
+    expect(ride(10, 8.5, true, false, 0.016)).toBeCloseTo(-1.5);
+    expect(ride(10, 14, true, false, 0.016)).toBeCloseTo(4);
+  });
+  it("stands still on the first frame of a song", () => {
+    expect(ride(null, 30, true, true, 0.016)).toBe(0);
   });
 });

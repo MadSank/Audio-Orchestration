@@ -6,12 +6,14 @@ export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /**
  * The road in front of the record. It colours its panel too (--sky, --sun), so the record behind it
- * is the sun of the part of the song playing. `up`: the land is here; else it has sunk out of sight.
+ * is the sun of the part of the song playing. `hand`: where a hand is turning the record to. `up`: the land is here; else it has sunk out of sight.
  */
-export function RoadView({ player, up }: { player: Player | null; up: boolean }) {
+export function RoadView({ player, up, hand }: { player: Player | null; up: boolean; hand?: () => { s: number; bar: number } | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const want = useRef(up);
   want.current = up;
+  const held = useRef(hand);
+  held.current = hand;
   useEffect(() => {
     const cv = ref.current!;
     const panel = cv.parentElement!;
@@ -39,7 +41,7 @@ export function RoadView({ player, up }: { player: Player | null; up: boolean })
       const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)];
       if (cv.width !== w || cv.height !== h) [cv.width, cv.height] = [w, h];
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const [sky, sun] = road.draw(g, W, H, dt, { player, aim, rise: rise * rise * (3 - 2 * rise), still });
+      const [sky, sun] = road.draw(g, W, H, dt, { player, aim, rise: rise * rise * (3 - 2 * rise), still, hand: held.current?.() });
       const colours = rise === 0 ? "gone" : `${css(sky, rise)}|${css(sun)}`;
       if (colours !== drawn) {
         drawn = colours;
