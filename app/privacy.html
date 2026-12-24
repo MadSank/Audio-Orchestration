@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SAICS: privacy</title>
+    <link rel="icon" href="icons/favicon.png" />
+    <style>
+      :root { --wall: #ece8e1; --card: #fbfaf7; --ink: #1b1a18; --ink-dim: #5f5a52; --body: system-ui, -apple-system, "Segoe UI", sans-serif; }
+      html, body { margin: 0; overflow-x: clip; background: var(--wall); color: var(--ink); font-family: var(--body); }
+      main { max-width: 680px; margin: 0 auto; padding: 56px 24px 80px; }
+      article { background: var(--card); border-radius: 18px; padding: 34px 38px; box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.35); }
+      h1 { font-size: 40px; line-height: 1.05; margin: 0 0 18px; overflow-wrap: break-word; min-width: 0; }
+      h2 { font-size: 20px; margin: 30px 0 8px; }
+      p, li { font-size: 17px; line-height: 1.55; color: var(--ink-dim); }
+      strong { color: var(--ink); }
+      a { color: var(--ink); }
+      a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <article>
+        <h1>Privacy</h1>
+        <p>This page covers the SAICS website and the SAICS app for Android. SAICS has no account, no server of its own, no analytics and no ads.</p>
+
+        <h2>Your music, on the website</h2>
+        <p>The browser reads the folder you pick. <strong>Your songs are never uploaded and never changed.</strong> SAICS listens to each song once, on this computer, and keeps what it learned (beats, bars, where a song can loop) in this browser's own storage. Clearing the site's data in your browser removes it.</p>
+
+        <h2>Your music, on your phone</h2>
+        <p>The Android app reads the folder you choose and, if you allow it, the songs in Download, and analyses them on the phone. <strong>Your songs are never uploaded and never changed.</strong> The app also keeps the songs you played, the ones you liked and your settings. All of it stays in the app's own storage, isn't backed up, and goes when you uninstall the app. The "Last ride" list has a Clear button. One thing is kept elsewhere: which songs you marked "Don't loop", and the versions you merged or split, are saved in a small ".saics" folder inside your music folder. That folder stays when you uninstall the app, and you can delete it.</p>
+        <p>The app asks for two permissions, both optional: notifications, for the playback card that keeps headset and helmet buttons working with the screen off, and music and audio, to find songs you download.</p>
+
+        <h2>Lyrics</h2>
+        <p>If "Find lyrics online" is on, SAICS guesses each song's title and artist from its file name and sends <strong>only those two things</strong> to <a href="https://lrclib.net">LRCLIB</a>, for time-synced lyrics.</p>
+        <p>LRCLIB sees your internet address, as with any website. Nothing else about you or your folder is sent. With the option off, nothing leaves your computer or phone. In the Android app it is off until you switch it on, and then looks up each song as you play it. The lyrics are kept on the phone.</p>
+
+        <h2>Gemini features</h2>
+        <p>The Android app has none. On the website, features that use Google's Gemini (such as lyric translation) stay locked unless you add your own Gemini key or sign in with your own Google account. SAICS asks before it sends anything to Gemini, and then sends only the lyrics of the song you chose.</p>
+
+        <h2>Questions</h2>
+        <p><a href="https://github.com/MadSank/Audio-Orchestration/issues">Open an issue on the project's GitHub page</a>.</p>
+        <p><a href="./">Back to SAICS</a></p>
+      </article>
+    </main>
+  </body>
+</html>

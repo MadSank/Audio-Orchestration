@@ -1,0 +1,29 @@
+/* Both pages: the colours, the type, the strip down the side. */
+@font-face { font-family: "Shippori Mincho"; src: url("assets/fonts/ShipporiMincho-ExtraBold.woff2") format("woff2"); font-display: swap; font-weight: 800; }
+@font-face { font-family: "Archivo Narrow"; src: url("assets/fonts/ArchivoNarrow-Regular.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Archivo Narrow"; src: url("assets/fonts/ArchivoNarrow-SemiBold.woff2") format("woff2"); font-display: swap; font-weight: 600; }
+@font-face { font-family: "IBM Plex Mono"; src: url("assets/fonts/IBMPlexMono-Regular.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+:root {
+  --night: #0E0C0A; --vinyl: #16130F; --paper: #EEE5D3; --dim: #CFC5B0; --red: #E8452A; --word: #F26A50;
+  --display: "Shippori Mincho", serif; --body: "Archivo Narrow", sans-serif; --mono: "IBM Plex Mono", monospace;
+  --obi: clamp(40px, 6vw, 84px); --edge: clamp(18px, 5vw, 72px); --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 1.125rem/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+h1, h2, p { margin: 0; }
+h1, h2 { font: 800 clamp(2.6rem, 6.6vw, 6.5rem)/1.02 var(--display); letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: clamp(2.3rem, 5vw, 4.75rem); }
+.say { font-size: clamp(1.1rem, 1.5vw, 1.4rem); color: var(--dim); max-width: 34ch; margin-top: 1rem; }
+.mono { font: 400 0.875rem/1.5 var(--mono); color: var(--dim); }
+button, a { color: inherit; }
+button { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
+.play { width: 84px; height: 84px; border-radius: 50%; background: var(--paper); color: var(--night); display: grid; place-items: center; transition: transform 0.3s var(--ease); }
+.play:hover { transform: scale(1.08); } .play:active { transform: scale(0.95); }
+.play svg { width: 32px; fill: currentColor; }
+.play .pause, .playing .play .go { display: none; } .playing .play .pause { display: block; }
+.word { font: 800 clamp(1.3rem, 2vw, 1.75rem)/1.2 var(--display); color: var(--word); padding: 10px 0; text-decoration: none; transition: color 0.2s; }
+.word:hover { color: var(--paper); }
+.obi { position: fixed; z-index: 20; inset: 0 0 0 auto; width: var(--obi); background: var(--red); color: var(--night); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 22px 0; }
+.obi b { font: 800 clamp(1.6rem, 3.6vw, 3.2rem)/1 var(--display); writing-mode: vertical-rl; }
