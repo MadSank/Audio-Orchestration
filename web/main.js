@@ -1,783 +1,178 @@
-import { CONTEXT_BARS, findJumps, renderSong, SONGS, SR } from "./song.js";
+import { Player } from "./ride/player.js";
+import { wirePlay, PLAY, calm, mix, clamp, smooth } from "./ride/ui.js";
+import { createDisc, rOf, W, PITCH, R0, NEEDLE, TAU, TWO } from "./ride/disc.js";
+import { Road } from "./ride/road.js";
+const $ = (q) => document.querySelector(q);
+const player = new Player(); $(".key.main").innerHTML = PLAY; wirePlay(player);
+const cv = $("#gl"), disc = createDisc(cv), fx = $("#fx"), g = fx.getContext("2d"), rc = $("#road"), rg = rc.getContext("2d"), road = new Road(player);
+const sections = [...document.querySelectorAll("section")], RIDE = 2, JUMP = 3, EARS = 4;
 
-const css = getComputedStyle(document.documentElement);
-const tok = (n) => css.getPropertyValue(n).trim();
-const C = { night: tok("--color-paper"), vinyl: tok("--color-paper-2"), groove: tok("--color-paper-3"), paper: tok("--color-ink"), red: tok("--color-accent") };
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const $ = (s) => document.querySelector(s);
+// ── the camera ───────────────────────────────────────────────────────
+const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
+const lerp3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+let cam = null, size = [1, 1], obi = 84;
+function aimAt(k) { const fwd = unit(sub(k.q, k.p)), right = unit(cross(fwd, [0, 1, 0])); return { pos: k.p, fwd, right, up: cross(right, fwd), fov: k.f, shift: k.s }; }
+function project(p, c = cam) {
+  const d = sub(p, c.pos), z = dot(d, c.fwd); if (z < 0.01) return null;
+  const x = dot(d, c.right) / (z * c.fov) / (size[0] / size[1]) + c.shift[0], y = dot(d, c.up) / (z * c.fov) + c.shift[1];
+  return [(x * 0.5 + 0.5) * size[0], (0.5 - y * 0.5) * size[1], z];
+}
 
-const FADE = 0.03; // the seam: 30 ms, centred on the downbeat
-const BARS_A_TURN = 8; // an eight-bar phrase is one turn, so a repeat sits straight across the grooves
-const NEEDLE = (-14 * Math.PI) / 180;
-const MIN_GAP_BARS = 14; // about the app's 30 s between jumps
-const REUSE_PENALTY = 0.3; // jumps.py: a jump gets less likely each time it's taken
-const TAKE_MIN = 0.6;
-const FIRST_MATCH_BAR = 10; // past the intro, for the buttons that are about jumping
-
-// ── the two songs, pressed in the background ──────────────────────────
-const yieldNow = () => new Promise((r) => setTimeout(r));
-const songs = [];
-let firstReadyResolve;
-const pressed0 = new Promise((res) => {
-  firstReadyResolve = res;
+// ── the hand on the record ───────────────────────────────────────────
+let held = null, idle = 0; const mouse = [0, 0], soft = [0, 0];
+const at = (e) => {
+  if (!cam || stage > 0.35 && stage < 2.7) return null;
+  const x = ((e.clientX / size[0]) * 2 - 1 - cam.shift[0]) * (size[0] / size[1]) * cam.fov, y = (1 - (e.clientY / size[1]) * 2 - cam.shift[1]) * cam.fov;
+  const d = cam.fwd.map((v, i) => v + cam.right[i] * x + cam.up[i] * y); if (d[1] >= 0) return null;
+  const t = -cam.pos[1] / d[1], X = cam.pos[0] + d[0] * t - second * TWO, Z = cam.pos[2] + d[2] * t;
+  return Math.hypot(X, Z) < 0.985 ? Math.atan2(Z, X) : null;
+};
+cv.style.touchAction = "pan-y";
+cv.addEventListener("pointerdown", (e) => {
+  const a = at(e); if (a === null) return;
+  cv.setPointerCapture(e.pointerId); held = { a, t: performance.now(), v: 0 }; document.body.classList.add("held"); player.wake().then(() => held && player.hand(0));
 });
-const pressed = SONGS.reduce(
-  (before, song, i) =>
-    before.then(async () => {
-      const r = await renderSong(song, yieldNow);
-      await yieldNow();
-      songs[i] = { ...r, ...findJumps(r), song, uses: new Map(), layer: null };
-      if (i === 0) firstReady();
-    }),
-  Promise.resolve(),
-);
+addEventListener("pointermove", (e) => {
+  mouse[0] = (e.clientX / innerWidth) * 2 - 1; mouse[1] = (e.clientY / innerHeight) * 2 - 1;
+  const a = e.target === cv || held ? at(e) : null; document.body.classList.toggle("grab", a !== null);
+  if (!held || a === null) return;
+  const d = Math.atan2(Math.sin(a - held.a), Math.cos(a - held.a)), now = performance.now(), dt = Math.max(4, now - held.t) / 1000;
+  held.v = mix(held.v, clamp(-d / dt / W, -9, 9), 0.5); held.a = a; held.t = now; idle += d; player.hand(held.v);
+});
+const drop = () => { if (held) { held = null; player.hand(null); document.body.classList.remove("held"); } }; addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
 
-// ── audio ─────────────────────────────────────────────────────────────
-let ctx = null;
-let master = null;
-let cur = 0; // which song
-let live = null; // {src, gain, at, offset, song}
-let queued = null; // the same, starting later
-let started = false;
-let playing = false;
-let forever = true;
-let want = false; // "jump at the next match"
-let lastJumpBar = 0;
-let jumpsTaken = 0;
-let crossing = false;
-
-function ensureAudio() {
-  if (ctx) return;
-  ctx = new AudioContext({ sampleRate: SR });
-  master = ctx.createGain();
-  // The songs are mono; a short delay on one side gives them some room.
-  const merge = ctx.createChannelMerger(2);
-  const delay = ctx.createDelay(0.05);
-  delay.delayTime.value = 0.011;
-  master.connect(merge, 0, 0);
-  master.connect(delay);
-  delay.connect(merge, 0, 1);
-  merge.connect(ctx.destination);
+// ── the helmet's three buttons ───────────────────────────────────────
+const say = (t) => { const s = document.createElement("span"); s.textContent = t; $("#did").replaceChildren(s); clearTimeout(say.t); say.t = setTimeout(() => $("#did").replaceChildren(), 3500); };
+const start = async (bar) => { if (player.playing) return false; await player.toggle(true); if (player.bar < bar) player.seek(bar); return true; };
+const SPEEDS = [[1, "Normal speed"], [1.18, "Faster"], [0.84, "Slower"]]; let pace = 0, shuffled = false, presses = 0, timer = 0, which = "";
+const DO = {
+  play: [() => { player.toggle(); say(player.playing ? "Riding" : "Paused"); }, () => { player.vinyl(!player.isVinyl); say(player.isVinyl ? "Vinyl on" : "Vinyl off"); }, () => say("Next station")],
+  next: [() => say(player.cross() ? "Into the next song" : "Still pressing the next song"), () => { const o = 1 - player.song; if (player.songs[o]) { player.seek(8, o); goal = o; flash = 1; say("A new song, now"); } else say("Still pressing the next song"); }, () => { pace = (pace + 1) % 3; player.setSpeed(SPEEDS[pace][0]); say(SPEEDS[pace][1]); }],
+  prev: [() => { player.seek(0); say("From the top"); }, () => { player.forever = !player.forever; say(player.forever ? "Forever on" : "Forever off"); }, () => { shuffled = !shuffled; say(shuffled ? "Shuffle on" : "Shuffle off"); }],
+};
+async function press(key) {
+  if (key !== which) presses = 0; which = key; presses = Math.min(3, presses + 1); clearTimeout(timer);
+  const b = $(`[data-key=${key}]`); b.classList.add("down"); setTimeout(() => b.classList.remove("down"), 110);
+  await player.wake(); clearTimeout(timer);
+  timer = setTimeout(async () => { const n = presses; presses = 0; if (!(key === "play" && n === 1)) await start(7); DO[key][n - 1](); }, 380);
 }
+for (const b of document.querySelectorAll(".key")) b.addEventListener("click", () => press(b.dataset.key));
 
-function bufferOf(i) {
-  const s = songs[i];
-  if (!s.buffer) {
-    s.buffer = ctx.createBuffer(1, s.samples.length, SR);
-    s.buffer.copyToChannel(s.samples, 0);
-  }
-  return s.buffer;
-}
-
-function startAt(i, when, offset, fade) {
-  const src = ctx.createBufferSource();
-  src.buffer = bufferOf(i);
-  const gain = ctx.createGain();
-  src.connect(gain).connect(master);
-  gain.gain.setValueAtTime(fade ? 0 : 1, when - fade / 2);
-  if (fade) gain.gain.linearRampToValueAtTime(1, when + fade / 2);
-  src.start(Math.max(ctx.currentTime, when - fade / 2), Math.max(0, offset - fade / 2));
-  return { src, gain, at: when, offset, song: i };
-}
-
-/** Everything that moves the music goes through here: a seam at `when`, into `offset` of song `i`. */
-function seam(i, when, offset, fade = FADE) {
-  const old = live;
-  if (fade) {
-    old.gain.gain.setValueAtTime(1, when - fade / 2);
-    old.gain.gain.linearRampToValueAtTime(0, when + fade / 2);
-  } else {
-    old.gain.gain.setValueAtTime(0, when);
-  }
-  old.src.stop(when + fade + 0.05);
-  queued = startAt(i, when, offset, fade);
-}
-
-const posS = () => (live ? Math.max(0, live.offset + (ctx.currentTime - live.at)) : 0);
-
-function promote() {
-  if (queued && ctx.currentTime >= queued.at) {
-    const was = live.song;
-    live = queued;
-    queued = null;
-    cur = live.song;
-    if (was !== cur) lastJumpBar = live.offset / songs[cur].barS;
-    updateObi();
-  }
-}
-
-async function toggle(fromBar = 0) {
-  ensureAudio();
-  if (!started) {
-    if (!songs[0]) {
-      status("Pressing the demo song. It starts as soon as it's done.");
-      playing = true;
-      paintPlaying();
-      await pressed0;
-    }
-    await ctx.resume();
-    started = true;
-    live = startAt(0, ctx.currentTime + 0.05, (typeof fromBar === "number" ? fromBar : 0) * songs[0].barS, 0);
-    lastJumpBar = typeof fromBar === "number" ? fromBar : 0;
-    playing = true;
-  } else {
-    // The state flips first: waking the audio can take a moment, and a press mustn't wait on it.
-    playing = !playing;
-    paintPlaying();
-    status();
-    if (playing) await ctx.resume();
-    else {
-      // Long enough for a helmet button's beep to finish, and a quick press of play cancels it.
-      setTimeout(() => {
-        if (!playing) ctx.suspend();
-      }, 110);
-    }
-    return;
-  }
-  paintPlaying();
-  status();
-}
-
-function paintPlaying() {
-  document.body.classList.toggle("playing", playing);
-  document.querySelectorAll("[data-toggle]").forEach((b) => b.setAttribute("aria-label", playing ? "Pause the demo song" : "Play the demo song"));
-}
-
-function status(text) {
-  const n = jumpsTaken === 1 ? "1 jump" : `${jumpsTaken} jumps`;
-  const line = text ?? `${songs[cur].song.name}, ${forever ? "Forever" : "plays once"}, ${n}`;
-  document.querySelectorAll("[data-status]").forEach((el) => {
-    el.textContent = line;
-  });
-}
-
-function firstReady() {
-  firstReadyResolve();
-  sizeDeck();
-  paintMatrix();
-  status(`${songs[0].song.name} is ready. Press play.`);
-  updatePair();
-}
-
-// Forever: as a bar approaches, decide whether its downbeat is the moment to jump.
-function eligible(s, to) {
-  const n = s.names[to];
-  return n !== "intro" && n !== "outro";
-}
-
-function pick(s, bar) {
-  const best = s.jumps[bar]
-    .filter((j) => eligible(s, j.to))
-    .map((j) => ({ ...j, value: j.score - REUSE_PENALTY * (s.uses.get(`${bar}>${j.to}`) ?? 0) }))
-    .sort((a, b) => b.value - a.value)[0];
-  return best;
-}
-
-function plan() {
-  if (!started || !playing || !songs[cur]) return;
-  promote();
-  if (queued) return;
-  const s = songs[cur];
-  const barNow = posS() / s.barS;
-  const next = Math.ceil(barNow + 0.01);
-  const until = (next - barNow) * s.barS;
-  if (until > 1.8) return;
-
-  if (next >= s.bars) {
-    // Forever off: the song just ends, and the record stops.
-    if (posS() > s.bars * s.barS + 1) restart(false);
-    return;
-  }
-  if (crossing) return;
-
-  if (!forever && !want) return;
-  const lastChance = next >= s.bars - 12;
-  const due = next - lastJumpBar >= MIN_GAP_BARS || want || lastChance;
-  if (!due || !eligible(s, next)) return;
-  const j = pick(s, next);
-  if (!j || (j.value < TAKE_MIN && !want && !lastChance)) return;
-
-  const when = ctx.currentTime + until;
-  const key = `${next}>${j.to}`;
-  s.uses.set(key, (s.uses.get(key) ?? 0) + 1);
-  seam(cur, when, j.to * s.barS);
-  want = false;
-  lastJumpBar = j.to;
-  jumpsTaken++;
-  playFinger(until, next, j.to);
-  setTimeout(() => status(), until * 1000 + 50);
-}
-
-function restart(play = true) {
-  if (!started) return;
-  if (live) live.src.stop();
-  if (queued) queued.src.stop();
-  queued = null;
-  cur = 0;
-  lastJumpBar = 0;
-  live = startAt(0, ctx.currentTime + 0.05, 0, 0);
-  if (!play) {
-    ctx.suspend();
-    playing = false;
-    paintPlaying();
-  }
-  updateObi();
-}
-
-async function jumpGood() {
-  if (!playing) await toggle(FIRST_MATCH_BAR);
-  want = true;
-  status("Waiting for the next match");
-}
-
-async function jumpBad() {
-  if (!playing) await toggle(FIRST_MATCH_BAR);
-  if (queued) return;
-  const s = songs[cur];
-  const bar = Math.floor(posS() / s.barS);
-  // A place that doesn't match, deliberately off the beat, with no overlap.
-  let to = (bar + 27) % (s.bars - 10);
-  while (s.names[to] === s.names[bar] || s.names[to] === "intro") to = (to + 3) % (s.bars - 10);
-  seam(cur, ctx.currentTime + 0.04, (to + 0.37) * s.barS, 0);
-  lastJumpBar = to;
-  status("That was a bad jump. The next one is a real match.");
-  want = false;
-  setTimeout(() => {
-    want = playing;
-  }, 3500);
-}
-
-async function cross() {
-  if (!songs[1]) {
-    status("Still pressing the second song. Try again in a moment.");
-    await pressed;
-  }
-  if (!playing) await toggle();
-  if (queued || crossing) return;
-  crossing = true;
-  const s = songs[cur];
-  const other = 1 - cur;
-  const o = songs[other];
-  const barNow = posS() / s.barS;
-  // On an even bar, so the chords move at the same moment on both sides.
-  let next = Math.ceil(barNow + 0.2);
-  if (next % 2) next++;
-  if (next >= s.bars) next = s.bars - 2;
-  const name = s.names[next].startsWith("chorus") ? "chorus" : "verse";
-  let to = o.names.indexOf(name);
-  to += next % 8;
-  const when = ctx.currentTime + (next - barNow) * s.barS;
-  seam(other, when, to * o.barS);
-  crossOnStage(other, (when - ctx.currentTime) * 1000);
-  setTimeout(() => {
-    crossing = false;
-    promote();
-    status();
-  }, (when - ctx.currentTime) * 1000 + 250);
-}
-
-function updateObi() {
-  if (songs[cur]) $("#obi-key").textContent = songs[cur].song.key;
-}
-
-// ── drawing the record ────────────────────────────────────────────────
-const canvas = $("#record");
-const g = canvas.getContext("2d");
-const deck = $("#deck");
-let W = 0;
-let H = 0;
-let dpr = 1;
-let geo = { cx: 0, cy: 0, R: 0 };
-let rotExtra = 0; // an eased correction when a jump isn't straight across
-let shownR = null;
-let mode = "hero";
-
-function sizeDeck() {
-  const box = deck.getBoundingClientRect();
-  W = box.width;
-  H = box.height;
-  dpr = Math.min(2, devicePixelRatio || 1);
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  const wide = W > 680;
-  geo = wide
-    ? { cx: W * 0.31, cy: H * 0.3, R: Math.min(H * 0.68, W * 0.5) }
-    : { cx: W * 0.36, cy: H * 0.5, R: Math.max(W * 0.62, H * 0.58) };
-  songs.forEach((s) => s && (s.layer = null));
-}
-
-const rOf = (s, p) => geo.R * (0.97 - (0.97 - 0.34) * (p / s.bars));
-const thOf = (p) => (-2 * Math.PI * p) / BARS_A_TURN;
-
-function buildLayer(s) {
-  const size = Math.min(2048, Math.ceil(geo.R * 2 * dpr));
-  const k = size / (geo.R * 2);
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const x = c.getContext("2d");
-  x.scale(k, k);
-  x.translate(geo.R, geo.R);
-  const R = geo.R;
-  x.fillStyle = C.vinyl;
-  x.beginPath();
-  x.arc(0, 0, R, 0, Math.PI * 2);
-  x.fill();
-  // The two soft bands of light from the app's record.
-  x.fillStyle = C.paper;
-  x.globalAlpha = 0.045;
-  for (const a of [-2.2, 0.94]) {
-    x.beginPath();
-    x.moveTo(0, 0);
-    x.arc(0, 0, R, a, a + 1.05);
-    x.closePath();
-    x.fill();
-  }
-  x.globalAlpha = 1;
-  // One groove, spiralling in, the whole song.
-  x.strokeStyle = C.groove;
-  x.lineWidth = 1.25;
-  x.beginPath();
-  for (let p = 0; p <= s.bars; p += 0.1) {
-    const r = rOf(s, p);
-    const th = thOf(p);
-    x.lineTo(r * Math.cos(th), r * Math.sin(th));
-  }
-  x.stroke();
-  const lr = R * 0.27;
-  x.fillStyle = s === songs[0] ? C.red : C.paper;
-  x.beginPath();
-  x.arc(0, 0, lr, 0, Math.PI * 2);
-  x.fill();
-  x.fillStyle = C.night;
-  x.beginPath();
-  x.arc(0, 0, lr * 0.09, 0, Math.PI * 2);
-  x.fill();
-  // The label's text runs round the edge of it.
-  const text = `${s.song.name}  ${s.song.bpm}  ${s.song.key}  ${s.song.name}  ${s.song.bpm}  ${s.song.key}  `;
-  x.font = `600 ${Math.max(12, lr * 0.15)}px "Archivo Narrow", sans-serif`;
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  const step = (Math.PI * 2) / text.length;
-  [...text].forEach((ch, i) => {
-    x.save();
-    x.rotate(i * step);
-    x.translate(0, -lr * 0.78);
-    x.fillText(ch, 0, 0);
-    x.restore();
-  });
-  s.layer = c;
-}
-
-function pathBar(s, rot, from, to) {
-  g.beginPath();
-  const n = Math.max(2, Math.ceil((to - from) * 14));
-  for (let i = 0; i <= n; i++) {
-    const p = from + ((to - from) * i) / n;
-    const r = rOf(s, p);
-    const a = thOf(p) + rot;
-    g.lineTo(geo.cx + r * Math.cos(a), geo.cy + r * Math.sin(a));
-  }
-}
-
-let played = [new Set(), new Set()];
-const handState = { until: 0, from: 0, to: 0 };
-
-function focusBar(s, p) {
-  // The bar these views talk about: here, or the next one with a jump.
-  const b = Math.floor(p);
-  for (let i = 0; i < s.bars; i++) {
-    const q = (b + i) % s.bars;
-    if (s.jumps[q].some((j) => eligible(s, j.to)) && eligible(s, q)) return q;
-  }
-  return b;
-}
-
-function frame() {
-  requestAnimationFrame(frame);
-  if (!W || !songs[cur]) return;
-  if (started && ctx) promote();
-  const s = songs[cur];
-  if (!s.layer) buildLayer(s);
-  const p = posS() / s.barS;
-  const target = NEEDLE - thOf(p);
-  const rot = calm ? 0 : target + rotExtra;
-  rotExtra *= 0.86;
-
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = C.night;
-  g.fillRect(0, 0, W, H);
-  g.save();
-  g.translate(geo.cx, geo.cy);
-  g.rotate(rot);
-  g.drawImage(s.layer, -geo.R, -geo.R, geo.R * 2, geo.R * 2);
-  g.restore();
-
-  const bar = Math.floor(p);
-  const set = played[cur];
-  if (started) set.add(bar);
-
-  // Where it has been.
-  g.strokeStyle = C.paper;
-  g.globalAlpha = 0.34;
-  g.lineWidth = 1.5;
-  for (const b of set) {
-    pathBar(s, rot, b, b === bar ? p : b + 1);
-    g.stroke();
-  }
-  g.globalAlpha = 1;
-
-  const f = focusBar(s, started ? p : 24);
-  const j = pick(s, f);
-
-  if (mode === "beats") {
-    g.strokeStyle = C.paper;
-    for (let q = 0; q < s.bars; q += 0.25) {
-      const down = q % 1 === 0;
-      const r = rOf(s, q);
-      const a = thOf(q) + rot;
-      const t = down ? geo.R * 0.022 : geo.R * 0.009;
-      g.globalAlpha = down ? 0.95 : 0.42;
-      g.lineWidth = down ? 2 : 1;
-      g.beginPath();
-      g.moveTo(geo.cx + (r - t) * Math.cos(a), geo.cy + (r - t) * Math.sin(a));
-      g.lineTo(geo.cx + (r + t) * Math.cos(a), geo.cy + (r + t) * Math.sin(a));
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-  }
-  if ((mode === "compare" || mode === "jump") && j) {
-    g.lineWidth = 3;
-    g.strokeStyle = C.paper;
-    pathBar(s, rot, f, f + 1);
-    g.stroke();
-    g.strokeStyle = C.red;
-    for (const m of s.jumps[f].filter((x) => eligible(s, x.to)).slice(0, 3)) {
-      pathBar(s, rot, m.to, m.to + 1);
-      g.stroke();
-    }
-  }
-  if (mode === "context" && j) {
-    g.lineWidth = 3;
-    g.strokeStyle = C.paper;
-    pathBar(s, rot, f - CONTEXT_BARS, f + CONTEXT_BARS);
-    g.stroke();
-    g.strokeStyle = C.red;
-    pathBar(s, rot, j.to - CONTEXT_BARS, j.to + CONTEXT_BARS);
-    g.stroke();
-  }
-
-  // The needle's place, eased a little across the grooves when the song jumps.
-  const r = rOf(s, p);
-  shownR = shownR === null || calm ? r : shownR + (r - shownR) * 0.2;
-  const na = calm ? thOf(p) : NEEDLE;
-  const nx = geo.cx + shownR * Math.cos(na);
-  const ny = geo.cy + shownR * Math.sin(na);
-  g.fillStyle = C.red;
-  g.beginPath();
-  g.arc(nx, ny, Math.max(5, geo.R * 0.012), 0, Math.PI * 2);
-  g.fill();
-
-  driveFinger(nx, ny, s);
-
-  if (bar !== frame.bar) {
-    frame.bar = bar;
-    $("#obi-bar").textContent = `bar ${bar + 1}`;
-    updatePair();
-  }
-}
-
-// ── the pencil finger ─────────────────────────────────────────────────
+// ── what happens ─────────────────────────────────────────────────────
 const finger = $("#finger");
-const FRAMES = [0, 1, 2].map((i) => `assets/hand/hand${i}.webp`);
-const GRIPS = [0, 1, 2].map((i) => `assets/hand/grip${i}.webp`);
-[...FRAMES, ...GRIPS].forEach((u) => {
-  new Image().src = u;
+let stage = 0, shock = 9, arc = null, second = 0, goal = 0, heard = null, last = performance.now(), angle = 0, sparks = [], beat = 0, flash = 0;
+player.ready.then(() => { $("#status").textContent = "Ready. Press play, or grab the record."; });
+player.on("state", () => { $("#status").textContent = player.playing ? "Playing. Now scroll." : "Paused"; });
+player.on("jump", (j) => {
+  heard = performance.now(); shock = 0; flash = 1; if (j.crossed) { goal = j.song; return; }
+  arc = { ...j, t: 0 }; if (Math.abs(stage - RIDE) < 0.5) say(player.jumps === 1 ? "That was a jump" : `Jump ${player.jumps}`);
+  if (stage > 2.6 && stage < EARS - 0.4 && !calm) { const r = rOf(j.toBar, player.songs[j.song].barS), p = [Math.cos(NEEDLE) * r + second * TWO, 0, Math.sin(NEEDLE) * r];
+    for (let i = 0; i < 90; i++) { const a = Math.random() * TAU, v = 0.15 + Math.random() * 0.8; sparks.push({ p: [...p], v: [Math.cos(a) * v, 0.4 + Math.random() * 1.1, Math.sin(a) * v], l: 1 }); } }
 });
-const TWOS = 1000 / 12; // hand-drawn motion moves on twos
-const ARRIVE = 1000;
-const LEAVE = 650;
-let fingerRun = null;
+$("#jump").onclick = async () => { await start(10); if (player.section === "intro") player.seek(10); /* nothing matches in the intro */ player.forever = true; player.jumpSoon(); };
+let crossing = false;
+$("#over").onclick = async () => { // the second song may still be on its way: then it crosses as soon as it's here
+  if (crossing) return; crossing = true; const b = $("#over"), words = b.textContent;
+  await start(10); if (!player.songs[1]) { b.textContent = "Pressing the other record"; await player.both; b.textContent = words; }
+  crossing = false; if (player.playing) player.cross();
+};
+$("#guess").onclick = async () => {
+  const tell = (t) => { $("#said").textContent = t; };
+  if (await start(16)) { heard = null; return tell("Listening. There’s one coming."); }
+  if (!heard) return tell("Not yet. It’s still on the same stretch.");
+  const s = (performance.now() - heard) / 1000; heard = null;
+  tell(s < 0.6 ? `${s.toFixed(1)} s. Sharp ears.` : s < 2.5 ? `Yes, ${s.toFixed(1)} s ago.` : `It jumped ${s.toFixed(1)} s ago, and you missed it.`);
+};
 
-function playFinger(untilS, from, to) {
-  if (calm) return;
-  const s = songs[cur];
-  fingerRun = {
-    t0: performance.now(),
-    arrive: Math.min(ARRIVE, untilS * 1000 - 100),
-    seam: untilS * 1000,
-    fromR: rOf(s, from),
-    toR: rOf(s, to),
-  };
-  finger.hidden = false;
-}
+// ── every frame ──────────────────────────────────────────────────────
+let ease = 1, slow = 0, settled = 12000, wasEars = false;
+const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } };
+function frame(now) {
+  const gap = now - last, dt = clamp(gap / 1000, 0, 0.05); last = now;
+  // as sharp as the screen, a little less while a slow computer can't keep up, and back again once it can
+  if (gap < 60) slow = mix(slow, gap, 0.05); if (now > settled + 3000) { if (slow > 28 && ease > 0.85) { ease *= 0.9; settled = now; slow = 16; } else if (slow < 17.5 && ease < 1 && now > settled + 9000) { ease = Math.min(1, ease / 0.9); settled = now; } }
+  const w = innerWidth, h = innerHeight, small = w < 700; size = [w, h]; obi = $(".obi").offsetWidth;
 
-function driveFinger(nx, ny, s) {
-  if (!fingerRun) return;
-  const now = performance.now();
-  const t = Math.floor((now - fingerRun.t0) / TWOS) * TWOS;
-  const width = Math.max(220, H * 0.56);
-  const scale = width / 537;
-  // The tip of the finger, measured on the drawing; the arm runs away towards the right-hand edge.
-  const tipX = 0.116 * 537 * scale;
-  const tipY = 0.03 * 1125 * scale;
-  const armA = (-52 * Math.PI) / 180;
-  const dirX = Math.cos(armA + 1.26);
-  const dirY = Math.sin(armA + 1.26);
-  const away = Math.max(W, H) * 0.9;
-  let dist = 0;
-  const { arrive, seam: atSeam } = fingerRun;
-  const dragStart = atSeam - 280;
-  const leaveStart = atSeam + 260;
-  if (t < arrive) {
-    const x = 1 - t / arrive;
-    dist = away * x * x;
-  } else if (t > leaveStart) {
-    const x = (t - leaveStart) / LEAVE;
-    dist = away * x * x;
-    if (x >= 1) {
-      fingerRun = null;
-      finger.hidden = true;
-      return;
-    }
-  }
-  // Before the seam the finger rests where the needle is; through the seam it pushes it across.
-  let radius = fingerRun.fromR;
-  if (t >= dragStart) radius = fingerRun.fromR + (fingerRun.toR - fingerRun.fromR) * Math.min(1, (t - dragStart) / (leaveStart - dragStart));
-  const x = geo.cx + radius * Math.cos(NEEDLE) + dirX * dist;
-  const y = geo.cy + radius * Math.sin(NEEDLE) + dirY * dist;
-  const c = Math.cos(armA);
-  const sn = Math.sin(armA);
-  finger.style.width = `${width}px`;
-  finger.style.height = "auto";
-  finger.style.transform = `translate(${x - (tipX * c - tipY * sn)}px, ${y - (tipX * sn + tipY * c)}px) rotate(${armA}rad)`;
-  const fr = Math.floor(t / (TWOS * 2)) % 3;
-  if (finger.dataset.f !== String(fr)) {
-    finger.dataset.f = String(fr);
-    finger.src = FRAMES[fr];
-  }
-}
+  // where on the page: whole numbers are scenes at rest, the rest is on the way
+  let s = 0, hold = 0;
+  sections.forEach((el, i) => { const r = el.getBoundingClientRect(); if (r.top < h * 0.15 && i < sections.length - 1) s = i + clamp((h * 1.1 - r.bottom) / (h * 0.95)); if (i === RIDE) hold = clamp(-r.top / (r.height - h * 1.1)); });
+  stage = calm ? Math.round(s) : mix(stage, s, 1 - Math.exp(-dt * 6));
+  const ridden = smooth(0.18, 0.4, hold);
+  sections.forEach((el, i) => { const o = (i ? smooth(i - 0.3, i - 0.03, s) : 1) * (1 - smooth(i + 0.03, i + 0.3, s)) * (i === RIDE ? 1 - ridden : 1); el.firstElementChild.style.setProperty("--o", o); el.firstElementChild.toggleAttribute("data-off", o < 0.02); });
+  $("#bars").classList.toggle("here", s > RIDE - 0.12 && s < RIDE + 0.12);
+  const inEars = Math.abs(s - EARS) < 0.45; if (inEars && !wasEars) heard = null; wasEars = inEars;
+  $("#bar").textContent = `bar ${Math.floor(player.bar) + 1}`; $("#bar").classList.toggle("shy", inEars); // it would give the jump away
 
-// ── the map of the song ───────────────────────────────────────────────
-function paintMatrix() {
-  const s = songs[0];
-  const m = $("#matrix");
-  m.width = m.height = s.bars;
-  const x = m.getContext("2d");
-  const img = x.createImageData(s.bars, s.bars);
-  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const [a, b] = [rgb(C.vinyl), rgb(C.paper)];
-  for (let i = 0; i < s.bars; i++) {
-    for (let j = 0; j < s.bars; j++) {
-      const v = i === j ? 1 : Math.min(1, s.lines[i][j] * 3.5);
-      const o = (i * s.bars + j) * 4;
-      for (let c = 0; c < 3; c++) img.data[o + c] = a[c] + (b[c] - a[c]) * v;
-      img.data[o + 3] = 255;
-    }
-  }
-  x.putImageData(img, 0, 0);
-}
+  const dive = stage < 1.9 ? smooth(0.35, 0.95, stage) : 0, dark = smooth(EARS - 0.5, EARS, stage) * (1 - smooth(EARS + 0.1, EARS + 0.6, stage));
+  second = mix(second, goal, 1 - Math.exp(-dt * 2.6)); if (Math.abs(second - goal) < 0.0005) second = goal;
+  const song = player.songs[player.song], barS = song?.barS ?? 2.07, lv = player.levels(8); beat = Math.max(beat * 0.88, lv[0] * 0.7 + lv[1] * 0.5);
+  angle -= ((held ? 0 : player.rate) * W * mix(1, 0.022, smooth(0, 0.4, dive)) + (player.playing || held ? 0 : 0.05)) * dt; angle += idle; idle = 0;
+  if (arc) { arc.t += dt; if (arc.t < 0.5 && !dive && !calm) angle += (arc.toBar < arc.fromBar ? 5 : -5) * Math.sin(arc.t * TAU) * dt; if (arc.t > 1.6) arc = null; }
+  shock += dt * 0.9; flash = Math.max(0, flash - dt * 1.7); soft[0] = mix(soft[0], mouse[0], 0.06); soft[1] = mix(soft[1], mouse[1], 0.06);
 
-function updatePair() {
-  const s = songs[cur];
-  if (!s) return;
-  const f = focusBar(s, started ? posS() / s.barS : 24);
-  const j = pick(s, f);
-  if (j) $("#pair").textContent = `Bars ${f + 1} and ${j.to + 1} match, ${j.score.toFixed(2)} out of 1`;
-}
+  if (Math.abs(stage - JUMP) > 0.4) finger.style.visibility = "hidden";
 
-// ── the sections that play along ──────────────────────────────────────
-const watcher = new IntersectionObserver(
-  (entries) => {
-    for (const e of entries) if (e.isIntersecting) mode = e.target.dataset.mode ?? "hero";
-  },
-  { rootMargin: "-45% 0px -45% 0px" },
-);
-document.querySelectorAll(".step, .hero").forEach((n) => watcher.observe(n));
-
-const HANDS_UP_MS = 450; // matches .grip's transition
-const SLIDE_MS = 1500; // matches .slide's transition
-let gripTimer = 0;
-let stageTimers = [];
-
-/** The hands come up from below, carry the records across around the seam, and drop away. */
-function crossOnStage(at, untilSeamMs) {
-  const stage = $("#stage");
-  stageTimers.forEach(clearTimeout);
-  stage.classList.add("holding");
-  animateGrips();
-  const slideAt = Math.max(HANDS_UP_MS, untilSeamMs - SLIDE_MS / 2);
-  stageTimers = [
-    setTimeout(() => {
-      stage.dataset.at = String(at);
-    }, slideAt),
-    setTimeout(() => stage.classList.remove("holding"), slideAt + SLIDE_MS + 150),
-    setTimeout(() => clearInterval(gripTimer), slideAt + SLIDE_MS + 150 + HANDS_UP_MS),
+  // ── the record's camera ──
+  const x2 = second * TWO, mx = calm ? 0 : soft[0], my = calm ? 0 : soft[1], c = Math.cos(NEEDLE), n = Math.sin(NEEDLE), left = -obi / w;
+  const deep = R0 - PITCH * (Math.round((R0 - 0.7) / PITCH) + 0.5) - PITCH * (((-angle + NEEDLE) / TAU) % 1);
+  const bottom = [c * deep + (stage < 1.9 ? x2 : 0), -PITCH * 0.22, n * deep];
+  const keys = [
+    { p: [x2 + mx * 0.35, 1.05 - my * 0.2, 1.45], q: [x2, 0, 0.05], f: 0.62, s: small ? [left, 0.42] : [0.3, 0.12] },
+    { p: bottom, q: [bottom[0] - n * 0.05 + mx * 0.003, bottom[1] + PITCH * 0.1, bottom[2] + c * 0.05], f: 0.95, s: [left, small ? -0.1 : 0] },
+    { p: [x2, 2.6, 0.2], q: [x2, 0, 0], f: small ? 1.05 : 0.6, s: [left, small ? 0.2 : 0.06] },
+    { p: [x2 + mx * 0.3, 1.95, 1.15 + my * 0.1], q: [x2, 0, 0], f: small ? 0.78 : 0.6, s: small ? [left, 0.36] : [0.24, -0.04] },
+    { p: [x2 + 0.9 + mx * 0.2, 0.34, 1.25], q: [x2, 0, 0], f: 0.62, s: small ? [left, 0.4] : [0.3, 0] },
+    { p: [x2 * 0.8 + 0.5 + mx * 0.2, small ? 3.4 : 2.1, small ? 5.2 : 3], q: [x2 * (small ? 0.45 : 0.8) + (small ? 0.75 : 0.5), 0, 0], f: 0.62, s: small ? [left, -0.1] : [left, -0.28] },
+    { p: [x2 - 0.25 + mx * 0.25, 0.75, 1.15 - my * 0.1], q: [x2, 0, -0.1], f: 0.62, s: small ? [left, 0.4] : [0.36, 0.1] },
   ];
-}
+  const i = Math.min(keys.length - 2, Math.floor(stage)), f = stage - i, A = keys[i], B = keys[i + 1]; let k;
+  if (i === 0) { const t = smooth(0, 1, f); k = { p: lerp3(B.p, A.p, (1 - t) ** 2.6), q: lerp3(A.q, B.q, 1 - (1 - t) ** 2.2), f: mix(A.f, B.f, t), s: A.s.map((v, j) => mix(v, B.s[j], t)) }; }
+  else if (i === 1) k = A; // the road takes over from here
+  else { const t = i === RIDE ? smooth(0.55, 1, f) : smooth(0, 1, f); k = { p: lerp3(A.p, B.p, t), q: lerp3(A.q, B.q, t), f: mix(A.f, B.f, t), s: A.s.map((v, j) => mix(v, B.s[j], t)) }; }
+  cam = aimAt(k);
 
-function animateGrips() {
-  if (calm) return;
-  const grips = document.querySelectorAll(".grip");
-  let i = 0;
-  clearInterval(gripTimer);
-  gripTimer = setInterval(() => {
-    i++;
-    grips.forEach((g2, k) => {
-      g2.src = GRIPS[(i + k) % 3];
-    });
-  }, TWOS * 2);
-}
-
-// ── rings: the versions ───────────────────────────────────────────────
-const RINGS = [
-  ["Original", "#2C261E", "The file as it is, levelled to -14 LUFS like everything else."],
-  ["Vinyl", "#3A281D", "Band-passed and warmed, with hiss, pops and a slow wow. The owner picked it blind."],
-  ["Slowed + reverb", "#272139", "0.8 times the speed, in a large reverb."],
-  ["Nightcore", "#25303F", "1.3 times the speed, so the pitch rises with it, and a little extra top."],
-  ["Sped up", "#23312A", "Faster and higher."],
-];
-function buildRings() {
-  const host = $("#rings");
-  const size = 560;
-  const c = size / 2;
-  const band = 42;
-  const outer = 262;
-  let on = 1;
-  const svgNS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
-  svg.setAttribute("role", "group");
-  svg.setAttribute("aria-label", "Versions of one song, each a ring of a record");
-  const el = (n, a, parent = svg) => {
-    const e = document.createElementNS(svgNS, n);
-    Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v));
-    parent.appendChild(e);
-    return e;
-  };
-  el("circle", { cx: c, cy: c, r: c - 2, fill: C.vinyl });
-  const paints = [];
-  RINGS.forEach(([name, tone, note], i) => {
-    const r = outer - i * band;
-    const ring = el("circle", { cx: c, cy: c, r, class: "ring", "stroke-width": band - 4, stroke: tone, tabindex: 0, role: "button", "aria-label": name });
-    const id = `ring-path-${i}`;
-    const tr = r - 6;
-    el("path", { id, d: `M${c - tr} ${c} A${tr} ${tr} 0 0 1 ${c + tr} ${c}`, fill: "none" });
-    const text = el("text", { "text-anchor": "middle" });
-    const tp = el("textPath", { href: `#${id}`, startOffset: "50%" }, text);
-    tp.textContent = name;
-    const choose = () => {
-      on = i;
-      paint();
-    };
-    ring.addEventListener("click", choose);
-    ring.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        choose();
-      }
-    });
-    paints.push({ ring, text, tone, note });
+  // ── which of the two is on: the groove opens into the road, and the sun turns out to be the record ──
+  const roadIn = disc ? smooth(0.5, 0.62, stage) : 1, roadOut = disc ? smooth(2.42, 2.6, stage) : 0, onRoad = roadIn * (1 - roadOut);
+  rc.style.opacity = onRoad; rc.style.visibility = onRoad ? "visible" : "hidden";
+  if (onRoad) {
+    const dpr = Math.min(devicePixelRatio, 1.5), over = aimAt(keys[2]), o = project([x2, 0, 0], over), e = project([x2 + 0.985, 0, 0], over);
+    sizeTo(rc, Math.round(w * dpr), Math.round(h * dpr)); rg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    road.draw(rg, w - obi, h, dt, { aim: soft[0], sunk: disc ? smooth(0.6, 0.98, stage) : 1, open: smooth(1.2, 1.95, stage), up: smooth(2.02, 2.42, stage), sun: { x: o[0], y: o[1], r: e[0] - o[0] }, side: small || calm ? 0 : 1 - ridden, bass: beat, flash, disc: 1, still: calm });
+  }
+  if (!disc || onRoad === 1) { g.clearRect(0, 0, w, h); return; }
+  const res = Math.min(Math.max(devicePixelRatio, 1.5), 2, Math.max(1, Math.sqrt(1.7e6 / (w * h)))) * ease, on = second > 0.5 ? 1 : 0, r = song ? rOf(player.bar, barS) : R0, mark = arc ?? (player.next && !player.next.crossed ? player.next : null);
+  disc.listen(player.playing || held ? player.ears : null, now / 1000);
+  disc.draw(Math.round(w * res), Math.round(h * res), {
+    uShift: cam.shift, uCam: cam.pos, uRight: cam.right, uUp: cam.up, uFwd: cam.fwd, uFov: cam.fov, uAng: on ? angle * 0.1 : angle, uAng2: on ? angle : angle * 0.1, uNear: [c, n], uDive0: NEEDLE - angle,
+    uDive: 0, uPlay: 1, uDark: dark, uShock: dark > 0.4 || calm ? 9 : shock, uLive: (1 - dark) * (1 - dive) * smooth(JUMP - 0.4, JUMP, stage) * (1 - smooth(EARS + 0.5, EARS + 1, stage)), uTime: calm ? 0 : (now / 1000) % 100, uBass: beat,
+    uMark: [r, mark ? rOf(mark.fromBar, barS) : 9, mark ? rOf(mark.toBar, barS) : 9, on], uLight: [x2 + 0.7 + mx * 1.4, -0.7 + my * 1.2],
   });
-  el("circle", { cx: c, cy: c, r: outer - RINGS.length * band + band / 2 - 8, fill: C.red });
-  el("circle", { cx: c, cy: c, r: 8, fill: C.night });
-  function paint() {
-    paints.forEach((p, i) => {
-      p.ring.setAttribute("stroke", i === on ? C.paper : p.tone);
-      p.text.setAttribute("fill", i === on ? C.night : C.paper);
-    });
-    $("#ring-note").textContent = paints[on].note;
-  }
-  paint();
-  host.appendChild(svg);
-}
 
-// ── the helmet buttons ────────────────────────────────────────────────
-const WINDOW_MS = 420;
-const KEYS = { play: { n: 0, t: 0 }, next: { n: 0, t: 0 }, prev: { n: 0, t: 0 } };
-
-function beep(count) {
-  ensureAudio();
-  const go = () => {
-    const o = ctx.createOscillator();
-    const v = ctx.createGain();
-    o.frequency.value = count > 1 ? 1100 : 880;
-    v.gain.setValueAtTime(0.0001, ctx.currentTime);
-    v.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.008);
-    v.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.09);
-    o.connect(v).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.1);
-  };
-  if (ctx.state === "running") go();
-  else {
-    // Paused: wake just long enough for the beep. Decide later, since this press may be the one
-    // that resumes the music.
-    ctx.resume().then(() => {
-      go();
-      setTimeout(() => {
-        if (!playing) ctx.suspend();
-      }, 150);
-    });
-  }
-}
-
-function act(key, n) {
-  const say = (t) => {
-    $("#press").textContent = t;
-  };
-  beep(n);
-  if (key === "play") {
-    if (n === 1) {
-      const pausing = playing;
-      toggle();
-      return say(`×1: ${pausing ? "pause" : "play"}`);
+  // ── the needle, the arc and the sparks ──
+  sizeTo(fx, w, h); g.clearRect(0, 0, w, h); if (dive > 0.25 || onRoad > 0.5) return;
+  const show = (1 - dark) * (1 - onRoad), at3 = (rr, y = 0) => [c * rr + x2, y, n * rr], nd = project(at3(r));
+  if (nd && show > 0.05 && song) { const rad = 4 + beat * 5; g.fillStyle = "#E8452A"; for (const [q, a] of [[2.4, 0.22], [1, 1]]) { g.globalAlpha = show * a; g.beginPath(); g.arc(nd[0], nd[1], rad * q, 0, TAU); g.fill(); } }
+  if (arc && !arc.crossed && show > 0.05) {
+    const a = rOf(arc.fromBar, barS), b = rOf(arc.toBar, barS), head = clamp(arc.t / 0.4), tail = clamp((arc.t - 0.5) / 0.9);
+    for (const [width, al, colour] of [[22, 0.12, "#E8452A"], [9, 0.35, "#E8452A"], [3, 1, "#EEE5D3"]]) {
+      g.beginPath(); for (let q = tail; q <= head + 0.001; q += 0.02) { const pt = project(at3(mix(a, b, q), Math.sin(q * Math.PI) * 0.42)); if (pt) g.lineTo(pt[0], pt[1]); }
+      g.lineWidth = width; g.lineCap = "round"; g.globalAlpha = al * show * (1 - tail); g.strokeStyle = colour; g.stroke();
     }
-    return say(n === 2 ? "×2: Vinyl, on the phone. This page only plays it straight." : "×3: Next station, on the phone. This page has no stations.");
   }
-  if (key === "next") {
-    if (n > 2) return say("×3: Slower or faster, on the phone. This page keeps to one speed.");
-    cross();
-    return say(n === 1 ? "×1: to the next portal" : "×2: a new song now");
+  // the hand: it comes in as the downbeat does, and pushes the record to the bar that matches
+  if (Math.abs(stage - JUMP) <= 0.4 && song) {
+    const n = player.next, soon = n && !n.crossed && player.playing ? smooth(0.75, 0.1, (n.fromBar - player.bar) * barS) : 0;
+    const on = arc && !arc.crossed ? 1 - smooth(0.5, 1, arc.t) : soon, tip = project(at3(arc && !arc.crossed ? mix(rOf(arc.fromBar, barS), rOf(arc.toBar, barS), clamp(arc.t / 0.4)) : r));
+    finger.style.visibility = on > 0.01 && tip ? "visible" : "hidden";
+    if (tip) { const H = finger.offsetHeight, away = calm ? 0 : 1 - on; finger.style.opacity = Math.min(1, on * 3) * show; finger.style.transform = `translate(${tip[0] - H * 0.057 + away * H * 0.35}px, ${tip[1] - H * 0.03 + away * H * 0.7}px) rotate(${-14 + away * 10}deg)`; }
   }
-  if (n === 1) {
-    if (started) restart();
-    return say("×1: from the top");
-  }
-  if (n > 2) return say("×3: Shuffle, on the phone. This page has two songs.");
-  setForever(!forever);
-  return say(`×2: Forever ${forever ? "on" : "off"}`);
+  sparks = sparks.filter((q) => q.l > 0); g.fillStyle = "#F26A50";
+  for (const q of sparks) { q.v[1] -= 2.4 * dt; q.p = q.p.map((v, z) => v + q.v[z] * dt); if (q.p[1] < 0) { q.p[1] = 0; q.v[1] *= -0.4; } q.l -= dt * 0.9; const pt = project(q.p); if (pt) { g.globalAlpha = Math.max(0, q.l) * show; const z = 5 / pt[2]; g.fillRect(pt[0], pt[1], z, z); } }
+  g.globalAlpha = 1;
 }
-
-document.querySelectorAll("[data-key]").forEach((b) => {
-  b.addEventListener("click", () => {
-    const k = KEYS[b.dataset.key];
-    k.n++;
-    clearTimeout(k.t);
-    k.t = setTimeout(() => {
-      const n = k.n;
-      k.n = 0;
-      act(b.dataset.key, n);
-    }, WINDOW_MS);
-  });
-});
-
-function setForever(on) {
-  forever = on;
-  const b = $("#forever");
-  b.classList.toggle("on", on);
-  b.setAttribute("aria-pressed", String(on));
-  if (songs[cur]) status();
-}
-
-// ── wiring ────────────────────────────────────────────────────────────
-document.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", toggle));
-$("#forever").addEventListener("click", () => setForever(!forever));
-$("#jump-good").addEventListener("click", jumpGood);
-$("#jump-bad").addEventListener("click", jumpBad);
-$("#cross").addEventListener("click", cross);
-new ResizeObserver(sizeDeck).observe(deck);
-setInterval(plan, 120);
-buildRings();
-sizeDeck();
-document.fonts?.ready.then(() => songs.forEach((s) => s && (s.layer = null)));
-requestAnimationFrame(frame);
+const loop = (now) => { frame(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+window.preview = player; window.step = (n) => { for (let i = 0; i < n; i++) frame(last + 16); }; window.view = () => ({ stage, ease, res: cv.width / innerWidth });
+/** For checking: rest the page at a scene, or partway to the next. */
+window.go = async (v) => { const i = Math.floor(v), el = sections[i], h = innerHeight, bottom = el.offsetTop + el.offsetHeight; scrollTo({ top: v === i ? el.offsetTop + (i === RIDE ? el.offsetHeight * 0.45 : 0) : bottom - h * 1.1 + (v - i) * h * 0.95, behavior: "instant" }); await new Promise((r) => setTimeout(r, 120)); step(220); return stage; };

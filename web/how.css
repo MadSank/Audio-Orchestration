@@ -1,0 +1,25 @@
+/* How it works: words and drawings, no scripts. */
+main, footer { padding: 0 calc(var(--obi) + var(--edge)) 0 var(--edge); }
+main > * { max-width: 1100px; }
+.obi a { text-decoration: none; } .obi a:focus-visible { outline-color: var(--night); }
+header { padding-top: 14vh; }
+section { padding-top: clamp(72px, 13vh, 130px); }
+h2 { font-size: clamp(2rem, 3.6vw, 3.4rem); }
+h3 { margin: 0; font: 800 clamp(1.25rem, 1.8vw, 1.6rem)/1.2 var(--display); }
+section p { max-width: 34rem; color: var(--dim); margin-top: 1rem; overflow-wrap: break-word; }
+ol, ul { list-style: none; margin: 0; padding: 0; }
+.steps ol { counter-reset: n; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 56px; margin-top: 44px; }
+.steps li { counter-increment: n; } .steps li::before { content: counter(n); font: 400 0.875rem/1 var(--mono); color: var(--word); display: block; margin-bottom: 12px; }
+.steps li p { margin-top: 0.6rem; }
+.scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin: 40px 0; color: var(--dim); }
+.score { display: block; font: 800 clamp(3.2rem, 6vw, 6rem)/1 var(--display); color: var(--paper); margin-bottom: 12px; } .scores li:first-child .score { color: var(--word); }
+.map { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; margin-top: 44px; }
+.key { width: 84px; height: 84px; border-radius: 50%; background: var(--paper); color: var(--night); display: grid; place-items: center; margin-bottom: 20px; } .map > li:first-child .key { background: var(--red); }
+.key svg { width: 34px; fill: currentColor; }
+.map ul li { display: flex; gap: 12px; align-items: baseline; margin-top: 8px; font: 800 1.2rem/1.25 var(--display); } .map .mono { color: var(--word); }
+.screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 760px; margin-top: 40px; }
+img { display: block; width: 100%; height: auto; } .screens img { border-radius: 4px; }
+figure { margin: 64px 0 0; } figure a { display: block; } figcaption { margin-top: 12px; max-width: 34rem; color: var(--dim); }
+footer { display: flex; flex-wrap: wrap; gap: 4px 36px; padding-block: 110px 60px; align-items: baseline; } footer p { flex-basis: 100%; max-width: 44rem; color: var(--dim); font-size: 1rem; margin-top: 16px; }
+footer .word { color: var(--paper); text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 0.3em; text-decoration-thickness: 2px; } footer .word:hover { color: var(--word); }
+@media (max-width: 760px) { .steps ol, .scores, .map { grid-template-columns: minmax(0, 1fr); } .map > li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 20px; align-items: center; } .key { margin: 0; } .screens { gap: 8px; } }

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How SAICS works</title>
+<meta name="description" content="How SAICS finds bars that match, jumps between them on the beat, and joins songs with no gap. With drawings of the machinery.">
+<meta name="theme-color" content="#0E0C0A">
+<meta property="og:title" content="How SAICS works">
+<meta property="og:description" content="How SAICS finds bars that match, jumps between them on the beat, and joins songs with no gap. With drawings of the machinery.">
+<meta property="og:image" content="https://madsank.github.io/Audio-Orchestration/assets/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preload" href="assets/fonts/ShipporiMincho-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="how.css">
+</head>
+<body>
+<aside class="obi"><a href="./" aria-label="SAICS, back to the record"><b>SAICS</b></a></aside>
+<main>
+  <header><h1>How it works</h1><p class="say">SAICS listens to a song once, finds the bars that match, and jumps between them on the beat.</p></header>
+
+  <section class="steps"><h2>Finding a jump</h2>
+    <ol>
+      <li><h3>First, every downbeat</h3><p>A neural beat tracker, Beat This!, marks each beat. Jumps may only land on the first beat of a bar, and the meter comes from what it hears. Four beats to a bar is never assumed.</p></li>
+      <li><h3>Every bar meets every other bar</h3><p>Harmony and timbre become a fingerprint for each bar. Every bar is then compared with every other one, which shows where the music comes back.</p></li>
+      <li><h3>The neighbours have to agree</h3><p>One bar can match by luck. So four bars before the seam and four after must match too, and the two places must sit at least 16 bars apart.</p></li>
+      <li><h3>Then a finger moves the record</h3><p>The jump waits for the downbeat, and the two bars overlap for 30 ms. A bad jump breaks all of it: no match, no downbeat, no overlap.</p></li>
+    </ol>
+  </section>
+
+  <section><h2>Joining two songs</h2>
+    <p>A portal needs tempos within 5%, the same chords for four bars on both sides, and no sung line across the seam. The owner’s 518 songs hold 2,341 of them.</p>
+  </section>
+
+  <section class="ears">
+    <h2>Ears have the last word</h2>
+    <p>No change to a jump goes in until it has been rated blind, against what it would replace. In the latest round, the owner rated the same 20 portals three ways, out of 5.</p>
+    <ul class="scores">
+      <li><span class="score">3.95</span>The seam 29 ms before the beat. Now in the app.</li>
+      <li><span class="score">3.85</span>The seam on the beat.</li>
+      <li><span class="score">3.75</span>29 ms before the beat, with the landing forced onto the beat grid.</li>
+    </ul>
+    <p>That’s a lean, not a proof. Three cleverer ideas sounded worse and came out: a volume dip, a bass swap and a volume trim.</p>
+  </section>
+
+  <section class="helmet"><h2>Under your thumb</h2>
+    <p>On the bike, the phone stays in a bag with the screen off. Three buttons on a Cardo helmet intercom run everything, with a beep or a spoken word back.</p>
+    <ul class="map">
+      <li><span class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></span><ul><li><span class="mono">×1</span>Pause or resume</li><li><span class="mono">×2</span>Vinyl on or off</li><li><span class="mono">×3</span>Next station</li></ul></li>
+      <li><span class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l12 8-12 8zM18 4h3v16h-3z"/></svg></span><ul><li><span class="mono">×1</span>Next portal</li><li><span class="mono">×2</span>A new song now</li><li><span class="mono">×3</span>Slower or faster</li></ul></li>
+      <li><span class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4L7 12l12 8zM3 4h3v16H3z"/></svg></span><ul><li><span class="mono">×1</span>Restart, or the song before</li><li><span class="mono">×2</span>Forever on or off</li><li><span class="mono">×3</span>Shuffle on or off</li></ul></li>
+    </ul>
+  </section>
+
+  <section class="phone">
+    <h2>It needs no laptop, just more patience</h2>
+    <p>A laptop analyses best. For a song you just downloaded, a small beat tracker runs on the phone: a 3:33 song took 17.5 seconds, and 62% of its jumps matched the laptop’s. Playback is always offline.</p>
+    <div class="screens">
+      <img src="assets/screens/stations.webp" alt="The Stations screen: a disc you spin to pick Liked, Forever, Infinite Ride, Vinyl Ride or Late Night." width="520" height="1014" loading="lazy">
+      <img src="assets/screens/playing.webp" alt="Now Playing: a record cropped by the edge of the screen, the vermilion strip, and the words Forever and Vinyl." width="520" height="1014" loading="lazy">
+      <img src="assets/screens/ride.webp" alt="Ride mode: pure black, a huge play button and the word Next." width="520" height="1014" loading="lazy">
+    </div>
+  </section>
+
+  <section class="built" aria-labelledby="built-title">
+    <h2 id="built-title">How it’s built</h2>
+    <p>Four drawings of the machinery: the whole system, how a jump is found, how it’s played, and the phone inside. Open one to see it full size.</p>
+    <figure>
+      <a href="assets/diagrams/architecture.webp"><img src="assets/diagrams/architecture.webp" width="2000" height="1104" loading="lazy" alt="The whole system: a laptop analyses each song once into a .saics bundle beside the songs; the phone app and the PC app read that folder and play it offline, controlled from a Cardo helmet over Bluetooth."></a>
+      <figcaption>The whole system. The laptop analyses each song once; the phone and the PC play it offline.</figcaption>
+    </figure>
+    <figure>
+      <a href="assets/diagrams/analysis.webp"><img src="assets/diagrams/analysis.webp" width="2000" height="1056" loading="lazy" alt="How a jump is found: decode, a neural beat tracker, features for every beat, bar fingerprints and a bar-by-bar similarity map lead to the jump finder, which also checks the vocal stem; the result is written to the bundle and matched across songs into portals."></a>
+      <figcaption>How a jump is found. The bars either side of the seam must match, and a sung line is never cut.</figcaption>
+    </figure>
+    <figure>
+      <a href="assets/diagrams/playback.webp"><img src="assets/diagrams/playback.webp" width="2000" height="1408" loading="lazy" alt="How a jump is played: every bar the scheduler asks the walk for the next bar, matches the seam and hands the renderer one instruction for the downbeat; the renderer crossfades for 30 ms and reports back, and the screen's hand pushes the record."></a>
+      <figcaption>How a jump is played. One instruction for the downbeat, and a 30 ms crossfade on the beat.</figcaption>
+    </figure>
+    <figure>
+      <a href="assets/diagrams/phone.webp"><img src="assets/diagrams/phone.webp" width="2000" height="1120" loading="lazy" alt="Inside the phone app: screens talk through a native module to the playback service, where the helmet’s buttons arrive; the scheduler hands seams to a real-time renderer fed by decoder threads."></a>
+      <figcaption>Inside the phone. The renderer is the only real-time thread, and the helmet’s buttons arrive as media keys.</figcaption>
+    </figure>
+  </section>
+</main>
+<footer>
+  <a class="word" href="./">Back to the record</a><a class="word" href="app/">Open the PC app</a><a class="word" href="https://github.com/MadSank/Audio-Orchestration">Source</a><a class="word" href="app/privacy.html">Privacy</a>
+  <p>On Android from source, and on a PC in Chrome or Edge. The two demo songs are made by the page itself, so it carries no recordings.</p>
+</footer>
+</body>
+</html>
