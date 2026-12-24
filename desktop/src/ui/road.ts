@@ -44,6 +44,7 @@ export class Road {
   private beat: number | null = null;
   private fake = fakeBeats(600);
   private gateAge = 0;
+  private gateAt = -1;
   look: [Rgb, Rgb, Rgb] = LOOKS[0].map((c) => [...c]) as [Rgb, Rgb, Rgb];
 
   constructor() {
@@ -147,12 +148,15 @@ export class Road {
       g.beginPath(); g.moveTo(X(-ROAD, z), Y(0, z)); g.lineTo(X(ROAD, z), Y(0, z)); g.lineTo(X(ROAD, z + d), Y(0, z + d)); g.lineTo(X(-ROAD, z + d), Y(0, z + d)); g.fill();
     }
 
-    const gate = song?.gate ?? null;
-    this.gateAge = gate ? Math.min(1, this.gateAge + dt * 1.6) : 0;
+    // Always full size, and faded in: grown from nothing, its thick lines made a little red record.
+    const gate = held ? null : (song?.gate ?? null);
+    if (!gate || gate.at !== this.gateAt) this.gateAge = 0;
+    this.gateAt = gate?.at ?? -1;
+    this.gateAge = Math.min(1, this.gateAge + dt * 1.6);
     if (gate) {
       const z = NEAR + (beatAt(beats, gate.at) - at) * BEAT;
       if (z > 0.2 && z < FAR) {
-        const a = smooth(FAR, FAR * 0.6, z), y = Y(1.05, z), r = ((1.5 * F) / z) * smooth(0, 1, this.gateAge), x = X(0, z), c = gate.crossed ? PAPER : RED;
+        const a = smooth(FAR, FAR * 0.6, z) * smooth(0, 1, this.gateAge), y = Y(1.05, z), r = (1.5 * F) / z, x = X(0, z), c = gate.crossed ? PAPER : RED;
         g.save(); g.beginPath(); g.rect(-W, -H, W * 3, H + Y(0, z)); g.clip();
         for (const [w, al] of [[0.34, 0.14], [0.17, 0.3], [0.07, 1]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.lineWidth = (w * F) / z; g.strokeStyle = css(c, al * a); g.stroke(); }
         for (let k = 0; k < 24; k++) {

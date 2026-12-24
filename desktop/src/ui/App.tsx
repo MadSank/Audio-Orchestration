@@ -352,7 +352,7 @@ export function App() {
         {finger ? <img key={finger.key} className="finger go" src="hand/hand1.webp" alt="" style={fingerStyle} /> : null}
         <button className="heart" onClick={() => player.toggleLike(t)} aria-pressed={!!t && player.liked.has(t.file)} aria-label="Like this song">
           <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 20s-7-4.4-9.2-8.6C1.3 8.3 3.1 5 6.4 5c2 0 3.3 1.1 4.1 2.3h3c.8-1.2 2.1-2.3 4.1-2.3 3.3 0 5.1 3.3 3.6 6.4C19 15.6 12 20 12 20z" transform="translate(0 -.5)"
+            <path d="M12 20.5C4.8 15.6 2.4 12.3 2.4 8.7 2.4 5.9 4.5 3.9 7 3.9c2.1 0 4 1.1 5 3 1-1.9 2.9-3 5-3 2.5 0 4.6 2 4.6 4.8 0 3.6-2.4 6.9-9.6 11.8z" strokeLinejoin="round"
               fill={t && player.liked.has(t.file) ? "var(--vermilion)" : "none"} stroke={t && player.liked.has(t.file) ? "var(--vermilion)" : "var(--paper)"} strokeWidth="1.8" />
           </svg>
         </button>
