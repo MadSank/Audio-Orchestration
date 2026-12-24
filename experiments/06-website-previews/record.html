@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview 1: the 3D record</title>
+<link rel="stylesheet" href="shared/shared.css">
+<style>
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #fx { pointer-events: none; }
+  main { position: relative; z-index: 2; pointer-events: none; }
+  main button { pointer-events: auto; }
+  section { height: 170vh; padding: 0 calc(var(--obi) + var(--edge)) 0 var(--edge); }
+  section:last-child { height: 100vh; }
+  .in { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; max-width: 40rem; opacity: var(--o, 1); transform: translateY(calc((1 - var(--o, 1)) * 40px)); }
+  #hero .in { justify-content: flex-end; padding-bottom: 7vh; max-width: 48rem; }
+  #groove .in, #last .in { justify-content: flex-start; padding-top: 11vh; }
+  .row { display: flex; align-items: center; gap: 28px; margin-top: 1.6rem; flex-wrap: wrap; }
+  #guess { width: 150px; height: 150px; border-radius: 50%; background: var(--red); color: var(--night); font: 800 1.5rem/1.1 var(--display); margin-top: 1.6rem; transition: transform 0.2s var(--ease); }
+  #guess:active { transform: scale(0.9); }
+  #said { min-height: 3em; margin-top: 1rem; max-width: 34ch; }
+  body.grab { cursor: grab; } body.held { cursor: grabbing; user-select: none; }
+  @media (max-width: 700px) { section:not(#groove, #last) .in { justify-content: flex-end; padding-bottom: 8vh; } }
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
+<main>
+  <section id="hero"><div class="in"><h1>This record has no last groove</h1><p class="say">Grab it. Spin it. Scratch it.</p>
+    <div class="row"><button class="play" aria-label="Play the demo song"></button><p class="mono" id="status">Pressing the demo song</p></div></div></section>
+  <section id="groove"><div class="in"><h2>Go inside the groove</h2><p class="say">The walls move with what you hear.</p></div></section>
+  <section><div class="in"><h2>Two bars match, so it jumps</h2><p class="say">Same chords, same beat, another place in the song.</p>
+    <div class="row"><button class="word" id="jump">Jump at the next match</button></div></div></section>
+  <section id="game"><div class="in"><h2>Now catch one by ear</h2><p class="say">The lights are off. Tap when you hear it jump.</p>
+    <button id="guess">It jumped</button><p class="mono" id="said" aria-live="polite"></p></div></section>
+  <section id="last"><div class="in"><h2>Then cross to another song</h2><p class="say">No gap and no fade to silence.</p>
+    <div class="row"><button class="word" id="cross">Cross over</button></div></div></section>
+</main>
+<script type="module">
+import { Player } from "./shared/player.js";
+import { wirePlay, calm, mix, clamp, smooth } from "./shared/chrome.js";
+const $ = (q) => document.querySelector(q);
+const player = new Player(); wirePlay(player);
+window.preview = player; window.view = () => ({ stage, dive, scale, ms: slow, pos: cam?.pos });
+
+const W = 1.2;               // radians a second
+const PITCH = 0.0157;        // from one turn of the groove to the next
+const R0 = 0.96, NEEDLE = 0.5;
+const TAU = Math.PI * 2;
+const TWO = 2.35;            // where the second record lies
+
+// ── the record ───────────────────────────────────────────────────────
+const cv = $("#gl"); const gl = cv.getContext("webgl2", { antialias: false, powerPreference: "low-power" });
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position=vec4(p,0.,1.); }`;
+const FS = `#version 300 es
+precision highp float; out vec4 o;
+uniform vec2 uRes, uShift; uniform vec3 uCam, uRight, uUp, uFwd; uniform float uFov, uAng, uAng2, uDive, uPlay, uDark, uShock, uLive, uTime, uBass;
+uniform sampler2D uLabel, uWave; uniform vec4 uMark; uniform vec2 uLight;
+const float PITCH=${PITCH}, R0=${R0}, TAU=6.2831853, IN=.355;
+const vec3 RED=vec3(.82,.06,.022), PAPER=vec3(.85,.78,.65), NIGHT=vec3(.0044,.0037,.003);
+float turn(vec2 q,float a){ float r=length(q), th=atan(q.y,q.x)-a; return (R0-r)/PITCH-th/TAU; }
+float wall(vec2 q,float a){
+  float f=fract(turn(q,a));
+  float th=atan(q.y,q.x);
+  float w=texture(uWave,vec2(fract(th*3.2+.25),.5)).r-.5;
+  f+=w*.42*uDive*smoothstep(0.,.25,f)*smoothstep(1.,.75,f);
+  float v=abs(f-.5)*2.;
+  return smoothstep(.12,.92,v);
+}
+uniform vec2 uNear; uniform float uDive0; // the camera's own direction from the middle
+float ditch(vec2 q,float a){
+  float r=length(q); if(r>R0||r<IN) return 0.;
+  float th=dot(q,vec2(-uNear.y,uNear.x))/max(.05,dot(q,uNear)); th-=th*th*th*.333;
+  float f=fract((R0-r)/PITCH-(th+uDive0)/TAU);
+  float w=texture(uWave,vec2(fract((th+0.5)*3.2+.25),.5)).r-.5;
+  f+=w*.42*uDive*smoothstep(0.,.25,f)*smoothstep(1.,.75,f);
+  return (smoothstep(.12,.92,abs(f-.5)*2.)-1.)*PITCH*mix(.12,.8,uDive);
+}
+float height(vec2 q,float a){ float r=length(q); if(r>R0||r<IN) return 0.; return (wall(q,a)-1.)*PITCH*mix(.12,.8,uDive); }
+vec3 shade(vec3 p,vec3 c,float a,vec3 rd,float dist,float which){
+  vec2 q=p.xz-c.xz; float r=length(q); vec3 v=-rd;
+  float px=dist*uFov/uRes.y*2./mix(1.,clamp(-rd.y,.2,1.),1.-uDive);
+  vec3 rad=vec3(q.x/r,0.,q.y/r), tan=vec3(-rad.z,0.,rad.x);
+  if(r<.335){
+    float th=atan(q.y,q.x)-a; vec2 u=vec2(cos(th),sin(th))*r/.335*.5+.5;
+    vec3 t=texture(uLabel,vec2(u.x*.5+which*.5,u.y)).rgb; t*=t;
+    if(r<.022) return NIGHT;
+    vec3 l=normalize(vec3(uLight.x,1.4,uLight.y)-p); return t*(.35+.75*max(l.y,0.))*(1.-uDark*.93);
+  }
+  float e=max(PITCH*.02,px*.6);
+  float fade=clamp(PITCH*.55/px,0.,1.);
+  float hx=height(q+vec2(e,0),a)-height(q-vec2(e,0),a), hz=height(q+vec2(0,e),a)-height(q-vec2(0,e),a);
+  vec3 n=normalize(vec3(-hx*fade,2.*e,-hz*fade));
+  float grooved=smoothstep(IN,IN+.004,r)*smoothstep(R0,R0-.004,r);
+  float song=turn(q,a);
+  float bands=.72+.28*sin(floor(song/3.7)*2.4);
+  vec3 col=vec3(.0075,.0062,.0048);
+  vec3 L[3]; L[0]=normalize(vec3(uLight.x,1.1,uLight.y)-p); L[1]=normalize(vec3(-1.9,.7,-1.6)-p); L[2]=normalize(vec3(2.6,.5,-1.)-p);
+  vec3 K[3]; K[0]=PAPER*1.05; K[1]=RED*1.7; K[2]=PAPER*.5; float in_=uDive*grooved; 
+  for(int i=0;i<3;i++){
+    vec3 h=normalize(L[i]+v); float th=dot(tan,h);
+    float an=pow(max(0.,1.-th*th),mix(260.,90.,uDive));
+    float sp=pow(max(0.,dot(n,h)),46.);
+    float d=max(0.,dot(n,L[i]));
+    col+=K[i]*(an*.2*bands*grooved*max(L[i].y,.15)+sp*mix(.38,.9,in_)+d*.016)*(1.-uDark*(i==1?.55:.97));
+  }
+  col*=mix(1.,.55+.9*wall(q,a),grooved*fade*.8);
+  // where the needle is, and the two bars that match
+  float w=mix(1.2,.45,uDive);
+  float now=exp(-pow((r-uMark.x)/(PITCH*w),2.))*step(.5,1.-which+uMark.w*0.);
+  if(uDive<.5) col+=RED*now*(.25+uBass*1.1)*uPlay*(1.-uDark);
+  float g=exp(-pow((r-uMark.y)/(PITCH*1.5),2.))+exp(-pow((r-uMark.z)/(PITCH*1.5),2.));
+  if(which<.5) col+=PAPER*g*.42*uLive;
+  float sh=exp(-pow((r-uShock)/.05,2.))*smoothstep(1.3,.2,uShock); col+=RED*sh*1.4*(1.-uDark);
+  // inside the groove, a beat runs away down the walls
+  if(uDive>.01){ float f=dist/PITCH; float run=exp(-pow((fract(f*.05-uTime*.9)-.5)*7.,2.)); col+=RED*run*uBass*.3*uDive*wall(q,a)*exp(-f*.05); 
+    float hh=wall(q,a), aw=.016+dist*uFov/uRes.y*2./(PITCH*.42); float ln=abs(fract(hh*7.)-.5)/7.; float band=1.-smoothstep(aw*.5,aw*1.5,ln);
+    vec3 ink=mix(RED*1.5,PAPER,smoothstep(.25,.9,hh)); col=col*.55+ink*band*(.28+uBass*.75)*uDive*exp(-f*.055);
+    col+=RED*.9*uDive*smoothstep(.88,1.,hh)*exp(-f*.04)*(.3+uBass*.5);}
+  return col;
+}
+void main(){
+  vec2 u=(gl_FragCoord.xy*2.-uRes)/uRes.y; u-=uShift*vec2(uRes.x/uRes.y,1.);
+  vec3 rd=normalize(uFwd+uFov*(u.x*uRight+u.y*uUp)); vec3 ro=uCam;
+  vec3 col=NIGHT+RED*.02*exp(-abs(rd.y+.02)*7.)*(1.-uDark)*(1.-uDive*.8);
+  float t=-ro.y/rd.y; bool inside=ro.y<0.;
+  if(rd.y<0.||inside){
+    if(inside) t=0.;
+    vec3 p=ro+rd*t; vec3 c=vec3(0.); float a=uAng, which=0.;
+    if(length(p.xz)>.985&&length(p.xz-vec2(${TWO},0.))<.985){ c=vec3(${TWO},0.,0.); a=uAng2; which=1.; }
+    vec2 q=p.xz-c.xz; float r=length(q);
+    if(r<.985){
+      bool hit=true;
+      if(uDive>.02&&r<R0&&r>IN&&t<.55){
+        hit=false; float s=t; float st=PITCH*.06;
+        for(int i=0;i<64;i++){ vec3 k=ro+rd*s; if(k.y>0.002) break; float h=ditch(k.xz-c.xz,a);
+          if(k.y<h+.00002){ float b=s-st, e=s; for(int j=0;j<6;j++){ float m=(b+e)*.5; vec3 km=ro+rd*m; if(km.y<ditch(km.xz-c.xz,a)) e=m; else b=m; } s=e; hit=true; break; }
+          st=max(PITCH*.012,(k.y-h)*.42)*(1.+float(i)*.03); s+=st; }
+        t=s; p=ro+rd*s;
+        if(!hit) col=NIGHT;
+      }
+      if(hit){ vec3 s=shade(p,c,a,rd,t,which); float far=exp(-max(0.,t-.02)*mix(0.,3.4,uDive)); 
+        float edge=smoothstep(.985,.978,r); col=mix(col,s,edge*mix(1.,far,uDive)); }
+    } else {
+      float d=min(length(p.xz),length(p.xz-vec2(${TWO},0.)))-.985; col*=1.-.7*exp(-d*9.);
+      col+=PAPER*.045*exp(-pow((d-.004)/.005,2.))*(1.-uDark*.6);
+    }
+  }
+  col=col/(1.+col*.55); col=pow(col,vec3(1./2.2));
+  col+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.022;
+  o=vec4(col,1.);
+}`;
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, "p"); gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
+const loc = {}; const U = (n) => (loc[n] ??= gl.getUniformLocation(prog, n));
+
+// both labels, side by side in one picture
+async function labels() {
+  await Promise.all([document.fonts.load('800 60px "Shippori Mincho"'), document.fonts.load('600 40px "Archivo Narrow"')]);
+  const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const g = c.getContext("2d");
+  [["#E8452A", "#0E0C0A", "First demo song   116   8A   "], ["#EEE5D3", "#0E0C0A", "Second demo song   116   8B   "]].forEach(([bg, ink, words], i) => {
+    g.fillStyle = bg; g.fillRect(i * 1024, 0, 1024, 1024); g.save(); g.translate(i * 1024 + 512, 512); g.fillStyle = ink;
+    g.font = '600 62px "Archivo Narrow"'; g.textAlign = "center";
+    const text = words + words; [...text].forEach((ch, k) => { g.save(); g.rotate((k / text.length) * TAU); g.fillText(ch, 0, -400); g.restore(); });
+    g.font = '800 150px "Shippori Mincho"'; g.fillText("SAICS", 0, -130); g.restore();
+  });
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+}
+const wave = gl.createTexture(); const raw = new Float32Array(256); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, wave);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+const waveNow = new Uint8Array(1024); const waveSoft = new Uint8Array(256).fill(128);
+labels();
+
+// ── the camera ───────────────────────────────────────────────────────
+const sub = (a, b) => a.map((v, i) => v - b[i]); const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
+const rOf = (bar, barS) => R0 - PITCH * ((bar * barS * W) / TAU + 0.5);
+let cam = null, size = [1, 1], shift = [0, 0], fov = 0.6;
+function project(p) {
+  const d = sub(p, cam.pos); const z = dot(d, cam.fwd); if (z < 0.01) return null;
+  const x = dot(d, cam.right) / (z * fov) / (size[0] / size[1]) + shift[0]; const y = dot(d, cam.up) / (z * fov) + shift[1];
+  return [(x * 0.5 + 0.5) * size[0], (0.5 - y * 0.5) * size[1], z];
+}
+
+// ── the hand ─────────────────────────────────────────────────────────
+let held = null, spin = 0, idle = 0, slack = 0; const mouse = [0, 0], soft = [0, 0];
+const at = (e) => { // the point on the record under the pointer
+  if (!cam) return null;
+  const x = ((e.clientX / size[0]) * 2 - 1 - shift[0]) * (size[0] / size[1]) * fov, y = (1 - (e.clientY / size[1]) * 2 - shift[1]) * fov;
+  const d = cam.fwd.map((v, i) => v + cam.right[i] * x + cam.up[i] * y); if (d[1] >= 0) return null;
+  const t = -cam.pos[1] / d[1]; const cx = second * TWO; const X = cam.pos[0] + d[0] * t - cx, Z = cam.pos[2] + d[2] * t;
+  return Math.hypot(X, Z) < 0.985 ? Math.atan2(Z, X) : null;
+};
+cv.addEventListener("pointerdown", (e) => {
+  const a = at(e); if (a === null || dive > 0.3 || (e.pointerType === "touch" && scrollY > innerHeight * 0.6)) return;
+  cv.setPointerCapture(e.pointerId); held = { a, t: performance.now(), v: 0 }; document.body.classList.add("held");
+  player.wake().then(() => held && player.hand(0));
+});
+cv.addEventListener("pointermove", (e) => {
+  mouse[0] = (e.clientX / innerWidth) * 2 - 1; mouse[1] = (e.clientY / innerHeight) * 2 - 1;
+  const a = at(e); document.body.classList.toggle("grab", a !== null);
+  if (!held || a === null) return;
+  const d = Math.atan2(Math.sin(a - held.a), Math.cos(a - held.a)); const now = performance.now(); const dt = Math.max(4, now - held.t) / 1000;
+  held.v = mix(held.v, clamp(-d / dt / W, -9, 9), 0.5); held.a = a; held.t = now; idle += d; slack += d; player.hand(held.v);
+});
+const drop = () => { if (!held) return; held = null; player.hand(null); document.body.classList.remove("held"); };
+cv.addEventListener("pointerup", drop); cv.addEventListener("pointercancel", drop);
+cv.style.touchAction = "pan-y";
+addEventListener("pointermove", (e) => { mouse[0] = (e.clientX / innerWidth) * 2 - 1; mouse[1] = (e.clientY / innerHeight) * 2 - 1; });
+
+// ── what happens ─────────────────────────────────────────────────────
+let shock = 9, arc = null, second = 0, goal = 0, dive = 0, heard = null, last = performance.now(), angle = 0, sparks = [], beat = 0;
+player.ready.then(() => { $("#status").textContent = "Ready. Press play, or grab the record."; });
+player.on("state", () => { $("#status").textContent = player.playing ? "Playing" : "Paused"; });
+player.on("jump", (j) => {
+  heard = performance.now(); shock = 0;
+  if (j.crossed) { goal = j.song; return; }
+  arc = { ...j, t: 0 }; $("#status").textContent = player.jumps === 1 ? "1 jump so far" : `${player.jumps} jumps so far`;
+  if (stage < 2.6 && !calm) burst(rOf(j.toBar, player.songs[0].barS));
+});
+function burst(r) {
+  const p = [Math.cos(NEEDLE) * r + second * TWO, 0, Math.sin(NEEDLE) * r];
+  for (let i = 0; i < 90; i++) { const a = Math.random() * TAU, v = 0.15 + Math.random() * 0.8; sparks.push({ p: [...p], v: [Math.cos(a) * v, 0.4 + Math.random() * 1.1, Math.sin(a) * v], l: 1 }); }
+}
+$("#jump").onclick = async () => { if (!player.playing) { await player.toggle(true); player.seek(10); } player.jumpSoon(); };
+$("#cross").onclick = async () => { if (!player.playing) { await player.toggle(true); player.seek(10); } if (!player.cross()) $("#cross").textContent = "One moment, still pressing it"; };
+$("#guess").onclick = async () => {
+  const say = (t) => { $("#said").textContent = t; };
+  if (!player.playing) { await player.toggle(true); player.seek(16); heard = null; return say("Listening. There’s one coming."); }
+  if (!heard) return say("Not yet. It’s still on the same stretch.");
+  const s = (performance.now() - heard) / 1000; heard = null;
+  say(s < 0.6 ? `${s.toFixed(1)} s. Sharp ears.` : s < 2.5 ? `Yes, ${s.toFixed(1)} s ago.` : `It jumped ${s.toFixed(1)} s ago, and you missed it.`);
+};
+
+// ── every frame ──────────────────────────────────────────────────────
+let stage = 0; const sections = [...document.querySelectorAll("section")]; const fx = $("#fx"), g = fx.getContext("2d"); let scale = Math.min(devicePixelRatio, 1.25), slow = 0;
+const lerp3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+function frame(now) {
+  const dt = clamp((now - last) / 1000, 0, 0.05); if (now - last < 120) slow = mix(slow, now - last, 0.05); last = now;
+  if (slow > 26 && scale > 0.6 && now > 4000) { scale *= 0.85; slow = 14; }
+  const w = innerWidth, h = innerHeight; size = [w, h]; const res = scale * (dive > 0.05 ? 0.56 : 1); const pw = Math.round(w * res), ph = Math.round(h * res);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; fx.width = w; fx.height = h; }
+  // which part of the page we're in, 0 to 4, holding still in the middle of each
+  let s = 0; sections.forEach((el, i) => { const r = el.getBoundingClientRect(); if (r.top < h * 0.15 && i < sections.length - 1) s = i + clamp((h * 1.1 - r.bottom) / (h * 0.95)); });
+  sections.forEach((el, i) => {
+    el.firstElementChild.style.setProperty("--o", i === 0 ? 1 - smooth(0.05, 0.4, s) : smooth(i - 0.35, i - 0.05, s) * (1 - smooth(i + 0.05, i + 0.4, s))); });
+  stage = calm ? Math.round(s) : mix(stage, s, 1 - Math.exp(-dt * 7));
+  dive = smooth(0.35, 0.95, stage) * (1 - smooth(1.08, 1.7, stage)); const dark = smooth(2.5, 3, stage) * (1 - smooth(3.1, 3.6, stage));
+  second = mix(second, goal, 1 - Math.exp(-dt * 2.6)); if (Math.abs(second - goal) < 0.0005) second = goal;
+  const song = player.songs[player.song]; const barS = song?.barS ?? 2.07; const bar = player.bar;
+  const lv = player.levels(8); beat = Math.max(beat * 0.88, lv[0] * 0.7 + lv[1] * 0.5);
+  // the record turns with the song, and slower while we're inside it
+  const rate = held ? 0 : player.rate; const k = mix(1, 0.022, smooth(0, 0.4, dive)); angle -= (rate * W * k + (player.playing || held ? 0 : 0.05)) * dt; angle += idle; idle = 0; slack *= 0.9;
+  if (arc) { arc.t += dt; if (arc.t < 0.5 && !dive && !calm) angle += (arc.toBar < arc.fromBar ? 5 : -5) * Math.sin(arc.t * TAU) * dt; if (arc.t > 1.6) arc = null; }
+  shock += dt * 0.9; soft[0] = mix(soft[0], mouse[0], 0.06); soft[1] = mix(soft[1], mouse[1], 0.06);
+  const small = w < 700; const x2 = second * TWO; const r = song ? rOf(bar, barS) : R0;
+  // hero, groove, jump, dark, two records
+  const mx = calm ? 0 : soft[0], my = calm ? 0 : soft[1];
+  const rc = R0 - PITCH * (Math.round((R0 - 0.7) / PITCH) + 0.5) - PITCH * ((((-angle + NEEDLE) / TAU) % 1) - 0); 
+  const c = Math.cos(NEEDLE), n = Math.sin(NEEDLE); const groove = [c * rc, -PITCH * 0.22, n * rc];
+  const keys = [
+    { p: [x2 + mx * 0.35, 1.05 - my * 0.2, 1.45], q: [x2, 0, 0.05], f: 0.62, s: small ? [0, 0.42] : [0.3, 0.12] },
+    { p: groove, q: [groove[0] - n * 0.05 + mx * 0.004, groove[1] + PITCH * 0.12, groove[2] + c * 0.05], f: 0.95, s: [0, 0] },
+    { p: [x2 + mx * 0.3, 1.95, 1.15 + my * 0.1], q: [x2, 0, 0], f: 0.6, s: small ? [-0.08, 0.36] : [0.24, -0.04] },
+    { p: [x2 + 0.9 + mx * 0.2, 0.34, 1.25], q: [x2, 0, 0], f: 0.62, s: small ? [0, 0.4] : [0.3, 0] },
+    { p: [x2 * 0.8 + 0.5 + mx * 0.2, small ? 3.4 : 2.1, small ? 5.2 : 3], q: [x2 * (small ? 0.45 : 0.8) + (small ? 0.75 : 0.5), 0, 0], f: 0.62, s: small ? [0, -0.1] : [0, -0.28] },
+  ];
+  const i = Math.min(3, Math.floor(stage)), t = smooth(0, 1, stage - i), A = keys[i], B = keys[i + 1];
+  // going in and out of the groove, the height falls away by proportion, not by steps
+  let pos = lerp3(A.p, B.p, t); if (i < 2) { const near = i === 0 ? 1 - t : t; const e = near ** 2.6; const F = i === 0 ? A.p : B.p; pos = lerp3(groove, F, e); }
+  const e2 = i < 2 ? (i === 0 ? 1 - (1 - t) ** 2.2 : t ** 2.2) : t; const look = lerp3(A.q, B.q, e2);
+  fov = mix(A.f, B.f, t); shift = [mix(A.s[0], B.s[0], t) , mix(A.s[1], B.s[1], t)];
+  const fwd = unit(sub(look, pos)); const right = unit(cross(fwd, [0, 1, 0])); const up = cross(right, fwd);
+  cam = { pos, fwd, right, up };
+  const on = second > 0.5 ? 1 : 0; const fr = arc && !arc.crossed ? rOf(arc.fromBar, barS) : player.next && !player.next.crossed ? rOf(player.next.fromBar, barS) : 9; const to = arc ? rOf(arc.toBar, barS) : player.next ? rOf(player.next.toBar, barS) : 9;
+  if (!player.playing && !held) for (let q = 0; q < 256; q++) waveSoft[q] = mix(waveSoft[q], 128 + 46 * Math.sin(q * 0.147 + now / 900) + 26 * Math.sin(q * 0.393 - now / 700), calm ? 1 : 0.1);
+  else if (player.ears) { player.ears.getByteTimeDomainData(waveNow); for (let q = 0; q < 256; q++) raw[q] = (waveNow[q * 2] - 128) * 2.6; for (let n = 0; n < 5; n++) for (let q = 0; q < 256; q++) raw[q] = (raw[(q + 255) % 256] + raw[q] * 2 + raw[(q + 1) % 256]) / 4; for (let q = 0; q < 256; q++) waveSoft[q] = mix(waveSoft[q], clamp(128 + raw[q], 0, 255), 0.3); }
+  gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 1, 0, gl.RED, gl.UNSIGNED_BYTE, waveSoft);
+  gl.viewport(0, 0, pw, ph);
+  gl.uniform2f(U("uRes"), pw, ph); gl.uniform2f(U("uShift"), ...shift); gl.uniform3f(U("uCam"), ...pos); gl.uniform3f(U("uRight"), ...right); gl.uniform3f(U("uUp"), ...up); gl.uniform3f(U("uFwd"), ...fwd);
+  gl.uniform1f(U("uFov"), fov); gl.uniform2f(U("uNear"), c, n); gl.uniform1f(U("uDive0"), NEEDLE - (on ? angle * 0.1 : angle)); gl.uniform1f(U("uAng"), on ? angle * 0.1 : angle); gl.uniform1f(U("uAng2"), on ? angle : angle * 0.1); gl.uniform1f(U("uDive"), dive); gl.uniform1f(U("uPlay"), on ? 0 : 1); gl.uniform1f(U("uDark"), dark);
+  gl.uniform1f(U("uShock"), dark > 0.4 || calm ? 9 : shock); gl.uniform1f(U("uLive"), (1 - dark) * (1 - dive) * (on ? 0 : 1) * smooth(1.2, 1.8, stage)); gl.uniform1f(U("uTime"), calm ? 0 : (now / 1000) % 100); gl.uniform1f(U("uBass"), beat);
+  gl.uniform1i(U("uLabel"), 0); gl.uniform1i(U("uWave"), 1); gl.uniform4f(U("uMark"), r, fr, to, 0); gl.uniform2f(U("uLight"), x2 + 0.7 + mx * 1.4, -0.7 + my * 1.2);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // the needle, the arc and the sparks
+  g.clearRect(0, 0, w, h); if (dive > 0.25) return;
+  const show = 1 - dark; const at3 = (rr, y = 0) => [c * rr + x2, y, n * rr]; const nd = project(at3(r));
+  if (nd && show > 0.05 && song) { const rad = 4 + beat * 5; g.globalAlpha = show; g.fillStyle = "#E8452A"; g.beginPath(); g.arc(nd[0], nd[1], rad, 0, TAU); g.fill(); g.globalAlpha = show * 0.22; g.beginPath(); g.arc(nd[0], nd[1], rad * 2.4, 0, TAU); g.fill(); }
+  if (arc && !arc.crossed && show > 0.05) {
+    const a = rOf(arc.fromBar, barS), b = rOf(arc.toBar, barS); const head = clamp(arc.t / 0.4), tail = clamp((arc.t - 0.5) / 0.9);
+    for (const [width, al, colour] of [[22, 0.12, "#E8452A"], [9, 0.35, "#E8452A"], [3, 1, "#EEE5D3"]]) {
+      g.beginPath(); let first = true; for (let q = tail; q <= head + 0.001; q += 0.02) { const pt = project(at3(mix(a, b, q), Math.sin(q * Math.PI) * 0.42)); if (!pt) continue; first ? g.moveTo(pt[0], pt[1]) : g.lineTo(pt[0], pt[1]); first = false; }
+      g.lineWidth = width; g.lineCap = "round"; g.globalAlpha = al * show * (1 - tail); g.strokeStyle = colour; g.stroke();
+    }
+  }
+  sparks = sparks.filter((q) => q.l > 0); g.fillStyle = "#F26A50";
+  for (const q of sparks) { q.v[1] -= 2.4 * dt; q.p = q.p.map((v, z) => v + q.v[z] * dt); if (q.p[1] < 0) { q.p[1] = 0; q.v[1] *= -0.4; } q.l -= dt * 0.9; const pt = project(q.p); if (pt) { g.globalAlpha = Math.max(0, q.l) * show; const z = 3.4 / pt[2]; g.fillRect(pt[0], pt[1], z, z); } }
+  g.globalAlpha = 1;
+}
+const loop = (now) => { frame(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+window.step = (n) => { for (let i = 0; i < n; i++) frame(last + 16); };
+</script>
+</body>
+</html>

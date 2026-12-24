@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview 3: the record of words</title>
+<link rel="stylesheet" href="shared/shared.css">
+<style>
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+  main { position: relative; z-index: 2; pointer-events: none; } main button { pointer-events: auto; }
+  section { height: 180vh; padding: 0 calc(var(--obi) + var(--edge)) 0 var(--edge); } section:last-child { height: 100vh; }
+  .in { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding-bottom: 6vh; opacity: var(--o, 1); }
+  .in .say { max-width: 40ch; }
+  .in h1, .in h2 { font-size: clamp(2rem, 4vw, 3.75rem); max-width: 14ch; }
+  .row { display: flex; align-items: center; gap: 28px; margin-top: 1.4rem; flex-wrap: wrap; }
+  body.grab { cursor: grab; } body.held { cursor: grabbing; user-select: none; }
+</style>
+</head>
+<body>
+<canvas id="cv" aria-hidden="true"></canvas>
+<main>
+  <section><div class="in"><h1>Spin the words</h1><p class="say">They’re the groove. The needle reads them.</p>
+    <div class="row"><button class="play" aria-label="Play the demo song"></button><p class="mono" id="status">Pressing the demo song</p></div></div></section>
+  <section><div class="in"><h2>Now it’s the song</h2><p class="say">Low notes on the left, high on the right.</p></div></section>
+  <section><div class="in"><h2>Push it around</h2><p class="say">It always finds its way back.</p><div class="row"><button class="word" id="jump">Make it jump</button></div></div></section>
+</main>
+<script type="module">
+import { Player } from "./shared/player.js";
+import { wirePlay, calm, mix, clamp, smooth } from "./shared/chrome.js";
+const $ = (q) => document.querySelector(q); const TAU = Math.PI * 2;
+const player = new Player(); wirePlay(player); window.preview = player;
+const TEXT = "this record has no last groove it jumps between bars that match so the song never ends "; const N = 720, TURNS = 7, FACE = '"Shippori Mincho"';
+const cv = $("#cv"), g = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1, home = [], angle = 0, off = 0, last = performance.now(), stage = 0, bass = 0, kick = 0; const mouse = { x: -999, y: -999, vx: 0, vy: 0 };
+const L = Array.from({ length: N }, (_, i) => ({ ch: TEXT[i % TEXT.length], x: 0, y: 0, a: 0, s: 20, vx: 0, vy: 0, lit: 0, r: Math.random() }));
+const pics = new Map(); // each letter drawn once per colour, then stamped
+function pic(ch, colour) {
+  const k = ch + colour; if (pics.has(k)) return pics.get(k);
+  const c = document.createElement("canvas"); c.width = c.height = 128; const q = c.getContext("2d"); q.font = `800 92px ${FACE}`; q.textAlign = "center"; q.textBaseline = "alphabetic"; q.fillStyle = colour; q.fillText(ch, 64, 88); pics.set(k, c); return c;
+}
+/** Where the letters go to spell one big word: an even scatter over its ink. */
+function spell(word, w, h) {
+  const c = document.createElement("canvas"); c.width = 900; c.height = 320; const q = c.getContext("2d", { willReadFrequently: true }); q.font = `800 200px ${FACE}`; const fit = Math.min(1.35, 860 / q.measureText(word).width);
+  q.font = `800 ${200 * fit}px ${FACE}`; q.textAlign = "center"; q.textBaseline = "middle"; q.fillText(word, 450, 165); const d = q.getImageData(0, 0, 900, 320).data; const pts = [];
+  for (let y = 0; y < 320; y += 3) for (let x = 0; x < 900; x += 3) if (d[(y * 900 + x) * 4 + 3] > 128) pts.push([x, y]);
+  const out = []; for (let i = 0; i < N; i++) { const p = pts[Math.floor(((i + 0.5) / N) * pts.length)] ?? [450, 160]; out.push(p); }
+  const k = Math.min(w / 900, h / 320); return out.map(([x, y]) => [(x - 450) * k, (y - 160) * k]);
+}
+let word = [];
+async function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio, 1.5); cv.width = W * dpr; cv.height = H * dpr;
+  const obi = parseFloat(getComputedStyle(document.querySelector(".obi")).width); W -= obi; word = spell("Forever", W * 0.96, H * 0.62);
+}
+await document.fonts.load(`800 90px ${FACE}`); await resize(); addEventListener("resize", resize);
+
+const small = () => W < 640;
+const disc = () => { const R = small() ? W * 0.62 : Math.min(H * 0.6, W * 0.44); return { x: small() ? W * 0.55 : W * 0.64, y: small() ? H * 0.32 : H * 0.42, R, in: R * 0.27 }; };
+let held = null;
+cv.addEventListener("pointerdown", (e) => { const d = disc(); if (stage > 0.4 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > d.R * 1.05) return; cv.setPointerCapture(e.pointerId); held = { a: Math.atan2(e.clientY - d.y, e.clientX - d.x), t: performance.now(), v: 0 }; document.body.classList.add("held"); player.wake().then(() => held && player.hand(0)); });
+addEventListener("pointermove", (e) => {
+  mouse.vx = e.clientX - mouse.x; mouse.vy = e.clientY - mouse.y; mouse.x = e.clientX; mouse.y = e.clientY; const d = disc();
+  document.body.classList.toggle("grab", stage < 0.4 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < d.R);
+  if (!held) return; const a = Math.atan2(e.clientY - d.y, e.clientX - d.x); const m = Math.atan2(Math.sin(a - held.a), Math.cos(a - held.a)); const now = performance.now();
+  held.v = mix(held.v, clamp(m / (Math.max(4, now - held.t) / 1000) / 1.2, -9, 9), 0.5); held.a = a; held.t = now; angle += m; player.hand(held.v);
+});
+const drop = () => { if (held) { held = null; player.hand(null); document.body.classList.remove("held"); } }; addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+const blow = (p) => { if (!calm) for (const l of L) { const a = Math.random() * TAU; l.vx += Math.cos(a) * p * l.r; l.vy += Math.sin(a) * p * l.r; } };
+player.ready.then(() => { $("#status").textContent = "Ready. Press play, or grab the words."; });
+player.on("state", () => { $("#status").textContent = player.playing ? "Playing" : "Paused"; });
+player.on("jump", () => { kick = 1; blow(stage < 0.5 ? 900 : 1700); $("#status").textContent = `${player.jumps} ${player.jumps === 1 ? "jump" : "jumps"} so far`; });
+$("#jump").onclick = async () => { if (!player.playing) { await player.toggle(true); player.seek(10); } player.jumpSoon(); };
+const sections = [...document.querySelectorAll("section")];
+
+function target(l, i, form, lv, t) {
+  if (form === 0) { // the spiral
+    const d = disc(); const r = d.R * l.rr; const a = l.th + angle; return [d.x + Math.cos(a) * r, d.y + Math.sin(a) * r, a + Math.PI / 2, d.R * em * (1 + kick * 0.25)];
+  }
+  if (form === 1) { // the spectrum: lines of the same text, lifted by the sound
+    const lines = small() ? 11 : 8; const along = (l.cum / total) * lines; const row = Math.floor(along); const x = (((along - row) * 1.14 + t * 0.012 * (row % 2 ? 1 : -1)) % 1.14 + 1.14) % 1.14 - 0.07;
+    const at = clamp(x) * 30, lo = Math.floor(at); const b = mix(lv[lo], lv[Math.min(31, lo + 1)], at - lo); const gap = (H * (small() ? 0.56 : 0.6)) / lines; const size = (W * 1.14 * lines) / total;
+    l.tall = 1 + b * 1.15 * Math.max(1, gap / size); return [x * W, H * 0.1 + (row + 1) * gap, 0, size];
+  }
+  const p = word[i] ?? [0, 0]; return [W * 0.5 + p[0], H * (small() ? 0.36 : 0.4) + p[1] + Math.sin(t * 1.5 + p[0] * 0.01) * 5, Math.sin(i * 7) * 0.35, (small() ? 12 : 21) * (1 + (lv[i % 32] ?? 0) * 0.8)];
+}
+// letters sit along the groove by their own widths, at the size that fills it
+let em = 0.08, total = 0;
+{
+  const q = document.createElement("canvas").getContext("2d"); q.font = `800 100px ${FACE}`; const wide = new Map([...new Set(TEXT)].map((c) => [c, q.measureText(c).width / 100 + 0.035]));
+  const lay = (size) => { let th = 0; for (const l of L) { const r = 1 - (0.73 / TURNS) * (th / TAU); if (r < 0.2) return false; const w = (wide.get(l.ch) * size) / r; l.th = th + w / 2; l.rr = r; th += w; } return th <= TAU * TURNS; };
+  let lo = 0.03, hi = 0.12; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (lay(m)) lo = m; else hi = m; } lay(lo); em = lo; for (const l of L) { const w = wide.get(l.ch); l.cum = total + w / 2; total += w; }
+}
+
+function frame(now) {
+  const dt = clamp((now - last) / 1000, 0.001, 0.05); last = now; const t = calm ? 0 : now / 1000;
+  let s = 0; sections.forEach((el, i) => { const r = el.getBoundingClientRect(); if (r.top < H * 0.15 && i < sections.length - 1) s = i + clamp((H * 1.1 - r.bottom) / (H * 0.95)); });
+  sections.forEach((el, i) => el.firstElementChild.style.setProperty("--o", (i ? smooth(i - 0.35, i - 0.05, s) : 1) * (1 - smooth(i + 0.05, i + 0.4, s))));
+  stage = mix(stage, s, 1 - Math.exp(-dt * 9)); kick = Math.max(0, kick - dt * 1.6);
+  const lv = player.levels(32); if (!player.playing && stage > 0.2) for (let i = 0; i < 32; i++) lv[i] = 0.25 + 0.2 * Math.sin(t * 1.4 + i * 0.5); bass = Math.max(bass * 0.87, lv[1]);
+  angle += (held ? 0 : player.rate * 1.2 + (player.playing ? 0 : 0.08)) * dt;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#0E0C0A"; g.fillRect(0, 0, cv.width, cv.height);
+  const f = Math.min(1, Math.floor(stage)), k = smooth(0.12, 0.88, stage - f); const d = disc(); const flat = 1 - smooth(0, 0.55, stage);
+  if (flat > 0) { // the label and the needle
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = flat; g.fillStyle = "#16130F"; g.beginPath(); g.arc(d.x, d.y, d.R * 1.07, 0, TAU); g.fill();
+    g.fillStyle = "#E8452A"; g.beginPath(); g.arc(d.x, d.y, d.in * 0.74 * (1 + bass * 0.09), 0, TAU); g.fill(); g.fillStyle = "#0E0C0A"; g.beginPath(); g.arc(d.x, d.y, 7, 0, TAU); g.fill(); g.globalAlpha = 1;
+  }
+  const NEED = -0.5; const song = player.songs[player.song]; const done = song ? player.bar / song.bars : 0; const nr = d.R * (1 - 0.73 * done); const stiff = calm ? 400 : 85, damp = calm ? 40 : 11;
+  for (let i = 0; i < N; i++) {
+    const l = L[i]; const A = target(l, i, f, lv, t), B = k > 0 ? target(l, i, f + 1, lv, t) : A; const kk = clamp(k * 1.5 - l.r * 0.5); const e = kk * kk * (3 - 2 * kk);
+    const tx = mix(A[0], B[0], e), ty = mix(A[1], B[1], e) - Math.sin(e * Math.PI) * H * 0.12 * (l.r - 0.5);
+    if (flat > 0.98 && !kick && Math.abs(l.vx) + Math.abs(l.vy) < 30 && Math.hypot(tx - l.x, ty - l.y) < 40) { l.x = tx; l.y = ty; l.vx = l.vy = 0; } // on the record they're fixed to it
+    const mx = l.x - mouse.x, my = l.y - mouse.y, md = Math.hypot(mx, my), reach = stage > 1.4 ? 150 : 95; 
+    if (md < reach && md > 0 && stage > 0.5 && !calm) { const p = (1 - md / reach) * 5200; l.vx += (mx / md) * p * dt; l.vy += (my / md) * p * dt; }
+    l.vx += ((tx - l.x) * stiff - l.vx * damp) * dt; l.vy += ((ty - l.y) * stiff - l.vy * damp) * dt; l.x += l.vx * dt; l.y += l.vy * dt;
+    let big = md < 130 && flat > 0.5 ? 1 + (1 - md / 130) * 0.55 : 1;
+    if (flat > 0.5) { const r = Math.hypot(l.x - d.x, l.y - d.y), a = Math.atan2(l.y - d.y, l.x - d.x); const near = Math.abs(Math.atan2(Math.sin(a - NEED), Math.cos(a - NEED))); if (near < 0.07) l.lit = Math.max(l.lit, Math.abs(r - nr) < d.R / TURNS ? 1 : 0.55 * (player.playing || held ? 1 : 0)); }
+    l.lit *= Math.exp(-dt * 1.5); if (l.ch === " " && stage < 1) continue; const ch = l.ch === " " ? "o" : l.ch;
+    big *= 1 + l.lit * 0.22 * bass * 2; const line = f === 0 ? e : 1 - e; const up = 1 + ((l.tall ?? 1) - 1) * line; const S = mix(A[3], B[3], e) * big * 1.39, a = mix(A[2], B[2], e) * 1; const co = Math.cos(a) * dpr, si = Math.sin(a) * dpr; g.setTransform(co, si, -si * up, co * up, l.x * dpr, l.y * dpr); const oy = -S * (0.5 + 0.1875 * line);
+    const hot = Math.max(l.lit, clamp(Math.hypot(l.vx, l.vy) / 700 - 0.25), line * clamp((up - 1.9) * 0.8));
+    g.globalAlpha = 1; g.drawImage(pic(ch, "#EEE5D3"), -S / 2, oy, S, S); if (hot > 0.03) { g.globalAlpha = Math.min(1, hot); g.drawImage(pic(ch, "#E8452A"), -S / 2, oy, S, S); }
+  }
+  g.globalAlpha = 1; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (flat > 0) { g.globalAlpha = flat; const q = g.createRadialGradient(0, H * 0.98, 0, 0, H * 0.98, small() ? H * 0.62 : Math.max(W * 0.58, H * 0.5)); q.addColorStop(0, "rgba(14,12,10,1)"); q.addColorStop(0.62, "rgba(14,12,10,.93)"); q.addColorStop(1, "rgba(14,12,10,0)"); g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  if (flat > 0) { g.globalAlpha = flat; g.strokeStyle = "#E8452A"; g.lineWidth = 3; const c = Math.cos(NEED), q = Math.sin(NEED); g.beginPath(); g.moveTo(d.x + c * d.R * 1.35, d.y + q * d.R * 1.35); g.lineTo(d.x + c * nr, d.y + q * nr); g.stroke(); g.fillStyle = "#E8452A"; g.beginPath(); g.arc(d.x + c * nr, d.y + q * nr, 7 + bass * 7, 0, TAU); g.fill(); g.globalAlpha = 1; }
+}
+const loop = (now) => { frame(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+window.step = (n) => { for (let i = 0; i < n; i++) frame(last + 16); };
+</script>
+</body>
+</html>

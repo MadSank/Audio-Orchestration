@@ -1,0 +1,9 @@
+# Website previews (2026-12-24)
+
+Three throwaway directions for the front page, each playable. Nothing here is part of the live site (`web/`).
+
+1. `record.html`: one 3D record you grab, dive into and cross from.
+2. `ride.html`: a night road made of the song. A gate on the road is a jump.
+3. `words.html`: a record made of letters.
+
+Run: `python -m http.server 5181 --bind 127.0.0.1 --directory experiments/06-website-previews`, or the `previews` entry in `.claude/launch.json`.
