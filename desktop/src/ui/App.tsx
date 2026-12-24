@@ -214,9 +214,11 @@ export function App() {
 
   if (!lib) {
     return (
-      <main className="welcome road">
-        <div className="welcome-sun" aria-hidden="true"><Record title="SAICS" playing /></div>
-        <RoadView player={null} up />
+      <main className="welcome">
+        <div className="welcome-scene road" aria-hidden="true">
+          <div className="welcome-sun"><Record title="SAICS" playing /></div>
+          <RoadView player={null} up />
+        </div>
         <div className="welcome-inner">
           <h1>Pick your music folder</h1>
           <p>SAICS listens to every song once, here in your browser, then plays them as endless loops and mixes. Your songs never leave this computer and are never changed.</p>
