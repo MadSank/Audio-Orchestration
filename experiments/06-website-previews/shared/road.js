@@ -8,9 +8,13 @@ const PALETTE = { // sky by the horizon, sun, ridge line
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const css = (c, a = 1) => `rgba(${c.map(Math.round).join(",")},${a})`;
 const rnd = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
-const STEP = 0.36, FAR = 15, NEAR = 0.55, COLS = 34, BEAT = 0.9, ROAD = 0.62, WIDE = 7.5, CAM = 0.62;
+const STEP = 0.36, FAR = 15, NEAR = 0.55, COLS = 34, BEAT = 0.9, STEEP = 1.18, ROAD = 0.62, WIDE = 7.5, CAM = 0.62;
+
+// how far up the wall each of the groove's lines runs
+const LINES = [0.16, 0.34, 0.54, 0.77, 1.03, 1.33, 1.68, 2.08, 2.55, 3.1, 3.75, 4.5, 5.4, 6.5];
 
 export class Road {
+  past = new Float32Array(80); clock = 0; t = 0;
   rows = []; made = 0; dist = 0; spin = 0; lean = 0; look = PALETTE.verse.map(rgb);
   constructor(player) { this.player = player; for (let z = NEAR; z < FAR; z += STEP) this.rows.push(this.#row(z, null)); }
   #row(z, lv) {
@@ -23,13 +27,21 @@ export class Road {
     return { z, h };
   }
   /**
-   * open: 0 between the groove's walls, 1 out on the road. up: 0 riding, 1 looking up at the sun,
+   * One shape all the way: the record's lines lie flat, fold up into the groove's walls (sunk: 0 to 1),
+   * and fall open again into the land beside the road (open: 0 to 1), the far end first. up: 0 riding, 1 looking up at the sun,
    * which is then at `sun` ({x, y, r}). side: how far the sun stands to the right. disc: the sun's own fade.
    */
-  draw(g, W, H, dt, { aim, open, up, sun, side, bass, flash, disc, still }) {
+  draw(g, W, H, dt, { aim, sunk = 1, open, up, sun, side, bass, flash, disc, still }) {
     const p = this.player, on = p.playing, barS = p.songs[p.song]?.barS ?? 2.07, beats = p.bar * 4;
     const v = (on ? Math.max(0, p.rate) : still ? 0 : 0.12) * (4 / barS) * BEAT; this.dist += v * dt; this.spin += v * dt * 0.06;
     this.lean = mix(this.lean, still ? 0 : aim, 1 - Math.exp(-dt * 3));
+    // each beat is a pulse of light that runs away from you down the groove
+    this.t += dt; this.clock += dt; const beatNow = on ? bass : still ? 0 : 0.5 * Math.max(0, Math.sin(this.t * 3)) ** 6;
+    while (this.clock > 1 / 60) { this.clock -= 1 / 60; this.past.copyWithin(1, 0); this.past[0] = beatNow; }
+    const pulse = (z) => { const q = clamp((z - NEAR) / FAR) * 72, i = Math.floor(q); return mix(this.past[i], this.past[i + 1], q - i); };
+    const opened = (z) => smooth(0, 1, open * 1.75 - 0.75 * (1 - clamp(z / FAR)));
+    const risen = (z) => smooth(0, 1, sunk * 1.6 - 0.6 * clamp(z / FAR));
+    const wig = (z) => (still ? 0 : (0.05 + pulse(z) * 0.2) * Math.sin(z * 1.25 + this.t * 2.2) * risen(z) * (1 - opened(z)) * Math.min(1, z / 2) * (1 - 0.6 * clamp(z / FAR)));
     const pal = PALETTE[on ? p.section : "verse"]; this.look = this.look.map((c, i) => c.map((x, k) => mix(x, rgb(pal[i])[k], 1 - Math.exp(-dt * 2.2))));
     // what the sound was when a hill was made is the shape it keeps
     const rows = this.rows; for (const r of rows) r.z -= v * dt;
@@ -44,39 +56,58 @@ export class Road {
     const hz = hy + sink;
     const grad = g.createLinearGradient(0, hz - hy, 0, hz); grad.addColorStop(0.1, css(sky, 0)); grad.addColorStop(1, css(sky)); g.globalAlpha = open * (1 - up); g.fillStyle = grad; g.fillRect(-W, -H * 0.2, W * 3, hz + H * 0.2); g.globalAlpha = 1;
     const bend = (Math.sin(dist * 0.045) * 0.032 + Math.sin(dist * 0.017) * 0.03) * open + lean * 0.012;
-    const X = (x, z) => cx + ((x - lean * 0.35 + bend * z * z * 0.4) * F) / z, Y = (y, z) => hz + ((CAM - y) * F) / z;
+    const X = (x, z) => cx + ((x - lean * 0.35 + bend * z * z * 0.4 + wig(z)) * F) / z, Y = (y, z) => hz + ((CAM - y) * F) / z;
     // the sun rises as the walls fall, and at the end it is the record itself
     const back = (x, y) => [(x - cx) / 1.12 + cx, (y - H * 0.8) / 1.12 + H * 0.8];
     const R0 = Math.min(W, H) * 0.3 * (1 + bass * 0.05), [tx, ty] = back(sun.x, sun.y);
-    const R = mix(R0, sun.r / 1.12, up), sx = mix(X(0, FAR) * 0.45 + cx * 0.55 + side * W * 0.2, tx, up), sy = mix(hy - R0 * 0.32 + (1 - smooth(0.25, 1, open)) * R0 * 1.6, ty, up);
-    g.globalAlpha = disc; g.fillStyle = css(sunC); g.beginPath(); g.arc(sx, sy, R, 0, TAU); g.fill();
+    const R = mix(R0, sun.r / 1.12, up), sx = mix(X(0, FAR) * 0.45 + cx * 0.55 + side * W * 0.2, tx, up), sy = mix(hy - R0 * 0.32 + (1 - smooth(0.05, 0.75, open)) * R0 * 1.7, ty, up);
+    g.globalAlpha = disc * smooth(0.02, 0.2, open); g.fillStyle = css(sunC); g.beginPath(); g.arc(sx, sy, R, 0, TAU); g.fill();
     g.strokeStyle = "rgba(14,12,10,.34)"; g.lineWidth = 1.2; for (let k = 0; k < 13; k++) { g.beginPath(); g.arc(sx, sy, Math.min(R, R * (0.42 + k * 0.043) + (k % 3 === 0 ? bass * 3 : 0)), 0, TAU); g.stroke(); }
     g.save(); g.translate(sx, sy); g.rotate(this.spin * TAU * 0.5); g.fillStyle = "rgba(14,12,10,.2)"; for (const a of [0, Math.PI]) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, a, a + 0.42); g.fill(); } g.restore();
     g.fillStyle = NIGHT; g.beginPath(); g.arc(sx, sy, R * 0.34, 0, TAU); g.fill(); g.fillStyle = css(sunC); g.beginPath(); g.arc(sx, sy, R * 0.045, 0, TAU); g.fill(); g.globalAlpha = 1;
     if (up > 0.97) return g.restore();
     g.fillStyle = NIGHT; g.fillRect(-W, hz, W * 3, H * 2);
-    // hills, far to near: each row hides what's behind it. Between the walls they are the walls.
-    const hill = smooth(0.12, 1, open), wall = (k) => Math.min(1.75, ((k / COLS) ** 1.35 * WIDE) * 1.25);
+    // far to near, so each row hides what's behind it. A row folds up into walls, or lies down into hills.
+    const hill = smooth(0.35, 1, open), paper = rgb(PAPER), red = rgb(RED), night = rgb(NIGHT), across = Array.from({ length: COLS }, (_, k) => (k / COLS) ** 1.35 * WIDE);
+    const fold = (z) => { const a = STEEP * risen(z) * (1 - opened(z)); return [Math.cos(a), Math.sin(a)]; };
+    const point = (s, d, z, c, y = 0) => [X((s ? 1 : -1) * (ROAD + d * c[0]), z), Y(d * c[1] + y, z)];
+    const high = (r, s, d, land) => { const k = Math.min(COLS - 1.001, (d / WIDE) ** (1 / 1.35) * COLS), i = Math.floor(k); return mix(i ? r.h[s * COLS + i] : 0, r.h[s * COLS + i + 1], k - i) * land; };
+    let behind = null;
     for (let i = rows.length - 1; i >= 0; i--) {
-      const r = rows[i]; if (r.z < NEAR) continue; const near = 1 - r.z / FAR, rise = smooth(FAR, FAR * 0.72, r.z), y0 = Y(0, r.z);
-      const y = (k, s) => (k ? Y(mix(wall(k), r.h[s * COLS + k] * rise, hill), r.z) : y0);
+      const r = rows[i], z = Math.max(r.z, NEAR * 0.55), near = 1 - z / FAR, c = fold(z), o = opened(z), land = o * smooth(FAR, FAR * 0.72, z);
+      if (behind) { // the lines between this row and the one behind it
+        const parts = still || z > 5 ? 1 : z > 2 ? 3 : 6;
+        for (let n = 0; n < LINES.length; n++) {
+          const d = LINES[n], mid = (z + behind.z) / 2, lit = (1 - opened(mid)) * smooth(FAR, FAR * 0.5, mid) * smooth(0, 0.25, sunk);
+          if (lit < 0.02) continue;
+          const hue = n / (LINES.length - 1), beat = pulse(mid), glow = lit * Math.min(1, mix(0.34, 0.5, risen(mid)) + beat * 0.8) * (n % 2 ? 0.5 : 1), warm = risen(mid);
+          g.strokeStyle = css(red.map((q, j) => mix(night[j], mix(paper[j], mix(q, paper[j], hue), warm), glow))); g.lineCap = "round"; g.globalAlpha = Math.min(1, lit * 2.5);
+          for (let s = 0; s < 2; s++) for (let q = 0; q < parts; q++) {
+            const z1 = mix(behind.z, z, q / parts), z2 = mix(behind.z, z, (q + 1) / parts), h1 = high(behind, s, d, behind.land), h2 = high(r, s, d, land);
+            const p1 = point(s, d, z1, fold(z1), mix(h1, h2, q / parts)), p2 = point(s, d, z2, fold(z2), mix(h1, h2, (q + 1) / parts));
+            g.lineWidth = Math.max(0.6, ((0.016 + pulse((z1 + z2) / 2) * 0.03 * warm) * F) / ((z1 + z2) / 2)); g.beginPath(); g.moveTo(...p1); g.lineTo(...p2); g.stroke();
+          }
+        }
+        g.globalAlpha = 1;
+      }
+      const out = 0.05 * risen(z) * (1 - o); // drawn a little behind the walls, so it never cuts into their lines
       g.beginPath();
-      for (let k = COLS - 1; k >= 0; k--) g.lineTo(X(-ROAD - (k / COLS) ** 1.35 * WIDE, r.z), y(k, 0));
-      for (let k = 0; k < COLS; k++) g.lineTo(X(ROAD + (k / COLS) ** 1.35 * WIDE, r.z), y(k, 1));
-      if (hill > 0.02) { g.strokeStyle = css(line, (0.12 + near ** 1.6 * 0.8) * hill); g.lineWidth = 0.7 + near ** 3 * 2.2; g.stroke(); }
-      g.lineTo(W * 2.5, y0 + 4); g.lineTo(W * 2.5, y0 + H); g.lineTo(-W * 1.5, y0 + H); g.lineTo(-W * 1.5, y0 + 4); g.closePath(); g.fillStyle = `rgb(${14 + near * 5},${12 + near * 4},${10 + near * 3})`; g.fill();
+      for (let k = COLS - 1; k >= 0; k--) g.lineTo(...point(0, across[k] + out, z, c, k ? r.h[k] * land : 0));
+      for (let k = 0; k < COLS; k++) g.lineTo(...point(1, across[k] + out, z, c, k ? r.h[COLS + k] * land : 0));
+      if (o > 0.02) { g.lineCap = "butt"; g.strokeStyle = css(line, (0.12 + near ** 1.6 * 0.8) * o); g.lineWidth = 0.7 + near ** 3 * 2.2; g.stroke(); }
+      // a beat is a ring of light round the groove, running away from you
+      const ring = pulse(z) * risen(z) * (1 - o) * smooth(FAR, FAR * 0.5, z);
+      if (ring > 0.03) { g.lineCap = "butt"; g.strokeStyle = css(rgb("#F26A50"), Math.min(0.9, ring)); g.lineWidth = Math.max(0.6, (0.02 * F) / z); g.stroke(); }
+      const y0 = Y(0, z), wide = W * 2.5; g.lineTo(wide, Y(across[COLS - 1] * c[1], z)); g.lineTo(wide, y0 + H); g.lineTo(W - wide, y0 + H); g.lineTo(W - wide, Y(across[COLS - 1] * c[1], z)); g.closePath(); { const w = risen(z) * (1 - o), glow = w * (0.05 + ring * 0.32) * (0.35 + near * 0.65); g.fillStyle = css([14 + near * 5, 12 + near * 4, 10 + near * 3].map((q, j) => mix(q, red[j], glow))); g.fill(); }
+      behind = { z, h: r.h, land }; if (r.z < NEAR * 0.55) continue;
     }
     const strip = (x, w, a, c, y = 0) => { if (a < 0.01) return; g.beginPath(); for (let z = NEAR * 0.8; z <= FAR * 1.2; z *= 1.14) g.lineTo(X(x - w, z), Y(y, z)); for (let z = FAR * 1.2; z >= NEAR * 0.8; z /= 1.14) g.lineTo(X(x + w, z), Y(y, z)); g.closePath(); g.fillStyle = css(c, a); g.fill(); };
-    const paper = rgb(PAPER), red = rgb(RED);
-    // the groove's lines lie down and become the edges of the road
-    const lines = 1 - smooth(0.35, 0.95, open);
-    for (let k = 1; k < 7; k++) for (const s of [-1, 1]) { const y = k * 0.27 * (1 - hill), c = red.map((q, i) => mix(q, paper[i], k / 6)); strip(s * (ROAD + (k * 0.27) / 1.25), 0.036, lines, c, y); }
-    for (const s of [-1, 1]) strip(s * ROAD, mix(0.036, 0.022, open), 0.95, red.map((q, i) => mix(q, paper[i], open)));
+    for (const s of [-1, 1]) strip(s * ROAD, 0.022, mix(0.35, 0.95, sunk) * smooth(0, 0.25, sunk), red.map((q, i) => mix(q, paper[i], open)));
     for (const x of [-0.4, -0.2, 0, 0.2, 0.4]) strip(x, 0.004, 0.28 * hill, paper);
     const reach = Math.floor((FAR - NEAR) / BEAT), start = on ? beats : dist / BEAT;
     for (let b = Math.ceil(start) + reach; b >= Math.floor(start); b--) {
       const z = NEAR + (b - start) * BEAT; if (z < NEAR * 0.9 || z > FAR) continue; const one = b % 4 === 0, d = one ? 0.075 : 0.022;
-      g.fillStyle = css(one ? red : paper, (one ? 1 : 0.5) * smooth(FAR, FAR * 0.4, z) * hill); g.beginPath(); g.moveTo(X(-ROAD, z), Y(0, z)); g.lineTo(X(ROAD, z), Y(0, z)); g.lineTo(X(ROAD, z + d), Y(0, z + d)); g.lineTo(X(-ROAD, z + d), Y(0, z + d)); g.fill();
+      g.fillStyle = css(one ? red : paper, (one ? 1 : 0.5) * smooth(FAR, FAR * 0.4, z) * opened(z)); g.beginPath(); g.moveTo(X(-ROAD, z), Y(0, z)); g.lineTo(X(ROAD, z), Y(0, z)); g.lineTo(X(ROAD, z + d), Y(0, z + d)); g.lineTo(X(-ROAD, z + d), Y(0, z + d)); g.fill();
     }
     // a jump is a gate, and you reach it on its downbeat
     if (p.next && on) {
