@@ -19,7 +19,7 @@ needs are repeated below. Last updated 2026-12-23.
 ### Done recently (newest first)
 
 - **PC app's new look published** (2026-12-24; `main` 2d35def, same recipe): lit vinyl record, Road view (R), turning the record rides the road.
-  Built, saved on v6 (237ff24), not published: the new front page in `web/` (`index.html`, `main.js`, `ride/`) and the drawings page `web/how.html`. It waits for the owner's OK.
+  Published 2026-12-24 (main 7742618): the new front page in `web/` (`index.html`, `main.js`, `ride/`) and the drawings page `web/how.html`.
 - **Website published** (2026-12-23, 23:25; `main` 99c5b15 = main plus v6's `web/`, `desktop/` and `app/src/versus.ts`; v6 itself not
   pushed). It fixes the single-jump bug the owner reported: the old live app used each jump once and never gave it back. Over the
   owner's loopable songs, 10 minutes each: median 2 jumps before, 5 now. 87 of the 98 songs still on one jump have only 1-3 to
