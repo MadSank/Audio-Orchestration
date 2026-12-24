@@ -8,7 +8,7 @@ import { IdbStore } from "../web/store";
 import { geminiKey, GeminiError, hasConsent, lyricLang, translateLyrics } from "../web/gemini";
 import { GeminiPanel, LyricsLock } from "./Gemini";
 import { lengthToolsOn } from "./Length";
-import { bindKeys } from "../audio/keys";
+import { bindKeys, bindRoadKey } from "../audio/keys";
 import { loadLibrary, type Library } from "../audio/library";
 import { Player, type PlayerEvent } from "../audio/player";
 import { canRead, DevSource, FilesSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
@@ -23,6 +23,8 @@ function storedLyricMode(): LyricMode {
   return v === "off" || v === "roman" || v === "en" ? v : "orig";
 }
 import { Record } from "./Record";
+import { calm, RoadView } from "./RoadView";
+import { Shine } from "./Shine";
 import { Side, type SideTab } from "./Side";
 import { Arm, useTurntable } from "./Turntable";
 
@@ -57,6 +59,10 @@ export function App() {
   eject.current = tt.eject;
   const flashTimer = useRef(0);
   const [lyricMode, setLyricMode] = useState<LyricMode>(() => storedLyricMode());
+  // The road, with the record as its sun, or the record alone. Remembered; less motion starts with the record.
+  const [road, setRoad] = useState(() => (localStorage.getItem("saics.view") ?? (calm() ? "record" : "road")) === "road");
+  const toggleRoad = useCallback(() => setRoad((r) => (localStorage.setItem("saics.view", r ? "record" : "road"), !r)), []);
+  useEffect(() => bindRoadKey(toggleRoad), [toggleRoad]);
   const [lyricKinds, setLyricKinds] = useState<ReadonlySet<LyricKind>>(new Set());
   const cycleLyrics = () =>
     setLyricMode((m) => {
@@ -208,7 +214,9 @@ export function App() {
 
   if (!lib) {
     return (
-      <main className="welcome">
+      <main className="welcome road">
+        <div className="welcome-sun" aria-hidden="true"><Record title="SAICS" playing /></div>
+        <RoadView player={null} up />
         <div className="welcome-inner">
           <h1>Pick your music folder</h1>
           <p>SAICS listens to every song once, here in your browser, then plays them as endless loops and mixes. Your songs never leave this computer and are never changed.</p>
@@ -318,15 +326,17 @@ export function App() {
 
   return (
     <div className="shell">
-      <main className="np">
+      <main className={`np${road ? " road" : ""}`}>
         <div className="np-record" ref={recordBox} style={crossing ? outgoingStyle(p, u) : undefined}
           role="slider" tabIndex={0} aria-label="Place in the song: turn the record" aria-valuemin={0} {...tt.handlers}>
+          <Shine player={player} needle={tt.needle} />
           <Record title={crossing ? crossing.from : name.title} playing={s.playing} turntable={tt.refs} />
           {crossing ? <Grip which="out" p={p} u={u} frame={frame} /> : null}
         </div>
         {crossing ? (
           <>
             <div className="np-record incoming" style={incomingStyle(p, u)}>
+              <Shine />
               <Record title={crossing.to} playing={s.playing} />
               <Grip which="in" p={p} u={u} frame={frame} />
             </div>
@@ -338,6 +348,7 @@ export function App() {
           </>
         ) : null}
         <Arm refs={tt.refs} style={{ left: box.left, top: box.top, width: box.w, height: box.w }} lifted={1 - armOpacity} />
+        <RoadView player={player} up={road && !crossing} />
         {finger ? <img key={finger.key} className="finger go" src="hand/hand1.webp" alt="" style={fingerStyle} /> : null}
         <button className="heart" onClick={() => player.toggleLike(t)} aria-pressed={!!t && player.liked.has(t.file)} aria-label="Like this song">
           <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
@@ -372,6 +383,9 @@ export function App() {
             ) : null}
             <button className={`word${lyricMode !== "off" ? " on" : ""}`} aria-pressed={lyricMode !== "off"} onClick={cycleLyrics}>
               {modeLabel(lyricMode)}
+            </button>
+            <button className={`word${road ? " on" : ""}`} aria-pressed={road} onClick={toggleRoad} title="Ride through the song: every line is a beat, every gate a jump (R)">
+              Road
             </button>
             <button className="word" disabled title="Vinyl comes to the PC next">
               Vinyl

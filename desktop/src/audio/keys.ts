@@ -7,6 +7,21 @@ import type { Player } from "./player";
  */
 const WINDOW_MS = 700;
 
+/** Is this key press meant for a text box or the record, not for the app? */
+const elsewhere = (e: KeyboardEvent) => {
+  const el = e.target as HTMLElement;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.getAttribute?.("role") === "slider");
+};
+
+/** R: the road, or the record alone. Ctrl+R stays the browser's. */
+export function bindRoadKey(toggle: () => void): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "r" && !e.ctrlKey && !e.metaKey && !e.altKey && !elsewhere(e)) toggle();
+  };
+  window.addEventListener("keydown", onKey);
+  return () => window.removeEventListener("keydown", onKey);
+}
+
 export function bindKeys(player: Player, experiments: () => boolean = () => false): () => void {
   const counts: Record<string, { n: number; timer: number }> = {};
   const press = (key: "next" | "previous") => {
@@ -30,8 +45,7 @@ export function bindKeys(player: Player, experiments: () => boolean = () => fals
   }
 
   const onKey = (e: KeyboardEvent) => {
-    const el = e.target as HTMLElement;
-    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.getAttribute?.("role") === "slider")) return;
+    if (elsewhere(e)) return;
     if (e.code === "Space" || e.key === "k") {
       e.preventDefault();
       void player.togglePlay();
