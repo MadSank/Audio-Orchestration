@@ -102,6 +102,8 @@ const dbToGain = (db: number) => 10 ** (Math.max(-30, Math.min(MAX_BOOST_DB, db)
 export class Player {
   readonly ctx = new AudioContext({ latencyHint: "playback" });
   private master = this.ctx.createGain();
+  private ears = new AnalyserNode(this.ctx, { fftSize: 1024, smoothingTimeConstant: 0.72 });
+  private bins = new Uint8Array(512);
   private lib: Library | null = null;
   private byId = new Map<string, Track>();
   private mix: MixWalk | null = null;
@@ -167,6 +169,7 @@ export class Player {
     const limiter = this.ctx.createWaveShaper();
     limiter.curve = limitCurve();
     this.master.connect(pre).connect(limiter).connect(this.ctx.destination);
+    limiter.connect(this.ears); // listens only: nothing comes out of it
     this.timer = window.setInterval(() => this.tick(), 50);
     this.ctx.onstatechange = () => {
       // Suspended by the browser, not by Pause (a hidden pane, a device change): carry on.
@@ -373,6 +376,41 @@ export class Player {
   timeline(): { barT: number[] | null; duration: number; file: string } | null {
     const L = this.live?.loaded;
     return L ? { barT: L.barT, duration: L.buffer.duration, file: L.track.file } : null;
+  }
+
+  /** `n` levels of what's playing now, low notes to high, 0 to 1: for the record's light and the road's hills. */
+  levels(n: number): Float32Array {
+    const out = new Float32Array(n);
+    this.ears.getByteFrequencyData(this.bins);
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(2 * 170 ** (i / n));
+      const b = Math.max(a + 1, Math.floor(2 * 170 ** ((i + 1) / n)));
+      let m = 0;
+      for (let k = a; k < b; k++) m = Math.max(m, this.bins[k]);
+      out[i] = (m / 255) ** 1.6;
+    }
+    return out;
+  }
+
+  /** The song playing, as the road draws it: its beats (null: not analysed), and the next jump or song, at `gate.at` song seconds. */
+  road(): { file: string; beats: number[] | null; downbeats: number[]; sections: Bundle["sections"]; bar: number; gate: { at: number; crossed: boolean } | null } | null {
+    const s = this.live;
+    if (!s) return null;
+    const L = s.loaded;
+    const q = this.pending;
+    const p = this.plan;
+    const gate =
+      q && q.why !== "speed" ? { at: songAt(s, q.at), crossed: q.loaded !== L }
+      : p && L.barT && (this.mixOn || this.jukeOn) && p.at >= 0 ? { at: L.barT[Math.min(p.at, L.barT.length - 1)], crossed: true }
+      : null;
+    return {
+      file: L.track.file,
+      beats: L.barT && L.bundle ? L.bundle.beats : null,
+      downbeats: L.bundle?.downbeats ?? [],
+      sections: L.bundle?.sections ?? [],
+      bar: L.barT ? barAt(L.barT, this.position()) : -1,
+      gate,
+    };
   }
 
   // ── decoding ───────────────────────────────────────────────────────────────

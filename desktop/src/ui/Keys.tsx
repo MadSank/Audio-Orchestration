@@ -8,6 +8,7 @@ export function Keys({ experiments = false }: { experiments?: boolean }) {
     ["← ←", "Forever on or off"],
     ["F", "Forever on or off"],
     ["S", "Shuffle on or off (off: the crate's order)"],
+    ["R", "The road, or the record alone"],
     ["V", "Speed: Normal, Slowed, Sped up, Nightcore"],
     ...(experiments ? ([["X", "New: Not again, or bring the song back"], ["L", "New: More like this, from the song playing"]] as [string, string][]) : []),
   ];

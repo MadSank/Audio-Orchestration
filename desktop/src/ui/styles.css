@@ -47,14 +47,14 @@ button { font: inherit; color: inherit; }
 
 /* ── Now Playing ───────────────────────────────────────────────────────── */
 .np { position: relative; overflow: hidden; min-width: 0; }
-.np-record { position: absolute; left: -18%; top: -6%; width: min(92vh, 78%); aspect-ratio: 1; }
+.np-record { position: absolute; left: -8%; top: -14%; width: min(112vh, 94%); aspect-ratio: 1; }
 .np-record svg { width: 100%; height: 100%; display: block; }
 .spin { animation: spin 3.2s linear infinite; animation-play-state: paused; transform-origin: 50% 50%; }
 .spin.playing { animation-play-state: running; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 .np-text { position: absolute; left: 48px; right: 32px; bottom: 36px; display: flex; flex-direction: column; gap: 10px; }
-.np-title { font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 5.2vw, 72px); line-height: 1.04; margin: 0; overflow-wrap: anywhere; max-width: 14em; }
+.np-title { font-family: var(--serif); font-weight: 800; font-size: clamp(30px, 3.4vw, 54px); line-height: 1.04; margin: 0; overflow-wrap: anywhere; max-width: 14em; }
 .np-sub { font-size: 21px; color: var(--paper-dim); }
 .np-words { display: flex; gap: 30px; align-items: center; margin-top: 4px; }
 .transport { display: flex; align-items: center; gap: 34px; margin-top: 8px; }
@@ -69,6 +69,29 @@ button { font: inherit; color: inherit; }
 .heart { position: absolute; top: 26px; right: 30px; background: none; border: 0; cursor: pointer; padding: 6px; }
 .status { min-height: 1.4em; }
 
+/* Light on the vinyl (Shine.tsx): it takes the place of the flat disc and its two bands. */
+.band { opacity: 0.045; }
+.shine { position: absolute; inset: 0.33%; width: 99.34%; height: 99.34%; border-radius: 50%; pointer-events: none; }
+.np-record > svg { position: relative; }
+.np:not(.road) .np-record.lit { --vinyl: transparent; --groove: rgb(238 229 211 / 0.1); --band: transparent; }
+/* The road (RoadView.tsx): the record is its sun, still the thing you turn by hand, behind the land. */
+.road-view { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.np.road, .welcome-scene { background: linear-gradient(to bottom, transparent 12%, var(--sky, transparent) 52%); }
+.np.road .np-record { --d: min(74vh, 72%); width: var(--d); left: 50%; margin-left: calc(var(--d) / -2); top: calc(52vh - var(--d) * 0.68); }
+.np.road .np-record, .welcome-sun { --vinyl: var(--sun, var(--vermilion)); --groove: rgb(14 12 10 / 0.34); --band: var(--night); --label: var(--night); --label-ink: var(--sun, var(--vermilion)); }
+.np.road .band, .welcome-sun .band { opacity: 0.2; }
+.np.road .shine { display: none; }
+/* The words lie over the record: a hand goes through them to it, and only the buttons stop it. */
+.np { user-select: none; -webkit-user-select: none; }
+.np-text { isolation: isolate; pointer-events: none; }
+.np-text :is(button, a, input) { pointer-events: auto; }
+.np-text :is(.lyric-prev, .lyric-next, .lyric-heard) { color: var(--paper-dim); opacity: 0.75; }
+.np-text::before { content: ""; position: absolute; z-index: -1; inset: -90px 0 -36px -48px; pointer-events: none; background: linear-gradient(to top right, rgb(14 12 10 / 0.95) 25%, rgb(14 12 10 / 0.6) 50%, transparent 72%); mask-image: linear-gradient(to top, #000 60%, transparent), linear-gradient(to left, transparent, #000 45%); mask-composite: intersect; }
+/* The road beside the words where there's room, above them where there isn't: never behind them. */
+.welcome-scene { position: absolute; inset: 0 0 0 38%; container-type: size; mask-image: linear-gradient(to right, transparent, #000 30%); }
+.welcome-sun { position: absolute; width: min(74cqh, 66cqw); aspect-ratio: 1; left: 50%; top: 52%; transform: translate(-50%, -68%); }
+.welcome-sun svg { width: 100%; height: 100%; display: block; }
+
 /* The pencil finger (a jump) and the two hands (a song change): the app's drawings. */
 .finger { position: absolute; pointer-events: none; transform-origin: 12% 3%; opacity: 0; }
 .finger.go { animation: finger 1.6s steps(19) forwards; }
@@ -80,7 +103,7 @@ button { font: inherit; color: inherit; }
   100% { opacity: 0; }
 }
 /* The record is the timeline: turned by hand, under a tonearm (Turntable.tsx). */
-.np-record[role="slider"] { cursor: grab; touch-action: none; border-radius: 50%; }
+.np-record[role="slider"] { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 50%; }
 .np-record[role="slider"]:active { cursor: grabbing; }
 .np-record[role="slider"]:focus-visible { outline: 3px solid var(--vermilion); outline-offset: -4px; }
 .arm { position: absolute; overflow: visible; pointer-events: none; }
@@ -124,9 +147,15 @@ button { font: inherit; color: inherit; }
 .obi .mono { color: var(--night); text-align: center; line-height: 1.6; }
 
 /* ── first run ─────────────────────────────────────────────────────────── */
-.welcome { height: 100%; display: grid; place-items: center; padding: 40px; }
-.welcome-inner { max-width: 560px; display: flex; flex-direction: column; gap: 18px; }
+.welcome { position: relative; overflow: hidden; height: 100%; display: grid; align-items: center; padding: 40px clamp(24px, 5vw, 96px); }
+.welcome-inner { position: relative; max-width: min(560px, 38vw); display: flex; flex-direction: column; gap: 18px; }
 .welcome h1 { font-family: var(--serif); font-weight: 800; font-size: 64px; line-height: 1.02; margin: 0; }
+@media (max-width: 960px) {
+  .welcome { align-items: end; overflow-y: auto; padding-top: 44vh; }
+  .welcome-scene { inset: 0 0 auto; height: 46vh; mask-image: linear-gradient(to top, transparent, #000 25%); }
+  .welcome-inner { max-width: 560px; }
+  .welcome h1 { font-size: 46px; }
+}
 .welcome p { color: var(--paper-dim); font-size: 19px; margin: 0; line-height: 1.45; }
 
 /* Synced lyrics: the line now, large, and the next one, dim (never in Ride mode: the phone only). */

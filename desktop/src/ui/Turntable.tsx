@@ -91,7 +91,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 
 /** The elements the turntable moves every frame, outside React (60 fps, no re-render). */
 export interface TurntableRefs {
-  group: SVGGElement | null;
+  /** The whole record: turned as one finished picture, so its long groove isn't drawn again every frame. */
+  disc: SVGSVGElement | null;
   spiral: SVGPathElement | null;
 
   portal: SVGPathElement | null;
@@ -106,7 +107,7 @@ export interface TurntableRefs {
 
 export function useTurntable(player: Player, recordBox: RefObject<HTMLDivElement | null>, frozen: boolean) {
   const refs = useRef<TurntableRefs>({
-    group: null, spiral: null, portal: null, arm: null, head: null, dot: null,
+    disc: null, spiral: null, portal: null, arm: null, head: null, dot: null,
     preview: null, ejectDot: null, ejectTrail: null, time: null,
   }).current;
   const st = useRef({
@@ -151,7 +152,7 @@ export function useTurntable(player: Player, recordBox: RefObject<HTMLDivElement
       if (st.frozen) return; // the hands are carrying the records: leave this one as it was
 
       // The record: turned, its spiral, and the stretch already heard on this visit.
-      refs.group?.setAttribute("transform", `rotate(${((turnAt(shown) * 180) / Math.PI) % 360} ${C} ${C})`);
+      if (refs.disc) refs.disc.style.transform = `rotate(${(((turnAt(shown) * 180) / Math.PI) % 360).toFixed(3)}deg)`;
       if (refs.spiral && st.spiralFile !== tl.file) {
         refs.spiral.setAttribute("d", groovePath(0, total, total));
         st.spiralFile = tl.file;
@@ -192,11 +193,13 @@ export function useTurntable(player: Player, recordBox: RefObject<HTMLDivElement
       refs.dot?.setAttribute("cy", sy.toFixed(1));
 
       // The way out, drawn two bars before a portal.
-      refs.preview?.setAttribute("d", portal && portal.inBars <= 2 && !st.eject ? slingPath(radiusAt(portal.atBar, total), 0.02, 0.6) : "");
+      const way = portal && portal.inBars <= 2 && !st.eject ? slingPath(radiusAt(portal.atBar, total), 0.02, 0.6) : "";
+      if (refs.preview && refs.preview.getAttribute("d") !== way) refs.preview.setAttribute("d", way);
 
       if (refs.time) {
         const sec = secondsAt(tl.barT, shown);
-        refs.time.textContent = `${clock(sec)} / ${clock(tl.duration)}`;
+        const text = `${clock(sec)} / ${clock(tl.duration)}`;
+        if (refs.time.textContent !== text) refs.time.textContent = text;
       }
       const el = recordBox.current;
       if (el && now - st.ariaT > 500) {
@@ -212,6 +215,7 @@ export function useTurntable(player: Player, recordBox: RefObject<HTMLDivElement
       ejectRaf = requestAnimationFrame(ejectFrame);
       const e = st.eject;
       if (!e) {
+        if (refs.ejectDot?.getAttribute("r") === "0") return; // already put away
         refs.ejectDot?.setAttribute("r", "0");
         refs.ejectTrail?.setAttribute("d", "");
         return;
@@ -307,7 +311,16 @@ export function useTurntable(player: Player, recordBox: RefObject<HTMLDivElement
     player.seek(to <= 0 ? 0 : secondsAt(tl.barT, Math.min(to, totalBars(tl.barT, tl.duration) - 1)));
   }, [player]);
 
-  return { refs, eject, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
+  /** Where the needle is, 0 at the middle to 1 at the rim, for the light on the groove. */
+  const needle = useCallback(() => radiusAt(st.shown, st.total) / 298, [st]);
+
+  /** Where a hand is turning the record to, or null: the road goes there with it. */
+  const hand = useCallback(() => {
+    const tl = st.drag?.moved ? player.timeline() : null;
+    return tl ? { s: secondsAt(tl.barT, st.target), bar: st.target } : null;
+  }, [player, st]);
+
+  return { refs, eject, needle, hand, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
 }
 
 /** The tonearm, the way out before a portal, and the fling itself: fixed, while the record turns. */
@@ -317,9 +330,9 @@ export function Arm({ refs, style, lifted }: { refs: TurntableRefs; style: CSSPr
       <path ref={(e) => void (refs.preview = e)} fill="none" stroke="var(--vermilion)" strokeWidth="2.5" strokeDasharray="7 9" />
       <g className="arm-body" opacity={1 - lifted}>
         <line ref={(e) => void (refs.arm = e)} x1={C} y1={C} x2={C + 280} y2={C} stroke="var(--paper)" strokeWidth="4" strokeLinecap="round" />
-        <line ref={(e) => void (refs.head = e)} stroke="var(--paper)" strokeWidth="13" strokeLinecap="round" />
+        <line ref={(e) => void (refs.head = e)} x1={C + 250} y1={C} x2={C + 280} y2={C} stroke="var(--paper)" strokeWidth="13" strokeLinecap="round" />
         <circle cx={C} cy={C} r="19" fill="var(--night)" stroke="var(--paper)" strokeWidth="4" />
-        <circle ref={(e) => void (refs.dot = e)} r="7" fill="var(--vermilion)" />
+        <circle ref={(e) => void (refs.dot = e)} cx={C + 280} cy={C} r="7" fill="var(--vermilion)" />
       </g>
       <path ref={(e) => void (refs.ejectTrail = e)} fill="none" stroke="var(--vermilion)" strokeWidth="9" strokeLinecap="round" opacity="0.6" />
       <circle ref={(e) => void (refs.ejectDot = e)} r="0" fill="var(--vermilion)" />
