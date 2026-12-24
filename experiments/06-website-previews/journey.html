@@ -15,6 +15,7 @@
   .in[data-off] { visibility: hidden; }
   #hero .in { justify-content: flex-end; padding-bottom: 7vh; max-width: 48rem; }
   #groove .in, #ride .in, #cross .in { justify-content: flex-start; padding-top: 8vh; } #ride .in { max-width: 46rem; }
+  #groove .in { max-width: 62rem; }
   #groove h2, #groove .say { background: var(--night); width: max-content; max-width: 100%; padding: 4px 16px 6px 0; margin: 0; box-shadow: -40px 0 0 var(--night); }
   .row { display: flex; align-items: center; gap: 8px 32px; margin-top: 1.6rem; flex-wrap: wrap; }
   #guess { width: 150px; height: 150px; border-radius: 50%; background: var(--red); color: var(--night); font: 800 1.5rem/1.1 var(--display); margin-top: 1.6rem; transition: transform 0.2s var(--ease); } #guess:active { transform: scale(0.9); }
@@ -202,11 +203,11 @@ function frame(now) {
     road.draw(rg, w - obi, h, dt, { aim: soft[0], sunk: disc ? smooth(0.6, 0.98, stage) : 1, open: smooth(1.2, 1.95, stage), up: smooth(2.02, 2.42, stage), sun: { x: o[0], y: o[1], r: e[0] - o[0] }, side: small || calm ? 0 : 1 - ridden, bass: beat, flash, disc: 1, still: calm });
   }
   if (!disc || onRoad === 1) { g.clearRect(0, 0, w, h); return; }
-  const res = scale * (dive > 0.05 ? 0.56 : 1), on = second > 0.5 ? 1 : 0, r = song ? rOf(player.bar, barS) : R0, mark = arc ?? (player.next && !player.next.crossed ? player.next : null);
+  const res = Math.min(scale, Math.sqrt(1.1e6 / (w * h))) * (dive > 0.05 ? 0.8 : 1), on = second > 0.5 ? 1 : 0, r = song ? rOf(player.bar, barS) : R0, mark = arc ?? (player.next && !player.next.crossed ? player.next : null);
   disc.listen(player.playing || held ? player.ears : null, now / 1000);
   disc.draw(Math.round(w * res), Math.round(h * res), {
     uShift: cam.shift, uCam: cam.pos, uRight: cam.right, uUp: cam.up, uFwd: cam.fwd, uFov: cam.fov, uAng: on ? angle * 0.1 : angle, uAng2: on ? angle : angle * 0.1, uNear: [c, n], uDive0: NEEDLE - angle,
-    uDive: dive, uPlay: 1, uDark: dark, uShock: dark > 0.4 || calm ? 9 : shock, uLive: (1 - dark) * (1 - dive) * smooth(JUMP - 0.4, JUMP, stage) * (1 - smooth(EARS + 0.5, EARS + 1, stage)), uTime: calm ? 0 : (now / 1000) % 100, uBass: beat,
+    uDive: 0, uPlay: 1, uDark: dark, uShock: dark > 0.4 || calm ? 9 : shock, uLive: (1 - dark) * (1 - dive) * smooth(JUMP - 0.4, JUMP, stage) * (1 - smooth(EARS + 0.5, EARS + 1, stage)), uTime: calm ? 0 : (now / 1000) % 100, uBass: beat,
     uMark: [r, mark ? rOf(mark.fromBar, barS) : 9, mark ? rOf(mark.toBar, barS) : 9, on], uLight: [x2 + 0.7 + mx * 1.4, -0.7 + my * 1.2],
   });
 
