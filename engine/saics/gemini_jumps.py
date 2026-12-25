@@ -40,8 +40,14 @@ COLUMNS = ("source", "verdict", "gemini_rating", "file", "from_s", "to_s", "labe
            "issues")  # fmt: skip
 
 
-def work_dir(eval_dir: Path) -> Path:
-    return Path(eval_dir) / "results" / "gemini_jumps"
+def work_dir(eval_dir: Path, batch: int = 1) -> Path:
+    """Each batch of songs has its own folder: a batch is planned once, over all its clips."""
+    return Path(eval_dir) / "results" / ("gemini_jumps" if batch == 1 else f"gemini_jumps_{batch}")
+
+
+def _clips(out: Path) -> list[dict]:
+    p = out / "manifest.json"
+    return json.loads(p.read_text("utf-8"))["clips"] if p.exists() else []
 
 
 def _feedback(folder: Path) -> dict[str, list[tuple[float, float]]]:
@@ -81,19 +87,23 @@ def pick_jumps(bundles: list[dict], marked: dict, n: int, seed: int = 7) -> list
     return rows[:n]
 
 
-def render(folder: Path, eval_dir: Path, n: int = 300, seed: int = 7, log=print) -> Path:
-    """Render the picked jumps; resumable (clips already in the manifest are kept)."""
+def render(folder: Path, eval_dir: Path, n: int = 300, seed: int = 7, log=print,
+           batch: int = 1) -> Path:  # fmt: skip
+    """Render the picked jumps; resumable (clips already in the manifest are kept). A later
+    `batch` takes only songs no earlier one had."""
     from saics.evaluation import _seam_clip
     from saics.io import decode
 
     folder = Path(folder)
-    out = work_dir(eval_dir)
+    out, seed = work_dir(eval_dir, batch), seed + batch - 1
+    rated = {c["file"] for b in range(1, batch) for c in _clips(work_dir(eval_dir, b))}
     (out / "audio").mkdir(parents=True, exist_ok=True)
     man_p = out / "manifest.json"
     man = json.loads(man_p.read_text("utf-8")) if man_p.exists() else {"clips": []}
     have = {(c["file"], c["from_s"], c["to_s"]) for c in man["clips"]}
     bundles = [json.loads(p.read_text("utf-8"))
                for p in sorted((folder / ".saics" / "tracks").glob("*.json"))]  # fmt: skip
+    bundles = [b for b in bundles if b["track"]["file"] not in rated]
     picks = pick_jumps(bundles, _feedback(folder), n, seed)
     for i, r in enumerate(picks, 1):
         if (r["file"], r["from_s"], r["to_s"]) in have:
@@ -137,14 +147,14 @@ def plan(clip_ids: list[str], seed: int = 7, size: int = BATCH) -> list[dict]:
 
 
 def run(eval_dir: Path, workers: int = 3, limit: int | None = None, seed: int = 7,
-        timeout_s: int = 900) -> Path:  # fmt: skip
+        timeout_s: int = 900, batch: int = 1) -> Path:  # fmt: skip
     eval_dir = Path(eval_dir)
-    out = work_dir(eval_dir)
+    out = work_dir(eval_dir, batch)
     man = json.loads((out / "manifest.json").read_text("utf-8"))
     by_id = {c["id"]: c for c in man["clips"]}
     anc = anchors(eval_dir, seed)
     anc_audio = gj.prepare_audio(anc, eval_dir / "results" / "gemini" / "audio")
-    batches = plan(list(by_id), seed)
+    batches = plan(list(by_id), seed + batch - 1)
     runs = out / "runs.jsonl"
     done = set()
     if runs.exists():
@@ -191,11 +201,14 @@ def verdict(rating: float) -> str:
 
 
 def flags(folder: Path, eval_dir: Path) -> Path:
-    """Latest Gemini rating per jump -> `.saics/gemini_jump_flags.csv`, worst first."""
-    out = work_dir(eval_dir)
-    man = {c["id"]: c for c in json.loads((out / "manifest.json").read_text("utf-8"))["clips"]}
+    """Latest Gemini rating per jump, every batch -> `.saics/gemini_jump_flags.csv`, worst first."""
+    outs = [work_dir(eval_dir)]
+    while (more := work_dir(eval_dir, len(outs) + 1)).exists():
+        outs.append(more)
+    man = {c["id"]: c for out in outs for c in _clips(out)}
     got: dict = {}
-    for line in (out / "runs.jsonl").read_text("utf-8").splitlines():
+    logs = [out / "runs.jsonl" for out in outs if (out / "runs.jsonl").exists()]
+    for line in (x for p in logs for x in p.read_text("utf-8").splitlines()):
         row = json.loads(line)
         for cid, v in (row.get("clips") or {}).items() if row.get("ok") else ():
             got[cid] = v
@@ -350,11 +363,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--n", type=int, default=300)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--batch", type=int, default=1, help="2, 3...: songs no earlier batch had")
     a = ap.parse_args(argv)
     if a.step == "render":
-        render(a.folder, a.eval_dir, a.n)
+        render(a.folder, a.eval_dir, a.n, batch=a.batch)
     elif a.step == "run":
-        run(a.eval_dir, a.workers, a.limit)
+        run(a.eval_dir, a.workers, a.limit, batch=a.batch)
     elif a.step == "check":
         build_check(a.folder, a.eval_dir)
     elif a.step == "agreement":

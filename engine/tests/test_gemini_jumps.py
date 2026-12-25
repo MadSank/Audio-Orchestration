@@ -137,3 +137,36 @@ def test_owner_feedback_reads_the_check_round(tmp_path):
                for c, r in zip(man["clips"], (1, 5), strict=True)]  # fmt: skip
     (eval_dir / "results" / "ratings_check.json").write_text(json.dumps({"ratings": ratings}))
     assert write_jump_feedback(folder, eval_dir, log=lambda *a: None) == 2
+
+
+def test_a_new_batch_takes_only_songs_not_rated_yet_and_the_flags_hold_both(tmp_path, monkeypatch):
+    import json
+
+    import numpy as np
+
+    monkeypatch.setattr("saics.io.decode", lambda *a, **k: np.zeros(100 * G.SR, np.float32))
+    tracks = tmp_path / "music" / ".saics" / "tracks"
+    tracks.mkdir(parents=True)
+    ev = tmp_path / "eval"
+
+    def song(f):
+        (tracks / f"{f}.json").write_text(json.dumps(_bundle(f, [_j(40, 100, 0.9)])), "utf-8")
+
+    def rated(batch, rating):
+        d = G.work_dir(ev, batch)
+        clips = json.loads((d / "manifest.json").read_text("utf-8"))["clips"]
+        row = {"batch_id": "jump-b000", "ok": True,
+               "clips": {c["id"]: {"rating": rating, "issues": []} for c in clips}}  # fmt: skip
+        (d / "runs.jsonl").write_text(json.dumps(row) + "\n", "utf-8")
+        return clips
+
+    song("a.mp3")
+    G.render(tmp_path / "music", ev, log=lambda *_: None)
+    one = rated(1, 5)
+    song("b.mp3")
+    G.render(tmp_path / "music", ev, batch=2, log=lambda *_: None)
+    two = rated(2, 1)
+    assert [c["file"] for c in one] == ["a.mp3"] and [c["file"] for c in two] == ["b.mp3"]
+    assert one[0]["id"] != two[0]["id"]
+    got = G._read_flags(G.flags(tmp_path / "music", ev))
+    assert [(r["file"], r["verdict"]) for r in got] == [("b.mp3", "bad"), ("a.mp3", "good")]
