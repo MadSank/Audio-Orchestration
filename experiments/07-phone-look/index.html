@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SAICS on the phone: preview</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="site.css">
+<style>
+html, body { height: 100%; overflow: hidden; }
+body { display: grid; place-items: center; background: #050504; }
+#phone { position: relative; width: 390px; height: min(844px, 100dvh - 24px); overflow: hidden; background: var(--night); border-radius: 34px; user-select: none; -webkit-user-select: none; touch-action: none; --strip: 80px; }
+#phone canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #road, #fx { pointer-events: none; }
+#names { position: absolute; inset: 0; pointer-events: none; }
+#names button { position: absolute; left: 0; top: 0; pointer-events: auto; text-align: left; white-space: nowrap; font: 800 34px/1.1 var(--display); transform-origin: 0 50%; padding: 8px 0; will-change: transform; } #names .on { color: var(--word); }
+#names small { display: block; font: 400 15px/1.3 var(--body); color: var(--dim); white-space: normal; width: 190px; }
+.page { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.35s, visibility 0.35s; } .page:not(.here) { opacity: 0; visibility: hidden; } .page button { pointer-events: auto; } .page:not(.here) button { pointer-events: none; }
+.shade::before { content: ""; position: absolute; inset: 44% 0 0; background: linear-gradient(transparent, rgb(14 12 10 / 0.82) 38%, var(--night) 82%); }
+h1 { font-size: 46px; } h2 { font-size: 36px; line-height: 1.08; }
+.top { position: absolute; left: 24px; right: 24px; top: 44px; }
+.low { position: absolute; left: 24px; right: 24px; bottom: 30px; }
+#play .low, #ride .low, #ride .top { right: calc(var(--strip) + 22px); }
+.bar { position: absolute; left: 12px; right: calc(var(--strip) + 10px); top: 34px; display: flex; justify-content: space-between; align-items: center; }
+.icon { width: 48px; height: 48px; display: grid; place-items: center; } .icon svg { width: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .icon[aria-pressed=true] { color: var(--red); } .icon[aria-pressed=true] svg { fill: currentColor; }
+.word { font-size: 17px; padding: 13px 0; color: var(--paper); } .word[aria-pressed=true] { color: var(--word); }
+.words { display: flex; justify-content: space-between; margin-top: 4px; }
+.sub { color: var(--dim); font-size: 17px; } .mono { font-size: 13px; }
+.keys { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; } .keys .play { width: 78px; height: 78px; } .keys .play svg { width: 30px; } .skip { width: 56px; height: 56px; display: grid; place-items: center; } .skip svg { width: 26px; fill: currentColor; }
+#strip { position: absolute; inset: 0 0 0 auto; width: var(--strip); background: var(--red); color: var(--night); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 48px 0 26px; transition: transform 0.6s var(--ease); } #strip.away { transform: translateX(101%); }
+#strip b { font: 800 40px/1 var(--display); writing-mode: vertical-rl; white-space: nowrap; } #strip .mono { color: var(--night); text-align: center; }
+.mini { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .mini .open { text-align: left; } .mini b { display: block; font: 800 20px/1.2 var(--display); } .mini .play { width: 58px; height: 58px; } .mini .play svg { width: 22px; }
+#ride h2 { font-size: 44px; } #ride .sub { font: 600 22px/1.3 var(--body); color: var(--paper); margin-top: 10px; } #ride .word { font-size: 30px; padding: 18px 24px 18px 0; }
+#big { position: absolute; left: 0; top: 0; width: 1px; height: 1px; } #big::before { content: ""; position: absolute; width: var(--d); height: var(--d); border-radius: 50%; background: var(--paper); transform: translate(-50%, -50%); }
+#big svg { position: absolute; width: 74px; transform: translate(-50%, -50%); fill: var(--night); } #big .pause, .playing #big .go { display: none; } .playing #big .pause { display: block; }
+#finger { position: absolute; left: 0; top: 0; height: 560px; width: auto; transform-origin: 12% 3%; pointer-events: none; visibility: hidden; }
+nav { position: fixed; left: calc(50% + 235px); top: 50%; transform: translateY(-50%); display: grid; gap: 4px; justify-items: start; } nav .word { font-size: 22px; padding: 9px 0; }
+@media (max-width: 760px) { nav { display: none; } } @media (max-width: 480px) { #phone { width: 100%; height: 100dvh; border-radius: 0; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="phone">
+  <canvas id="gl"></canvas><canvas id="fx"></canvas><canvas id="road"></canvas>
+  <div class="page" id="tune"><div class="top"><h1>Tune in</h1><p class="mono">Turn the record to choose</p></div><div id="names"></div>
+    <div class="low mini"><button class="open" data-to="play"><b class="title"></b><span class="mono state"></span></button><button class="play"></button></div></div>
+  <div class="page shade" id="play">
+    <div class="bar"><button class="icon" data-to="tune" aria-label="Back to stations"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button><button class="word" id="toRoad" aria-pressed="false">Road</button><button class="icon" id="heart" aria-label="Like" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.3C7 16.6 3.5 13.4 3.5 9.4 3.5 6.700 5.600 4.700 8 4.700c1.700 0 3.200.9 4 2.400.8-1.500 2.300-2.400 4-2.400 2.400 0 4.500 2 4.500 4.700 0 4-3.500 7.200-8.500 10.900z"/></svg></button></div>
+    <div class="low"><h2 class="title"></h2><p class="sub">Demo artist</p><p class="mono state" style="margin-top:6px"></p>
+      <div class="words"><button class="word" id="forever" aria-pressed="true">Forever</button><button class="word" id="vinyl" aria-pressed="false">Vinyl</button><button class="word" id="speed" aria-pressed="false">Speed</button></div>
+      <div class="keys"><button class="skip" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M19 4L7 12l12 8zM3 4h3v16H3z"/></svg></button><button class="play"></button><button class="skip" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M5 4l12 8-12 8zM18 4h3v16h-3z"/></svg></button></div></div></div>
+  <div class="page" id="ride"><div class="top"><h2 class="title"></h2><p class="sub state"></p></div><div id="big" aria-hidden="true"></div><div class="low"><button class="word" id="next2">Next</button></div></div>
+  <aside id="strip" class="away"><b class="title"></b><p class="mono"><span>116</span><br><span id="key">8A</span></p></aside>
+  <img id="finger" src="assets/hand1.webp" alt="">
+</div>
+<nav aria-label="Screens"><button class="word" data-to="tune">Tune in</button><button class="word" data-to="play">Now playing</button><button class="word" data-to="road">The road</button><button class="word" data-to="ride">Ride</button></nav>
+<script type="module" src="main.js"></script>
+</body>
+</html>
