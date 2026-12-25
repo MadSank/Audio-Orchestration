@@ -280,6 +280,9 @@ object UnwoundStage {
     val s = scene ?: return
     val d = display ?: return
     val t = w.texture ?: return
+    // Back from the background, Android gives the view's buffer its full size again and tells nobody:
+    // the picture, drawn smaller (surface), would then fill only a corner of it.
+    t.setDefaultBufferSize(w.w, w.h)
     val surface = w.surface ?: EGL14.eglCreateWindowSurface(d, config, t, intArrayOf(EGL14.EGL_NONE), 0).also {
       check(it != null && it != EGL14.EGL_NO_SURFACE) { "no window" }
       w.surface = it

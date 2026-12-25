@@ -74,7 +74,7 @@ export default function Versions() {
             const ink = on ? color.night : color.paper;
             const label = `${versionLabel(v.version)}${on ? ", playing" : ""}`;
             return (
-              <SvgText key={v.uri} fontFamily={font.narrowBold} fontSize={17} letterSpacing={1.5} fill={ink}>
+              <SvgText key={v.uri} fontFamily={font.narrowBold} fontSize={17} letterSpacing={1.5} fill={ink} textAnchor="middle">
                 <TextPath href={`#ring${i}`} startOffset="50%" textAnchor="middle">{label}</TextPath>
               </SvgText>
             );
