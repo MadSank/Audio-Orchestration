@@ -1,0 +1,29 @@
+@font-face { font-family: "Archivo"; src: url("archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+:root { --face: "Archivo", sans-serif; --page: #17191C; --page-ink: #AEB4BC; --ink: #EDF1F5; --soft: #A9B4BF; --lit: #FFFFFF; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; overflow-x: clip; }
+body { background: var(--page); color: var(--page-ink); font: 400 17px/1.4 var(--face); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+h2, p { margin: 0; }
+#row { display: flex; gap: 32px; justify-content: safe center; padding: 24px; overflow-x: auto; min-height: 100dvh; align-items: center; }
+figure { margin: 0; flex: none; }
+.tabs { display: flex; gap: 22px; padding: 14px 6px 0; } .tabs button { padding: 10px 0; } .tabs [aria-pressed=true] { color: var(--ink); font-weight: 700; }
+.phone { position: relative; width: 390px; height: 844px; border-radius: 40px; overflow: hidden; color: var(--ink); background: #05070A; user-select: none; -webkit-user-select: none; touch-action: none; }
+.phone canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.phone .line-map { inset: auto 24px 172px 24px; width: 342px; height: 56px; pointer-events: none; }
+.view { position: absolute; inset: 0; transition: opacity 0.35s; pointer-events: none; } .view button { pointer-events: auto; }
+.phone:not([data-v=play]) :is(.play-v, .line-map), .phone:not([data-v=stations]) .stations-v, .phone:not([data-v=ride]) .ride-v { opacity: 0; visibility: hidden; }
+.shade::before { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgb(3 5 8 / 0.72) 45%, rgb(3 5 8 / 0.9)); }
+svg { display: block; fill: currentColor; } .playing .go, body:not(.playing) .pause { display: none; }
+.title { position: absolute; left: 24px; right: 24px; bottom: 266px; overflow-wrap: break-word; }
+.state { position: absolute; left: 24px; bottom: 236px; color: var(--soft); font-size: 17px; }
+.words { position: absolute; right: 24px; bottom: 224px; display: flex; gap: 22px; } .words button { padding: 12px 0; color: var(--soft); } .words [aria-pressed=true] { color: var(--lit); font-weight: 650; }
+.keys { position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; align-items: center; justify-content: space-between; } .keys button { width: 64px; height: 64px; display: grid; place-items: center; } .keys svg { width: 30px; } .keys .play { width: 92px; height: 92px; } .keys .play svg { width: 50px; }
+.big { position: absolute; left: 24px; right: 24px; top: 60px; } .after { position: absolute; left: 24px; bottom: 34px; font-size: 32px; padding: 16px 40px 16px 0; }
+.list { position: absolute; left: 24px; right: 24px; top: 96px; bottom: 70px; display: flex; flex-direction: column; justify-content: space-between; } .list button { padding: 14px 0; transition: color 0.2s, transform 0.3s; } .list button:hover { transform: translateX(8px); }
+
+.visor .title { font: 300 46px/1.02 var(--face); letter-spacing: -0.035em; } .visor .big { font: 200 64px/1 var(--face); letter-spacing: -0.04em; } .visor .after { font-weight: 300; } .visor .list button { font: 700 47px/1 var(--face); letter-spacing: -0.035em; }
+.deep { --lit: #A9FFF0; --soft: #86AEB6; } .deep .title { font: 500 40px/1.02 var(--face); font-stretch: 70%; } .deep .big { font: 400 74px/0.95 var(--face); font-stretch: 66%; } .deep .after { font-stretch: 72%; font-weight: 500; } .deep .list button { font: 500 42px/1 var(--face); font-stretch: 70%; } .deep .list button:nth-child(n+2) { opacity: 0.88; } .deep .list button:nth-child(n+4) { opacity: 0.72; } .deep .list button:nth-child(6) { opacity: 0.62; }
+.magnet { --soft: #9BA0A8; } .magnet .title { font: 720 40px/0.98 var(--face); font-stretch: 125%; letter-spacing: -0.045em; } .magnet .big { font: 780 52px/0.94 var(--face); font-stretch: 125%; letter-spacing: -0.06em; } .magnet .after { font-stretch: 125%; font-weight: 720; } .magnet .list button { font: 720 32px/1 var(--face); font-stretch: 125%; letter-spacing: -0.045em; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
