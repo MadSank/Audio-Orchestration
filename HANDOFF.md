@@ -25,6 +25,11 @@ needs are repeated below. Last updated 2026-12-25.
   every screen's `UnwoundView` (only the showing one is drawn). It only reads the player and never touches the audio thread. A phone
   that can't draw it gets a plain record (`src/Unwound.tsx`). Seeking moved from turning the record to `src/SeekLine.tsx`; the obi
   strip, tonearm and pencil hand are gone from the phone. "Report a problem" says how it is drawing.
+- **Unwound reviewed and part-checked** (2026-12-25, paused by the owner; `88f9f4a`): the 13 reported review bugs are fixed, 266 Kotlin and
+  52 app tests pass. Seen working on the emulator: Stations, player, whole song, seeking (paused too), song change, Japanese and Telugu
+  titles, Ride, crate, Settings, versions, groups, Last ride, Set aside, Privacy. **Still to do:** centre the name on a version's ring
+  (`versions.tsx`, the TextPath's textAnchor); check lyrics, the Experiments row, coming back to the app, the planner, a jump and first run;
+  build the arm64 APK (none has this look yet); install when the owner connects the phone. Nothing pushed.
 - **PC app's new look published** (2026-12-24; `main` 2d35def, same recipe): lit vinyl record, Road view (R), turning the record rides the road.
   Published 2026-12-24 (main 7742618): the new front page in `web/` (`index.html`, `main.js`, `ride/`) and the drawings page `web/how.html`.
 - **Website published** (2026-12-23, 23:25; `main` 99c5b15 = main plus v6's `web/`, `desktop/` and `app/src/versus.ts`; v6 itself not
