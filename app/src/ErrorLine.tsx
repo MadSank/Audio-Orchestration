@@ -30,7 +30,7 @@ export function ErrorLine() {
   if (!error || !errorVisible(error, now, dismissed)) return null;
   return (
     <Pressable accessibilityRole="alert" onPress={() => setDismissed(error.at)} style={[s.line, { top: insets.top + 6 }]}>
-      <Mono c={color.vermilion}>SOMETHING WENT WRONG · TAP TO HIDE</Mono>
+      <Mono c={color.ember}>SOMETHING WENT WRONG · TAP TO HIDE</Mono>
       <Narrow c={color.paper} numberOfLines={3}>{error.text}</Narrow>
     </Pressable>
   );

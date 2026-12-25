@@ -1,10 +1,11 @@
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { PermissionsAndroid, Platform, ScrollView, View } from "react-native";
+import { PermissionsAndroid, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { Unwound } from "../Unwound";
 import { libraryChanged } from "../usePlayer";
 import { color } from "../theme/tokens";
 
@@ -15,6 +16,8 @@ import { color } from "../theme/tokens";
  */
 export default function Welcome({ onDone }: { onDone: () => void }) {
   const k = useK();
+  const focused = useIsFocused();
+  const { width, height } = useWindowDimensions();
   const router = useRouter();
   const [note, setNote] = useState("");
   const [online, setOnline] = useState(false);
@@ -46,7 +49,8 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
+      <Unwound showing={focused} dial={[width * 0.94, height * 0.1, width * 0.52]} />
+      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: Math.max(24, height * 0.2), gap: 16 }}>
         <Serif accessibilityRole="header" size={44 * k}>Your music,{"\n"}without an end</Serif>
         <Narrow>
           SAICS listens to each of your songs once, on this phone, and then plays them as endless loops and seamless mixes. Nothing is
@@ -69,7 +73,7 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
         </View>
         <Word label="Choose music folder" on onPress={start} />
         <Word label="Privacy" onPress={() => router.push("/privacy")} />
-        {note ? <Narrow c={color.vermilion} accessibilityLiveRegion="polite">{note}</Narrow> : null}
+        {note ? <Narrow c={color.ember} accessibilityLiveRegion="polite">{note}</Narrow> : null}
       </ScrollView>
     </SafeAreaView>
   );

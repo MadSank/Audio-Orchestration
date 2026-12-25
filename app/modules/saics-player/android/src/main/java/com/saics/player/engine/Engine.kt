@@ -598,6 +598,18 @@ class Engine(private val context: Context, private val listener: Listener) {
     )
   }
 
+  /** What the unwinding record is drawn from (UnwoundStage): the song playing, only ever read. */
+  class Look(val id: String, val pcm: Pcm, val bars: IntArray?, val jumps: List<Bundle.Jump>)
+
+  fun look(): Look? = loaded.getOrNull(renderer.slot)?.let { Look(it.song.id, it.pcm, it.bars(), it.bundle?.jumps ?: emptyList()) }
+
+  @Volatile private var jumpIssued: Instruction? = null
+
+  /** The Forever jump about to be taken in the song playing, or null. */
+  fun comingJump(): Instruction? = jumpIssued?.takeIf {
+    it.from == renderer.slot && renderer.frame < it.at && (renderer.pending.get() === it || renderer.armedSlot >= 0)
+  }
+
   /** Speed (Round 3): song frames per output frame, pitch and tempo together. Positions stay in song time. */
   /** Speed's choice (Speed.ALL); the scheduler sets each song's rate from it and the song's tempo. */
   @Volatile var speedChoice = 0
@@ -817,7 +829,9 @@ class Engine(private val context: Context, private val listener: Listener) {
     val to = bars[j.toBar]
     if (to + XF_HALF > cur.pcm.frames) return // target not decoded yet: carry on
     val rho = correlation(cur.pcm, at, cur.pcm, to, XF_HALF)
-    renderer.pending.set(Instruction(cs, at, cs, to, XF_HALF, rho, tag = TAG_JUMP, trim = 0f))
+    val ins = Instruction(cs, at, cs, to, XF_HALF, rho, tag = TAG_JUMP, trim = 0f)
+    jumpIssued = ins
+    renderer.pending.set(ins)
     log("jump ${j.label} ($why) at ${at / ENGINE_RATE.toDouble()}s rho=%.2f".format(rho))
     jumpPending = "${j.label} ($why)" // reported when it executes (see tick)
     jumpHeard = b?.let { "${it.barStart(j.fromBar)}|${it.barStart(j.toBar)}|${cur.song.id}" }

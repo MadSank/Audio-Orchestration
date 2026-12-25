@@ -6,7 +6,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer, { type Analysis, type JustPlayedRow, type MostPlayedRow, type PortalGroup, readingNote, type Track } from "../../modules/saics-player";
 import { artistLine, counted, displayName, versionLabel } from "../names";
-import { keyColor, MiniRecord, Mono, Narrow, Serif, useK, Word } from "../obi";
+import { keyColor, MiniRecord, Mono, Narrow, Record, Serif, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
 
@@ -60,7 +60,7 @@ export default function Crate() {
   // pushed every row below it, so picking a song dragged the list along under the finger.
   const header = q ? undefined : (
     <View style={s.portals}>
-      <Mono c={color.vermilion} numberOfLines={1}>{state?.title ? `PORTALS FROM ${displayName(state.title).title.toUpperCase()}` : " "}</Mono>
+      <Mono c={color.ember} numberOfLines={1}>{state?.title ? `PORTALS FROM ${displayName(state.title).title.toUpperCase()}` : " "}</Mono>
       <Narrow numberOfLines={1}>{portals.length ? portals.map((p) => displayName(p.title).title).join(", ") : state?.title ? "None yet" : " "}</Narrow>
     </View>
   );
@@ -73,7 +73,7 @@ export default function Crate() {
           <Word label="Groups" size={17} onPress={() => router.push("/groups")} />
         </View>
         <Mono>{loading ? "LOADING…" : `${counted(groups.length, "SONG")} · ${counted(tracks.length, "VERSION")}`}</Mono>
-        {reading ? <Mono c={color.vermilion}>{reading}</Mono> : null}
+        {reading ? <Mono c={color.ember}>{reading}</Mono> : null}
         {state?.experiments ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 18, marginTop: 6 }}>
             <Word label="Just played" size={17} on={!!recent} accessibilityHint="New: the last 20 songs you heard, newest first"
@@ -133,16 +133,10 @@ function Row({ group, index, analysis, open, onToggle, next }: { group: SongGrou
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => (n > 1 ? onToggle() : SaicsPlayer.playTrack(m.uri))}
         onLongPress={next ? () => SaicsPlayer.playNext(m.uri).catch(() => {}) : undefined} accessibilityHint={next ? "Hold: play this song next" : undefined}
         style={({ pressed }) => [{ height: ROW, opacity: pressed ? 0.65 : 1 }]}>
-        <Svg width={112} height={112} viewBox="0 0 120 120" style={{ position: "absolute", left: dx, top: -13 }}>
-          <Circle cx={60} cy={60} r={58} fill={color.vinyl} stroke={color.groove} />
-          <Circle cx={60} cy={60} r={46} fill="none" stroke={color.groove} />
-          <Circle cx={60} cy={60} r={36} fill="none" stroke={color.groove} />
-          <Circle cx={60} cy={60} r={20} fill={analysed ? keyColor(m.camelot) : color.unread} />
-          <Circle cx={60} cy={60} r={3} fill={color.night} />
-        </Svg>
+        <View style={{ position: "absolute", left: dx, top: -13 }}><Record size={112} label={analysed ? keyColor(m.camelot) : color.unread} /></View>
         <View style={{ position: "absolute", left: dx + 124, right: 16, top: 14 }}>
           <Serif size={21} numberOfLines={1}>{displayName(group.name || m.title).title}</Serif>
-          <Mono c={analysed ? color.paperDim : color.vermilion} style={{ marginTop: 3 }}>{note}</Mono>
+          <Mono c={analysed ? color.paperDim : color.ember} style={{ marginTop: 3 }}>{note}</Mono>
         </View>
       </Pressable>
       {open ? group.versions.map((v) => <Pressing key={v.uri} track={v} analysis={analysis} left={dx + 124} next={next} />) : null}

@@ -19,7 +19,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.night }, animation: "fade" }}>
-        <Stack.Screen name="now-playing" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="now-playing" options={{ animation: "fade" }} />
         <Stack.Screen name="versions" options={{ animation: "fade" }} />
       </Stack>
       <ErrorLine />

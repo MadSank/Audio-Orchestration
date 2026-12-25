@@ -135,8 +135,8 @@ export default function Helmet() {
         ))}
         {map.rows.map((r) => (
           <View key={`${r.y}`} style={[s.act, { top: r.y - 13 }]}>
-            <Mono c={color.vermilion}>{r.n}</Mono>
-            <Serif size={18} c={tour?.includes(r.key) ? color.vermilion : undefined} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flex: 1 }}>{r.text}</Serif>
+            <Mono c={color.ember}>{r.n}</Mono>
+            <Serif size={18} c={tour?.includes(r.key) ? color.ember : undefined} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flex: 1 }}>{r.text}</Serif>
           </View>
         ))}
       </View>
@@ -145,7 +145,7 @@ export default function Helmet() {
         <Mono>MUSIC FOLDER</Mono>
         <Narrow numberOfLines={2} c={color.paper}>{folder ? decodeURIComponent(folder.split("/tree/")[1] ?? folder) : "Not chosen yet"}</Narrow>
         <Mono>{scanning ? "scanning…" : counted(count ?? state?.libraryCount ?? 0, "file")}</Mono>
-        {scanError ? <Mono c={color.vermilion} numberOfLines={3}>Scan failed: {scanError}</Mono> : null}
+        {scanError ? <Mono c={color.ember} numberOfLines={3}>Scan failed: {scanError}</Mono> : null}
         <View style={s.row}>
           <Word label={folder ? "Change folder" : "Choose folder"} on={!folder} onPress={pick} />
           {folder ? <Word label="Rescan" onPress={scan} /> : null}
@@ -190,7 +190,7 @@ export default function Helmet() {
         ListHeaderComponent={head}
         contentContainerStyle={{ paddingBottom: 12 }}
         renderItem={({ item }) => (
-          <Mono c={item.type === "action" ? color.vermilion : color.paperDim} style={{ paddingHorizontal: 24, paddingVertical: 1 }}>{new Date(item.at).toLocaleTimeString()}  {describe(item)}</Mono>
+          <Mono c={item.type === "action" ? color.ember : color.paperDim} style={{ paddingHorizontal: 24, paddingVertical: 1 }}>{new Date(item.at).toLocaleTimeString()}  {describe(item)}</Mono>
         )}
       />
     </SafeAreaView>

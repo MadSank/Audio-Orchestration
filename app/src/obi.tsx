@@ -1,12 +1,12 @@
 import { useRouter } from "expo-router";
-import { memo, useEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from "react-native";
-import Svg, { Circle, Defs, Path, Text as SvgText, TextPath } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer, { type PlayerState } from "../modules/saics-player";
 import { displayName } from "./names";
 import { scaleFor } from "./scale";
-import { color, font, OBI_WIDTH, target } from "./theme/tokens";
+import { color, font, target } from "./theme/tokens";
 
 /** What the layouts are scaled by on this screen (src/scale.ts). */
 export function useK(): number {
@@ -39,12 +39,12 @@ export function Mono({ size = 12, c = color.paperDim, style, ...p }: TextProps &
   return <Text numberOfLines={1} maxFontSizeMultiplier={MAX_GROWTH} {...p} style={[{ fontFamily: font.mono, fontSize: size, color: c }, style]} />;
 }
 
-/** The only kind of button text: a serif word you tap, vermilion when it's on. */
+/** The only kind of button text: a serif word you tap, lit when it's on. */
 export function Word({ label, on, size = 20, style, ...p }: PressableProps & { label: string; on?: boolean; size?: number; style?: StyleProp<ViewStyle> }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} {...p}
       style={({ pressed }) => [{ minHeight: target.min, justifyContent: "center", opacity: pressed ? 0.6 : 1 }, style]}>
-      <Serif size={size} c={on ? color.vermilion : color.paper} numberOfLines={1}>{label}</Serif>
+      <Serif size={size} c={on ? color.ember : color.paper} numberOfLines={1}>{label}</Serif>
     </Pressable>
   );
 }
@@ -57,30 +57,29 @@ export function keyColor(camelot: string | undefined): string {
   return `hsl(${(n * 30 + 330) % 360}, ${major ? 85 : 68}%, ${major ? 62 : 54}%)`;
 }
 
-const GROOVES = Array.from({ length: 14 }, (_, i) => 96 + i * 11);
+/** The strands of a small record: how far out, how bright. */
+const STRANDS: [number, number][] = [[50, 0.26], [46, 0.14], [42.5, 0.34], [38.5, 0.18], [35, 0.42], [31, 0.2], [27, 0.3]];
 
-/** A record, drawn on a 520-wide grid. Static: spinning it is only a transform. */
-/** `grooves` replaces the plain grooves (Now Playing presses the song itself there as a spiral). */
-export const Record = memo(function Record({ size, label = color.vermilion, text, grooves }: { size: number; label?: string; text?: string; grooves?: ReactNode }) {
+/** A small still record in the same strands as the big one (Unwound): the crate, the mini player, and
+ *  wherever the phone can't draw the big one. */
+export const Record = memo(function Record({ size, label = color.vermilion }: { size: number; label?: string }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 520 520">
-      <Circle cx={260} cy={260} r={258} fill={color.vinyl} />
-      {grooves ?? GROOVES.map((r) => <Circle key={r} cx={260} cy={260} r={r} fill="none" stroke={color.grooveLit} strokeWidth={1} />)}
-      <Path d="M260 2 A258 258 0 0 1 480 125 L260 260 Z" fill={color.paper} opacity={0.05} />
-      <Path d="M260 518 A258 258 0 0 1 40 395 L260 260 Z" fill={color.paper} opacity={0.05} />
-      <Circle cx={260} cy={260} r={84} fill={label} />
-      {text ? (
-        <>
-          <Defs><Path id="label" d="M260 196 a64 64 0 1 1 -0.1 0" /></Defs>
-          <SvgText fontFamily={font.narrowBold} fontSize={17} letterSpacing={2} fill={color.night}>
-            <TextPath href="#label">{text}</TextPath>
-          </SvgText>
-        </>
-      ) : null}
-      <Circle cx={260} cy={260} r={7} fill={color.night} />
+    <Svg width={size} height={size} viewBox="0 0 104 104">
+      <Circle cx={52} cy={52} r={51.5} fill={color.vinyl} />
+      {STRANDS.map(([r, light]) => <Circle key={r} cx={52} cy={52} r={r} fill="none" stroke={color.paper} strokeOpacity={light * 0.55} strokeWidth={0.7} />)}
+      {STRANDS.map(([r, light]) => ( // where the light catches it
+        <Path key={r} d={`${arc(r, -78, -44)}${arc(r, 104, 134)}`} fill="none" stroke={color.paper} strokeOpacity={light * 1.9} strokeWidth={0.8} strokeLinecap="round" />
+      ))}
+      <Circle cx={52} cy={52} r={18} fill={label} />
+      <Circle cx={52} cy={52} r={1.8} fill={color.night} />
     </Svg>
   );
 });
+
+function arc(r: number, from: number, to: number): string {
+  const at = (d: number) => `${(52 + r * Math.cos((d * Math.PI) / 180)).toFixed(1)} ${(52 + r * Math.sin((d * Math.PI) / 180)).toFixed(1)}`;
+  return `M${at(from)}A${r} ${r} 0 0 1 ${at(to)}`;
+}
 
 /** Degrees that advance while playing and hold while paused, for one turn every five seconds. */
 export function useSpin(playing: boolean): Animated.Value {
@@ -117,31 +116,6 @@ export function useSpin(playing: boolean): Animated.Value {
   return spin;
 }
 
-const CJK = /[぀-ヿ㐀-鿿가-힯]/;
-
-/** The obi's title: stacked characters for Japanese or Korean, a turned line for anything else. */
-export function ObiTitle({ title, height, ink = color.night }: { title: string; height: number; ink?: string }) {
-  const k = useK();
-  if (CJK.test(title)) {
-    const chars = [...title.replace(/\s+/g, "")].slice(0, 12);
-    const size = Math.min(46 * k, height / Math.max(chars.length, 1) / 1.12);
-    return (
-      <View style={{ alignItems: "center" }}>
-        {chars.map((ch, i) => <Text key={i} allowFontScaling={false} style={{ fontFamily: font.serif, fontSize: size, lineHeight: size * 1.12, color: ink, includeFontPadding: false }}>{ch}</Text>)}
-      </View>
-    );
-  }
-  const across = OBI_WIDTH * k;
-  return (
-    <View style={{ width: across, height, alignItems: "center", justifyContent: "center" }}>
-      <Text numberOfLines={1} allowFontScaling={false} adjustsFontSizeToFit minimumFontScale={0.4}
-        style={{ width: height, height: across, textAlign: "left", textAlignVertical: "center", fontFamily: font.serif, fontSize: 44 * k, color: ink, includeFontPadding: false, transform: [{ rotate: "90deg" }] }}>
-        {title.toUpperCase()}
-      </Text>
-    </View>
-  );
-}
-
 const Icon = ({ d, size, c }: { d: string; size: number; c: string }) => (
   <Svg width={size} height={size} viewBox="0 0 26 26"><Path d={d} fill={c} stroke={c} strokeWidth={1} /></Svg>
 );
@@ -150,11 +124,12 @@ const PLAY = "M7 3.5l15 9.5-15 9.5z";
 const PREV = "M5 4v18M22 4L8 13l14 9z";
 const NEXT = "M21 4v18M4 4l14 9-14 9z";
 
-export function PlayButton({ state, size = 76, bg = color.paper, ink = color.night }: { state: PlayerState | null; size?: number; bg?: string; ink?: string }) {
+/** `plain`: only the sign, large, with no disc behind it (over the unwinding record). */
+export function PlayButton({ state, size = 76, plain }: { state: PlayerState | null; size?: number; plain?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={state?.isPlaying ? "Pause" : "Play"} onPress={() => SaicsPlayer.togglePlay()}
-      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
-      <Icon d={state?.isPlaying ? PAUSE : PLAY} size={size * 0.34} c={ink} />
+      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: plain ? "transparent" : color.paper, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+      <Icon d={state?.isPlaying ? PAUSE : PLAY} size={size * (plain ? 0.52 : 0.34)} c={plain ? color.paper : color.night} />
     </Pressable>
   );
 }

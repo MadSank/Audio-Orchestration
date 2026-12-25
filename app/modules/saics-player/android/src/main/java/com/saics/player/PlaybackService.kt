@@ -1319,6 +1319,7 @@ class PlaybackService : MediaLibraryService() {
       " · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}")
     appendLine("station=${STATIONS.getOrNull(station)} forever=$forever vinyl=$vinyl shuffle=$shuffle")
     lastError?.let { appendLine("last error: ${it.first}") }
+    appendLine("record: ${UnwoundStage.note}")
     appendLine(player.engine.dump())
     append(lite.dump())
   }

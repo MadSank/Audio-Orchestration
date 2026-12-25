@@ -66,7 +66,7 @@ export default function Versus() {
           placeholderTextColor={color.paperDim} style={[s.input, which === "a" && s.on]} accessibilityLabel="First artist" />
         <Mono>{a.trim() ? counted(countA, "SONG") : ""}</Mono>
       </View>
-      <Serif size={22} c={color.vermilion}>vs</Serif>
+      <Serif size={22} c={color.ember}>vs</Serif>
       <View style={s.row}>
         <TextInput value={b} onChangeText={setB} onFocus={() => setWhich("b")} placeholder="Second artist"
           placeholderTextColor={color.paperDim} style={[s.input, which === "b" && s.on]} accessibilityLabel="Second artist" />
@@ -97,6 +97,6 @@ export default function Versus() {
 
 const s = StyleSheet.create({
   input: { flex: 1, height: 48, paddingHorizontal: 0, color: color.paper, fontFamily: font.narrow, fontSize: 20 },
-  on: { color: color.vermilion },
+  on: { color: color.ember },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 48 },
 });

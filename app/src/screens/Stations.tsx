@@ -2,12 +2,13 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, Vibration, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { MiniRecord, Mono, Narrow, Serif, useK, Word } from "../obi";
 import { dialScale } from "../scale";
-import { counted } from "../names";
+import { counted, displayName } from "../names";
+import { Unwound } from "../Unwound";
 import { useLibrary, usePlayerState } from "../usePlayer";
 import { color } from "../theme/tokens";
 
@@ -35,14 +36,8 @@ const EXPERIMENT_STOPS = [ARC_STOP, LIKE_STOP, RARE_STOP];
 /** A stop's angle on the rim for this rotation, wrapped so that the names go round for ever. */
 const wrap = (deg: number, span: number) => ((((deg + span / 2) % span) + span) % span) - span / 2;
 
-/** A slice of light across the record, from the centre to the rim. */
-function wedge(c: number, r: number, from: number, to: number): string {
-  const at = (d: number) => `${(c + r * Math.cos((d * Math.PI) / 180)).toFixed(1)} ${(c + r * Math.sin((d * Math.PI) / 180)).toFixed(1)}`;
-  return `M${c} ${c} L${at(from)} A${r} ${r} 0 0 1 ${at(to)} Z`;
-}
-
 /** Stations as a disc: spin it to bring a station to the pointer, tap the name to play. */
-export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void }) {
+export default function Stations({ showing, onOpenHelmet }: { showing: boolean; onOpenHelmet: () => void }) {
   const router = useRouter();
   const state = usePlayerState();
   const { tracks, groups } = useLibrary();
@@ -111,8 +106,8 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [CX, CY]);
 
-  const grooves = useMemo(() => Array.from({ length: 14 }, (_, i) => 124 + i * 13), []);
   const D = 2 * (R + 24 * dk);
+  const dial = useMemo((): [number, number, number] => [CX, CY, R], [CX, CY, R]);
   const ticks = useMemo(() => {
     let d = "";
     const C = D / 2;
@@ -148,20 +143,16 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
 
   return (
     <View style={{ flex: 1, backgroundColor: color.night, overflow: "hidden" }}>
+      <Unwound showing={showing} dial={dial} turn={deg} title={displayName(state?.title ?? "").title} />
       <View style={{ position: "absolute", left: CX - D / 2, top: CY - D / 2, width: D, height: D }} {...pan.panHandlers}>
         <Animated.View style={{ transform: [{ rotate: spin }] }}>
           <Svg width={D} height={D}>
-            <Circle cx={D / 2} cy={D / 2} r={R} fill={color.vinyl} />
-            {grooves.map((r) => <Circle key={r} cx={D / 2} cy={D / 2} r={r * dk} fill="none" stroke={color.groove} />)}
             <Path d={ticks} stroke="#6E6556" strokeWidth={1.5} />
-            <Path d={wedge(D / 2, R, -70, -30)} fill={color.paper} opacity={0.05} />
-            <Path d={wedge(D / 2, R, 110, 150)} fill={color.paper} opacity={0.05} />
-            <Circle cx={D / 2} cy={D / 2} r={108 * dk} fill={color.vermilion} />
           </Svg>
         </Animated.View>
       </View>
       <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
-        <Path d={`M${60 * dk} ${CY} L${178 * dk} ${CY}`} stroke={color.vermilion} strokeWidth={4} strokeLinecap="round" />
+        <Path d={`M${60 * dk} ${CY} L${178 * dk} ${CY}`} stroke={color.ember} strokeWidth={3} strokeLinecap="round" />
       </Svg>
 
       <View style={{ position: "absolute", left: 24, right: 24, top: insets.top + 18 }}>
@@ -187,7 +178,7 @@ export default function Stations({ onOpenHelmet }: { onOpenHelmet: () => void })
         return (
           <Pressable key={stop.name} pointerEvents={fade < 0.3 ? "none" : "auto"} accessibilityElementsHidden={fade < 0.3} importantForAccessibility={fade < 0.3 ? "no-hide-descendants" : "auto"} accessibilityRole="button" accessibilityState={{ selected: lit }} onPress={() => (tuned ? choose(stop) : Animated.spring(rotation, { toValue: at.current - angle, useNativeDriver: false, friction: 8 }).start())}
             style={[s.stop, { left: x, top: y - 24 - (tuned ? 20 : 0), width: Math.max(0, W - x - 12), opacity: fade }]}>
-            <Serif size={(22 + 12 * closeness) * k} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} c={lit ? color.vermilion : color.paper}>{stop.name}</Serif>
+            <Serif size={(22 + 12 * closeness) * k} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} c={lit ? color.ember : color.paper}>{stop.name}</Serif>
             {tuned ? <Narrow size={15} numberOfLines={2}>{stop.line}</Narrow> : null}
           </Pressable>
         );

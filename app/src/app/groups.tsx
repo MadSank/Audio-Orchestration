@@ -53,7 +53,7 @@ export default function Groups() {
         <Narrow size={15}>
           {merging ? `Pick the song that “${displayName(merging.name).title}” belongs to.` : `Versions of one song live together. ${counted(groups.length, "song")}, ${counted(tracks.length, "version")}; no audio is touched.`}
         </Narrow>
-        {!canWrite ? <Mono c={color.vermilion} numberOfLines={2} style={{ marginTop: 4 }}>Read-only folder: tap Change folder on the Under your thumb page to save changes.</Mono> : null}
+        {!canWrite ? <Mono c={color.ember} numberOfLines={2} style={{ marginTop: 4 }}>Read-only folder: tap Change folder on the Under your thumb page to save changes.</Mono> : null}
         <TextInput value={q} onChangeText={setQ} placeholder="Find a song" placeholderTextColor={color.paperDim} style={s.input} accessibilityLabel="Find a song" />
       </View>
       <FlatList
@@ -81,7 +81,7 @@ function Group({ group, open, merging, onPress, onMerge, onSplit, onLoopable }: 
   return (
     <View>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onPress} style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
-        <Serif size={19} numberOfLines={1} style={{ flex: 1 }} c={open ? color.vermilion : color.paper}>{displayName(group.name).title}</Serif>
+        <Serif size={19} numberOfLines={1} style={{ flex: 1 }} c={open ? color.ember : color.paper}>{displayName(group.name).title}</Serif>
         <Mono>{n}</Mono>
       </Pressable>
       {open ? (

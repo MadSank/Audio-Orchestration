@@ -3,7 +3,7 @@
 # Kotlin compiler and jars Gradle has already cached. For when Gradle itself can't run (a sandbox that
 # can't delete old build folders). Gradle's own test task stays the real check:
 #   cd app/android; ./gradlew :saics-player:testDebugUnitTest
-# Usage (Git Bash): sh app/tools/engine-tests.sh
+# Usage (Git Bash): sh app/tools/engine-tests.sh [part of a test class name, to run only those]
 # SaicsPlayer.kt is left out: it needs Media3, which isn't in the cache as a plain jar.
 set -e
 CACHE="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1"
@@ -19,5 +19,5 @@ OUT=$(mktemp -d)
 FILES=$(ls "$SRC"/main/java/com/saics/player/engine/*.kt "$SRC"/test/java/com/saics/player/engine/*.kt | grep -v "/SaicsPlayer.kt$")
 java -cp "$COMPILER" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 -nowarn \
   -cp "$LIBS;$ANDROID_JAR" -d "$(cygpath -m "$OUT" 2>/dev/null || echo "$OUT")" $FILES
-TESTS=$(ls "$SRC"/test/java/com/saics/player/engine/*.kt | sed 's#.*/##; s#\.kt$##; s#^#com.saics.player.engine.#')
+TESTS=$(ls "$SRC"/test/java/com/saics/player/engine/*"$1"*.kt | sed 's#.*/##; s#\.kt$##; s#^#com.saics.player.engine.#')
 java -cp "$(cygpath -m "$OUT" 2>/dev/null || echo "$OUT");$LIBS;$ANDROID_JAR" org.junit.runner.JUnitCore $TESTS

@@ -1,14 +1,15 @@
-/** Design tokens: the "Final" page of the design canvas. Screens use these only, never raw values. */
+/** Design tokens: the unwinding record (experiments/11-unwound, the look the owner picked). Screens use these only, never raw values. */
 export const color = {
-  night: "#0E0C0A",
+  night: "#050403",
   ride: "#000000",
-  vinyl: "#16130F",
-  groove: "#2E2922",
+  vinyl: "#0D0B09",
+  groove: "#2A241D",
   grooveLit: "#3A332A",
   paper: "#EEE5D3",
-  paperDim: "#CFC5B0",
-  vermilion: "#E8452A",
-  unread: "#5C5548",
+  paperDim: "#B9AE9A",
+  vermilion: "#F0482A", // the label, and anything filled
+  ember: "#FF6A4A", // the same red as words and thin lines, light enough to read on black
+  unread: "#857B69",
 } as const;
 
 /** Embedded fonts (static instances; on Android the family is the file name). */
@@ -21,4 +22,3 @@ export const font = {
 } as const;
 
 export const target = { min: 48 } as const;
-export const OBI_WIDTH = 86;

@@ -14,7 +14,7 @@ import { pageShown, versionBeside } from "../versionStep";
 const PER_RECORD = 6;
 const BAND = 34;
 const OUTER = 262;
-const BANDS = [["#23312A", "#E4F0E6"], ["#272139", "#E9E3F7"], ["#3A281D", "#F6E6D8"], ["#25303F", "#E2EAF4"], ["#2C261E", color.paper]];
+const STRANDS = [-13, -8.5, 8.5, 13]; // the threads either side of a version's name
 
 /** One song, every groove: each ring of the record is a version. Tap a ring to switch. */
 export default function Versions() {
@@ -63,15 +63,15 @@ export default function Versions() {
             })}
           </Defs>
           {shown.map((v, i) => {
-            const on = v.uri === current;
-            const [band, ink] = on ? [color.paper, color.night] : BANDS[i % BANDS.length];
-            return (
-              <Circle key={v.uri} cx={280} cy={280} r={OUTER - i * BAND} fill="none" stroke={band} strokeWidth={BAND - 4} />
-            );
+            const r = OUTER - i * BAND;
+            if (v.uri === current) return <Circle key={v.uri} cx={280} cy={280} r={r} fill="none" stroke={color.vermilion} strokeWidth={BAND - 4} />;
+            return STRANDS.map((off, j) => (
+              <Circle key={`${v.uri} ${off}`} cx={280} cy={280} r={r + off} fill="none" stroke={color.paper} strokeOpacity={0.12 + 0.1 * ((i * 3 + j * 2) % 4)} strokeWidth={1.2} />
+            ));
           })}
           {shown.map((v, i) => {
             const on = v.uri === current;
-            const ink = on ? color.night : BANDS[i % BANDS.length][1];
+            const ink = on ? color.night : color.paper;
             const label = `${versionLabel(v.version).toUpperCase()}${on ? " · PLAYING" : ""}`;
             return (
               <SvgText key={v.uri} fontFamily={font.narrowBold} fontSize={17} letterSpacing={1.5} fill={ink}>

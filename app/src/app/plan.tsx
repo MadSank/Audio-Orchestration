@@ -260,7 +260,7 @@ export default function Plan() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={error || note || includes.length || Object.keys(avoid).length ? (
             <View style={{ marginBottom: 8 }}>
-              {error ? <Narrow c={color.vermilion}>{error}</Narrow> : null}
+              {error ? <Narrow c={color.ember}>{error}</Narrow> : null}
               {note ? <Narrow c={color.paperDim}>{note}</Narrow> : null}
               {includes.map((x) => (
                 <View key={x.uri} style={s.inc}>
@@ -310,15 +310,15 @@ export default function Plan() {
                     setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0, animated: true }), 50);
                   }}
                     accessibilityRole="button" accessibilityLabel={`Slot ${item.slot}. Type a slot number`} hitSlop={12}>
-                    <Mono size={22} c={color.vermilion} style={[s.slot, s.slotTap]}>{item.slot}</Mono>
+                    <Mono size={22} c={color.ember} style={[s.slot, s.slotTap]}>{item.slot}</Mono>
                   </Pressable>
                 )
               ) : (
-                <Mono size={22} c={item.pinned ? color.vermilion : color.paperDim} style={s.slot}>{item.slot}</Mono>
+                <Mono size={22} c={item.pinned ? color.ember : color.paperDim} style={s.slot}>{item.slot}</Mono>
               )}
               <View style={{ flex: 1 }}>
                 <Serif size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={1}>{displayName(item.title).title}</Serif>
-                <Mono c={item.pinned ? color.vermilion : color.paperDim}>
+                <Mono c={item.pinned ? color.ember : color.paperDim}>
                   {item.slot === nowSlot ? "PLAYING · " : ""}{item.pinned ? "PINNED" : item.included ? "INCLUDED" : "BRIDGE"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? ` · ${versionLabel(versionOf.get(item.uri)!.version).toUpperCase()}` : ""} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
                 </Mono>
                 {item.handoff ? (
@@ -373,7 +373,7 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", minHeight: 76, paddingVertical: 6, gap: 12 },
   slot: { width: 44, textAlign: "right" },
   slotTap: { textDecorationLine: "underline" },
-  slotInput: { fontFamily: font.mono, fontSize: 22, color: color.vermilion, borderBottomWidth: 1, borderColor: color.vermilion, paddingVertical: 0 },
+  slotInput: { fontFamily: font.mono, fontSize: 22, color: color.ember, borderBottomWidth: 1, borderColor: color.vermilion, paddingVertical: 0 },
   moves: { flexDirection: "row", alignItems: "center" },
   inc: { flexDirection: "row", alignItems: "center", minHeight: 64, paddingVertical: 4, gap: 8 },
   rangeInput: { fontFamily: font.mono, fontSize: 18, color: color.paper, borderBottomWidth: 1, borderColor: color.paper, paddingVertical: 0, minWidth: 36, textAlign: "center" },

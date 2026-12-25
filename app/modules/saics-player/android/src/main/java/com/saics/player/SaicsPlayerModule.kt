@@ -109,6 +109,21 @@ class SaicsPlayerModule : Module() {
       controllerFuture?.let { MediaController.releaseFuture(it) }
     }
 
+    // ── the unwinding record (app/src/Unwound.tsx) ────────────────────────────
+    View(UnwoundView::class) {
+      Events("onFail", "onFirst")
+      Prop("showing", true) { v: UnwoundView, on: Boolean -> v.showing = on }
+      Prop("touch", false) { v: UnwoundView, on: Boolean -> v.touch = on }
+      Prop("dial") { v: UnwoundView, d: List<Double>? -> // [x, y, radius] on this view, in points
+        v.ask = if (d == null || d.size < 3) v.ask.copy(dial = false) else v.ask.copy(dial = true, x = d[0].toFloat(), y = d[1].toFloat(), r = d[2].toFloat())
+      }
+      Prop("turn") { v: UnwoundView, deg: Double? -> v.ask = v.ask.copy(turn = deg?.toFloat()) }
+      Prop("rise", 0.24) { v: UnwoundView, y: Double -> v.ask = v.ask.copy(rise = y.toFloat()) }
+      Prop("black", false) { v: UnwoundView, on: Boolean -> v.ask = v.ask.copy(black = on) }
+      Prop("title", "") { v: UnwoundView, t: String -> v.ask = v.ask.copy(title = t) }
+      Prop("line", "") { v: UnwoundView, t: String -> v.ask = v.ask.copy(line = t) }
+    }
+
     // ── music folder (Storage Access Framework, persisted permission) ─────────
     AsyncFunction("pickFolder") { promise: Promise ->
       val activity = appContext.currentActivity ?: return@AsyncFunction promise.reject("ERR_NO_ACTIVITY", "no activity", null)
