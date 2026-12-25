@@ -1,0 +1,25 @@
+import { open, NOISE } from "../gl.js";
+import { mix, smooth } from "../ride/ui.js";
+const W = 780, H = 1688, TOP = 110, LOW = 1130;
+/** The title cut as large as it goes, a word to a line; also where each line sits, so the lamp can read it. */
+function stencil(title) { const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.fillStyle = "#fff"; g.textBaseline = "alphabetic"; let rows = title.split(" "); while (rows.length > 4) { let b = 0; for (let i = 1; i < rows.length - 1; i++) if ((rows[i] + rows[i + 1]).length < (rows[b] + rows[b + 1]).length) b = i; rows.splice(b, 2, `${rows[b]} ${rows[b + 1]}`); }
+  const fit = rows.map((t) => { g.font = "800 200px Mincho"; g.letterSpacing = "-8px"; const m = g.measureText(t); return { t, size: Math.min(430, (200 * (W - 92)) / m.width) }; }), high = fit.map((r) => r.size * 0.86), k = Math.min(1, (LOW - TOP) / high.reduce((a, b) => a + b, 0)); let y = TOP + (LOW - TOP - high.reduce((a, b) => a + b, 0) * k) / 2; const lines = [];
+  fit.forEach((r, i) => { const z = r.size * k; g.font = `800 ${z}px Mincho`; g.letterSpacing = `${-z * 0.04}px`; const w = g.measureText(r.t).width; y += high[i] * k; g.fillText(r.t, 42, y - z * 0.10); lines.push({ x0: 42, x1: 42 + w, y: y - z * 0.42, w }); }); return { c, lines }; }
+const FRAG = `uniform vec2 uR,uL,uM; uniform float uT,uOn,uBeat,uSong,uFade,uHit; uniform vec4 uLv; uniform sampler2D uCut,uCut2,uGrain; ${NOISE}
+float cut(vec2 q){ q.y=1.-q.y; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.) return 0.; return mix(texture(uCut,q).r,texture(uCut2,q).r,uSong); }
+float haze(vec2 p){ return .55+.75*noise(vec3(p*vec2(3.,3.6)+vec2(uT*.09,-uT*.05),uT*.10))*(.55+.75*noise(vec3(p*9.-uT*.06,uT*.14))); }
+// light that came through the letters on its way here from the lamp
+vec3 rays(vec2 q,vec2 l,float jit){ vec3 s=vec3(0.); vec2 d=(q-l); float asp=uR.y/uR.x; float far=length(d*vec2(1.,asp)); for(int i=0;i<56;i++){ float f=(float(i)+jit)/56.; float k=1.-f*.86; vec2 a=l+d*k; float dim=1./(1.+dot((a-l)*vec2(1.,asp),(a-l)*vec2(1.,asp))*9.); float m=cut(a); s+=vec3(m,m*(1.-.10*f),m*(1.-.22*f))*pow(1.-f,1.35)*dim; } return s/56.*exp(-far*.50); }
+void main(){ vec2 p=v*vec2(1.,uR.y/uR.x); float asp=uR.y/uR.x,jit=h13(vec3(gl_FragCoord.xy,fract(uT)*9.)); vec2 l=uL,L=l*vec2(1.,asp),d=p-L; float far=length(d); float pow_=.34+uOn*(.62+uBeat*.85); vec3 white=vec3(.86,.93,1.),blue=vec3(.42,.62,1.),red=vec3(1.,.17,.07); float m=cut(v),e=1.6/uR.x; vec2 g=vec2(cut(v+vec2(e,0.))-cut(v-vec2(e,0.)),(cut(v+vec2(0.,e/asp))-cut(v-vec2(0.,e/asp))));
+  // the wall: dark plaster that catches a little light at the edges of each letter
+  float tooth=fbm(vec3(p*24.,2.))-.5,grit=noise(vec3(p*170.,5.))-.5; vec3 c=vec3(.0062,.0072,.0095)*(1.+tooth*1.3+grit*.5); vec2 to=normalize(L-p); float lip=max(0.,dot(g,-to)); c+=white*lip*(.40/(1.+far*far*7.))*pow_*1.2; c+=blue*(.0060/(far*far+.16))*(1.-m)*pow_*(1.+tooth);
+  // through the holes: the lamp itself, and a room full of mist
+  float lamp=.0042/(far*far+.0028)+.030/(far*far+.07); vec3 behind=mix(blue,white,clamp(lamp*1.7,0.,1.))*(.012+lamp*.95)*pow_*(.75+.5*haze(p)); c=mix(c,behind,m);
+  vec3 r=rays(v,l,jit)*haze(p)*pow_; c+=mix(blue,white,clamp(r*3.2,0.,1.))*r*3.1;
+  if(uFade>.001){ vec3 r2=rays(v,uM,jit)*haze(p); vec2 M=uM*vec2(1.,asp); float f2=length(p-M); c+=red*r2*3.9*uFade*(.75+uBeat*.6); c+=red*m*(.0036/(f2*f2+.003)+.020/(f2*f2+.07))*uFade; }
+  c+=white*m*exp(-uHit*4.)*.26; float mote=0.; for(int i=0;i<2;i++){ float z=float(i); vec2 q=p*(13.+z*9.)+vec2(uT*(.12+z*.07),-uT*(.09+z*.05)); vec2 id=floor(q); vec2 o2=vec2(h13(vec3(id,z)),h13(vec3(id,z+5.)))*.8+.1; mote+=smoothstep(.055,.0,length(fract(q)-o2))*step(.62,h13(vec3(id,z+9.))); } c+=white*mote*(dot(r,vec3(.33))*3.4+.0015);
+  c*=1.-.40*smoothstep(.45,1.1,length(v-vec2(.5,.62))); o=vec4(film(c*1.22),1.); }`;
+export function beams(cv) { const G = open(cv), P = G.prog(FRAG), cuts = []; let lamp = [0.5, 0.6];
+  const spot = (s, i) => { const l = (cuts[i] ?? cuts[0]).lines, all = l.reduce((a, r) => a + r.w, 0); let x = Math.min(0.9999, Math.max(0, s)) * all; for (const r of l) { if (x <= r.w) return [mix(r.x0, r.x1, x / r.w) / W, 1 - r.y / H]; x -= r.w; } return [0.5, 0.5]; };
+  return { learn(i, sp, title) { G.learn(i, sp); cuts[i] = stencil(title); cuts[i].tex = G.picture(cuts[i].c); }, draw(st) { if (!cuts[0]) return; const to = spot(st.at, st.song), fast = 1 - Math.exp(-st.dt * (st.arc ? 9 : 14)); lamp = [mix(lamp[0], to[0], fast), mix(lamp[1], to[1], fast)]; const j = st.arc ?? st.jump, live = j && !j.crossed, sway = [Math.sin(st.T * 0.7) * 0.012, Math.cos(st.T * 0.53) * 0.008];
+    P({ uCut: cuts[0].tex, uCut2: (cuts[1] ?? cuts[0]).tex, uGrain: G.grain, uR: [cv.width, cv.height], uL: [lamp[0] + sway[0], lamp[1] + sway[1]], uM: live ? spot((st.arc ? j.fromBar : j.toBar) / st.bars, st.song) : lamp, uT: st.T % 600, uOn: st.on, uBeat: st.beat, uSong: cuts[1] ? st.mix : 0, uHit: st.hit, uLv: [st.lv[0], st.lv[3], st.lv[6], st.lv[9]], uFade: live ? (st.arc ? 1 - smooth(0.1, 1.2, st.arc.t) : smooth(3.4, 0.4, st.left) * 0.9) : 0 }); } }; }
