@@ -14,11 +14,11 @@ export const color = {
 
 /** Embedded fonts (static instances; on Android the family is the file name). */
 export const font = {
-  serif: "ShipporiMincho-ExtraBold", // titles and anything you tap to choose
+  head: "Archivo-W112", // headings; a song's title picks its own width (src/fit.ts)
+  text: "Archivo-Text", // names, buttons and readings
   narrow: "ArchivoNarrow-Regular", // sentences
   narrowSemi: "ArchivoNarrow-SemiBold",
   narrowBold: "ArchivoNarrow-Bold", // labels
-  mono: "IBMPlexMono-Regular", // readings only
 } as const;
 
 export const target = { min: 48 } as const;

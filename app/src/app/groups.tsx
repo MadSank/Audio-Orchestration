@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { type Track } from "../../modules/saics-player";
 import { counted, displayName, versionLabel } from "../names";
-import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { libraryChanged, type SongGroup, useLibrary } from "../usePlayer";
 import { color, font } from "../theme/tokens";
 
@@ -47,7 +47,7 @@ export default function Groups() {
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
         <View style={s.head}>
-          <Serif accessibilityRole="header" size={44 * k}>Groups</Serif>
+          <Head accessibilityRole="header" size={44 * k}>Groups</Head>
           <Word label={merging ? "Cancel" : "Done"} size={18} on onPress={() => (merging ? setMerging(null) : router.back())} />
         </View>
         <Narrow size={15}>
@@ -81,14 +81,14 @@ function Group({ group, open, merging, onPress, onMerge, onSplit, onLoopable }: 
   return (
     <View>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onPress} style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
-        <Serif size={19} numberOfLines={1} style={{ flex: 1 }} c={open ? color.ember : color.paper}>{displayName(group.name).title}</Serif>
+        <Head size={19} numberOfLines={1} style={{ flex: 1 }} c={open ? color.ember : color.paper}>{displayName(group.name).title}</Head>
         <Mono>{n}</Mono>
       </Pressable>
       {open ? (
         <View style={{ paddingLeft: 16, paddingBottom: 10 }}>
           {group.versions.map((t) => (
             <View key={t.uri} style={{ paddingVertical: 4 }}>
-              <Serif size={17} numberOfLines={1}>{versionLabel(t.version)}</Serif>
+              <Head size={17} numberOfLines={1}>{versionLabel(t.version)}</Head>
               <Mono numberOfLines={1}>{t.file || t.title}</Mono>
               <View style={s.row}>
                 <Word label="Don't loop" size={16} on={t.notLoopable} onPress={() => onLoopable(t, !t.notLoopable)} />

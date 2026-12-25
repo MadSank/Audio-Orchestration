@@ -36,7 +36,13 @@
             "./assets/fonts/ArchivoNarrow-Regular.ttf",
             "./assets/fonts/ArchivoNarrow-SemiBold.ttf",
             "./assets/fonts/ArchivoNarrow-Bold.ttf",
-            "./assets/fonts/IBMPlexMono-Regular.ttf"
+            "./assets/fonts/Archivo-Text.ttf",
+            "./assets/fonts/Archivo-W62.ttf",
+            "./assets/fonts/Archivo-W75.ttf",
+            "./assets/fonts/Archivo-W88.ttf",
+            "./assets/fonts/Archivo-W100.ttf",
+            "./assets/fonts/Archivo-W112.ttf",
+            "./assets/fonts/Archivo-W125.ttf"
           ]
         }
       ]

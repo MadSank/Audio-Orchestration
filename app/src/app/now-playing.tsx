@@ -1,6 +1,6 @@
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, AppState, Pressable, StyleSheet, View } from "react-native";
+import { Animated, AppState, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
@@ -8,7 +8,7 @@ import SaicsPlayer, { addListener, readingNote, type Timeline } from "../../modu
 import { Lyrics, lyricMode, setLyricMode } from "../Lyrics";
 import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../lrc";
 import { displayName, speedLabel, versionLabel } from "../names";
-import { Mono, Narrow, PlayButton, Serif, SkipButton, useK, Word } from "../obi";
+import { BigTitle, Narrow, PlayButton, SkipButton, useK, Word } from "../obi";
 import { SeekLine } from "../SeekLine";
 import { barFrac, secondsAt } from "../timeline";
 import { Unwound } from "../Unwound";
@@ -25,6 +25,7 @@ export default function NowPlaying() {
   const [lyrics, setLyrics] = useState<LyricMode>(lyricMode);
   const [lyricKinds, setLyricKinds] = useState<ReadonlySet<LyricKind>>(new Set());
   const k = useK();
+  const { width: W } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const name = displayName(state?.title ?? "");
   const portal = state?.nextPortal ?? null;
@@ -115,7 +116,7 @@ export default function NowPlaying() {
       </View>
 
       <Pressable accessibilityRole="button" accessibilityLabel="Back to stations" onPress={() => router.back()} style={[s.corner, { top: top + 4, left: 10 }]}>
-        <Serif size={26}>‹</Serif>
+        <Svg width={26} height={26} viewBox="0 0 26 26"><Path d="M16 5l-8 8 8 8" fill="none" stroke={color.paper} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>
       </Pressable>
       {hint ? (
         <Narrow size={15} importantForAccessibility="no" style={{ position: "absolute", top: top + 18, left: 64, right: 64, textAlign: "center" }}>Tap to see the whole song</Narrow>
@@ -133,41 +134,41 @@ export default function NowPlaying() {
           <Lyrics trackId={state?.trackId} positionMs={state?.position ?? 0} playing={!!state?.isPlaying} k={k} mode={lyrics} onKinds={setLyricKinds} />
         ) : null}
         <Animated.View style={{ opacity: titleIn }}>
-          <Serif accessibilityRole="header" size={40 * k} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} style={{ letterSpacing: -1 }}>{name.title || "Nothing playing"}</Serif>
+          <BigTitle title={name.title || "Nothing playing"} width={Math.min(640, W - 52 * k)} most={84 * k} room={(lyrics === "off" ? 190 : 150) * k} />
         </Animated.View>
-        <Pressable accessibilityRole="button" accessibilityLabel={by ? `${by}. Open versions` : "Open versions"} onPress={() => router.push("/versions")} style={{ minHeight: 34, justifyContent: "center" }}>
-          <Narrow numberOfLines={1}>{by || "Versions"}</Narrow>
-        </Pressable>
         <View style={s.statusRow}>
-          <Narrow size={16} c={flash ? color.ember : color.paperDim} numberOfLines={1} accessibilityLiveRegion="polite" style={{ flex: 1 }}>{status}</Narrow>
+          <Pressable accessibilityRole="button" accessibilityLabel={by ? `${by}. Open versions` : "Open versions"} onPress={() => router.push("/versions")} style={{ flexShrink: 1, minHeight: 48, justifyContent: "center" }}>
+            <Narrow c={color.paper} numberOfLines={1}>{by || "Versions"}</Narrow>
+          </Pressable>
+          <Narrow size={16} c={flash ? color.ember : color.paperDim} numberOfLines={2} accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: "right" }}>{status}</Narrow>
           {portal && !flash ? <Word label="Stay" size={17} onPress={() => SaicsPlayer.stayPortal()} /> : null}
         </View>
         <SeekLine state={state} timeline={timeline} songKey={songKey} mark={portalAt} />
+        <View style={s.transport}>
+          <SkipButton dir="prev" label="Previous" size={64} onPress={() => SaicsPlayer.previous()} />
+          <PlayButton state={state} size={76} />
+          <SkipButton dir="next" label="Next: once for the next portal, twice for a new song" size={64} onPress={() => SaicsPlayer.simulatePress("NEXT")} />
+        </View>
         <View style={[s.words, s.wrap, s.spread]}>
-          <Word label="Forever" size={WORD} on={state?.forever} onPress={() => SaicsPlayer.toggleForever()} />
-          <Word label="Vinyl" size={WORD} on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
-          <Word label={speedLabel(state?.speed)} size={WORD} on={!!state?.speed && state.speed.name !== "Normal"} onPress={() => SaicsPlayer.cycleSpeed()}
+          <Word label="Forever" size={WORD} quiet on={state?.forever} onPress={() => SaicsPlayer.toggleForever()} />
+          <Word label="Vinyl" size={WORD} quiet on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
+          <Word label={speedLabel(state?.speed)} size={WORD} quiet on={!!state?.speed && state.speed.name !== "Normal"} onPress={() => SaicsPlayer.cycleSpeed()}
             accessibilityHint="Normal, Slowed, Sped up, Nightcore: made from the song itself, by how much depends on its tempo" />
-          <Word label={modeLabel(lyrics)} size={WORD} on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
+          <Word label={modeLabel(lyrics)} size={WORD} quiet on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
         </View>
         {state?.experiments ? ( // the experiments' own row, so the words above keep to one line
           <View style={[s.words, s.wrap]}>
             {uri ? (
-              <Word label={state.notAgain ? "Bring back" : "Not again"} size={WORD} onPress={() => SaicsPlayer.toggleNotAgain(uri)}
+              <Word label={state.notAgain ? "Bring back" : "Not again"} size={WORD} quiet onPress={() => SaicsPlayer.toggleNotAgain(uri)}
                 accessibilityHint={state.notAgain ? "Let stations and the walk play this song again" : "Keep this song out of stations and the walk, and move on"} />
             ) : null}
-            <Word label={state.endsAt ? "Ends " + new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "End on time"} size={WORD} on={!!state.endsAt}
+            <Word label={state.endsAt ? "Ends " + new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "End on time"} size={WORD} quiet on={!!state.endsAt}
               onPress={() => SaicsPlayer.cycleEndOnTime()} accessibilityHint="5, 10, 20 or 30 minutes: the song reaches its real ending then, and pauses" />
             {(state.bpm ?? 0) > 0 && state.like !== state.title ? (
-              <Word label="More like this" size={WORD} onPress={() => SaicsPlayer.startLike()} accessibilityHint="A station of songs like this one, in key and tempo; this song carries on" />
+              <Word label="More like this" size={WORD} quiet onPress={() => SaicsPlayer.startLike()} accessibilityHint="A station of songs like this one, in key and tempo; this song carries on" />
             ) : null}
           </View>
         ) : null}
-        <View style={s.transport}>
-          <SkipButton dir="prev" label="Previous" size={64} onPress={() => SaicsPlayer.previous()} />
-          <PlayButton state={state} size={84} plain />
-          <SkipButton dir="next" label="Next: once for the next portal, twice for a new song" size={64} onPress={() => SaicsPlayer.simulatePress("NEXT")} />
-        </View>
       </View>
     </View>
   );
@@ -180,9 +181,9 @@ const s = StyleSheet.create({
   shade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "58%" },
   corner: { position: "absolute", width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   body: { position: "absolute", maxWidth: 640 },
-  statusRow: { flexDirection: "row", alignItems: "center", minHeight: 30, gap: 8 },
+  statusRow: { flexDirection: "row", alignItems: "center", minHeight: 48, gap: 16 },
   words: { flexDirection: "row", gap: 28 },
   wrap: { flexWrap: "wrap", rowGap: 0 },
   spread: { justifyContent: "space-between", columnGap: 12 }, // four words on one line: Nightcore fits too
-  transport: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  transport: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 44, marginBottom: 4 },
 });

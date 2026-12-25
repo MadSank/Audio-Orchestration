@@ -3,10 +3,10 @@ import { View } from "react-native";
 
 import SaicsPlayer from "../modules/saics-player";
 import { heardBySaics, LYRIC_KINDS, lineAt, parseLrc, type LrcLine, type LyricKind, type LyricMode } from "./lrc";
-import { Narrow, Serif } from "./obi";
+import { Narrow, Head } from "./obi";
 import { romanLines } from "./romanise";
 import { positionAt, reported, type SongClock } from "./songclock";
-import { color } from "./theme/tokens";
+import { color, font } from "./theme/tokens";
 
 type Forms = Partial<Record<LyricKind, LrcLine[]>> & { heard?: boolean }; // heard: written down by ear on the PC
 const cache = new Map<string, Forms>(); // track id -> the forms it has (none: an empty object)
@@ -93,7 +93,7 @@ export function Lyrics({ trackId, positionMs, playing, k, mode, onKinds }: {
   const i = lineAt(lines, now);
   return (
     <View accessibilityLabel="Lyrics" style={{ minHeight: 58 * k, justifyContent: "flex-end", marginTop: 4 }}>
-      <Serif size={20 * k} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.8}>{i >= 0 ? lines[i].line : ""}</Serif>
+      <Head size={20 * k} style={{ fontFamily: font.narrowBold }} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.8}>{i >= 0 ? lines[i].line : ""}</Head>
       <Narrow numberOfLines={1} c={color.unread}>{lines[i + 1]?.line ?? ""}</Narrow>
       {forms.heard ? <Narrow size={14} c={color.unread}>heard by SAICS</Narrow> : null}
     </View>

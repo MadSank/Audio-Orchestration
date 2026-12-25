@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import SaicsPlayer, { JUKEBOX, type JukeboxInclude, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
 import { includeAnywhere, placePin, tooAlike } from "../slots";
-import { keyColor, Mono, Narrow, Serif, useK, Word } from "../obi";
+import { keyColor, Mono, Narrow, Head, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font, target } from "../theme/tokens";
 
@@ -204,14 +204,14 @@ export default function Plan() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 6 }}>
-        <Serif accessibilityRole="header" size={44 * k}>Plan the{"\n"}Jukebox</Serif>
+        <Head accessibilityRole="header" size={44 * k}>Plan the{"\n"}Jukebox</Head>
         <Mono style={{ marginTop: 6 }}>
           {playing ? `NOW IN SLOT ${nowSlot} · ` : ""}PINNED SONGS KEEP THEIR TURN · SKIPS COUNT
         </Mono>
         <View style={s.line}>
           <Narrow>Each song plays</Narrow>
           <Word label="−" size={22} onPress={() => setCompletions((c) => Math.max(1, c - 1))} accessibilityLabel="Fewer times" style={s.step} />
-          <Serif size={22}>{completions}</Serif>
+          <Head size={22}>{completions}</Head>
           <Word label="+" size={22} onPress={() => setCompletions((c) => Math.min(5, c + 1))} accessibilityLabel="More times" style={s.step} />
           <Narrow>{completions === 1 ? "time" : "times"} through</Narrow>
         </View>
@@ -226,11 +226,11 @@ export default function Plan() {
               data={playable(pick)}
               keyExtractor={(v) => v.uri}
               keyboardShouldPersistTaps="handled"
-              ListHeaderComponent={<Mono style={{ marginBottom: 4 }}>WHICH VERSION OF {displayName(pick.name).title.toUpperCase()}?</Mono>}
+              ListHeaderComponent={<Mono style={{ marginBottom: 4 }}>Which version of {displayName(pick.name).title}?</Mono>}
               renderItem={({ item }) => (
                 <Pressable onPress={() => add(item.uri)} accessibilityRole="button" style={({ pressed }) => [s.found, { opacity: pressed ? 0.6 : 1 }]}>
-                  <Serif size={17} numberOfLines={2}>{displayName(item.title).title}</Serif>
-                  <Mono>{versionLabel(item.version).toUpperCase()} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono></Mono>
+                  <Head size={17} numberOfLines={2}>{displayName(item.title).title}</Head>
+                  <Mono>{versionLabel(item.version)}, {Math.round(item.bpm)} bpm, <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono></Mono>
                 </Pressable>
               )}
             />
@@ -241,7 +241,7 @@ export default function Plan() {
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
                 <Pressable onPress={() => choose(item)} accessibilityRole="button" style={({ pressed }) => [s.found, { opacity: pressed ? 0.6 : 1 }]}>
-                  <Serif size={19} numberOfLines={1}>{displayName(item.name).title}</Serif>
+                  <Head size={19} numberOfLines={1}>{displayName(item.name).title}</Head>
                   <Mono>{playable(item).length > 1 ? `${playable(item).length} VERSIONS · CHOOSE ONE` : `${Math.round(main(item).bpm)} BPM · ${main(item).camelot}`}</Mono>
                 </Pressable>
               )}
@@ -265,7 +265,7 @@ export default function Plan() {
               {includes.map((x) => (
                 <View key={x.uri} style={s.inc}>
                   <View style={{ flex: 1 }}>
-                    <Serif size={17} numberOfLines={1}>{displayName(versionOf.get(x.uri)?.title ?? x.uri).title}</Serif>
+                    <Head size={17} numberOfLines={1}>{displayName(versionOf.get(x.uri)?.title ?? x.uri).title}</Head>
                     {ranging === x.uri ? (
                       <View style={s.line}>
                         <Narrow>Somewhere from slot</Narrow>
@@ -317,13 +317,13 @@ export default function Plan() {
                 <Mono size={22} c={item.pinned ? color.ember : color.paperDim} style={s.slot}>{item.slot}</Mono>
               )}
               <View style={{ flex: 1 }}>
-                <Serif size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={1}>{displayName(item.title).title}</Serif>
+                <Head size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={1}>{displayName(item.title).title}</Head>
                 <Mono c={item.pinned ? color.ember : color.paperDim}>
-                  {item.slot === nowSlot ? "PLAYING · " : ""}{item.pinned ? "PINNED" : item.included ? "INCLUDED" : "BRIDGE"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? ` · ${versionLabel(versionOf.get(item.uri)!.version).toUpperCase()}` : ""} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
+                  {item.slot === nowSlot ? "Playing, " : ""}{item.pinned ? "pinned" : item.included ? "included" : "bridge"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? ` · ${versionLabel(versionOf.get(item.uri)!.version).toUpperCase()}` : ""} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
                 </Mono>
                 {item.handoff ? (
                   <Mono c={item.handoff === "portal" ? color.paper : color.unread} style={{ marginTop: 2 }}>
-                    ↓ {item.handoff === "portal" ? `PORTAL ${item.score.toFixed(2)}` : "CUT ON THE PHRASE"}
+                    ↓ {item.handoff === "portal" ? `Portal ${item.score.toFixed(2)}` : "Cut on the phrase"}
                   </Mono>
                 ) : null}
               </View>
@@ -346,7 +346,7 @@ export default function Plan() {
         <View style={{ paddingHorizontal: 24 }}>
           {shown.length ? (
             <View style={s.bar}>
-              <Mono style={{ alignSelf: "center" }}>{portals} PORTAL{portals === 1 ? "" : "S"} · {cuts} CUT{cuts === 1 ? "" : "S"}</Mono>
+              <Mono style={{ alignSelf: "center" }}>{portals} portal{portals === 1 ? "" : "s"}, {cuts} cut{cuts === 1 ? "" : "s"}</Mono>
               <Word label="Reroll all" onPress={rerollAll} accessibilityLabel="Another order for every song that isn't pinned" />
             </View>
           ) : null}
@@ -373,9 +373,9 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", minHeight: 76, paddingVertical: 6, gap: 12 },
   slot: { width: 44, textAlign: "right" },
   slotTap: { textDecorationLine: "underline" },
-  slotInput: { fontFamily: font.mono, fontSize: 22, color: color.ember, borderBottomWidth: 1, borderColor: color.vermilion, paddingVertical: 0 },
+  slotInput: { fontFamily: font.text, fontSize: 22, color: color.ember, borderBottomWidth: 1, borderColor: color.vermilion, paddingVertical: 0 },
   moves: { flexDirection: "row", alignItems: "center" },
   inc: { flexDirection: "row", alignItems: "center", minHeight: 64, paddingVertical: 4, gap: 8 },
-  rangeInput: { fontFamily: font.mono, fontSize: 18, color: color.paper, borderBottomWidth: 1, borderColor: color.paper, paddingVertical: 0, minWidth: 36, textAlign: "center" },
+  rangeInput: { fontFamily: font.text, fontSize: 18, color: color.paper, borderBottomWidth: 1, borderColor: color.paper, paddingVertical: 0, minWidth: 36, textAlign: "center" },
   bar: { flexDirection: "row", justifyContent: "space-between" },
 });

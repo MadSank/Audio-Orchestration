@@ -6,7 +6,7 @@ import Svg, { Circle, Defs, Path, Text as SvgText, TextPath } from "react-native
 
 import SaicsPlayer from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
-import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
 import { pageShown, versionBeside } from "../versionStep";
@@ -40,9 +40,9 @@ export default function Versions() {
   return (
     <View style={{ flex: 1, backgroundColor: color.night, overflow: "hidden" }}>
       <View style={{ position: "absolute", left: 24, right: 24, top: insets.top + 16 }}>
-        <Mono>{displayName(state?.title ?? "").title.toUpperCase()}</Mono>
-        <Serif accessibilityRole="header" accessibilityLabel="One song, every groove" size={40 * k} numberOfLines={1}>One song,</Serif>
-        <Serif importantForAccessibility="no" size={40 * k} numberOfLines={1}>every groove</Serif>
+        <Mono>{displayName(state?.title ?? "").title}</Mono>
+        <Head accessibilityRole="header" accessibilityLabel="One song, every groove" size={40 * k} numberOfLines={1}>One song,</Head>
+        <Head importantForAccessibility="no" size={40 * k} numberOfLines={1}>every groove</Head>
       </View>
 
       <Pressable accessibilityRole="adjustable" accessibilityLabel={`Versions: ${versions.map((v) => versionLabel(v.version)).join(", ")}`}
@@ -72,7 +72,7 @@ export default function Versions() {
           {shown.map((v, i) => {
             const on = v.uri === current;
             const ink = on ? color.night : color.paper;
-            const label = `${versionLabel(v.version).toUpperCase()}${on ? " · PLAYING" : ""}`;
+            const label = `${versionLabel(v.version)}${on ? ", playing" : ""}`;
             return (
               <SvgText key={v.uri} fontFamily={font.narrowBold} fontSize={17} letterSpacing={1.5} fill={ink}>
                 <TextPath href={`#ring${i}`} startOffset="50%" textAnchor="middle">{label}</TextPath>

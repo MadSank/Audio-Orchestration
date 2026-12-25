@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { type RideRow } from "../../modules/saics-player";
 import { displayName } from "../names";
-import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { clock, songsAndJumps, stoppedEarlier } from "../rides";
 import { color } from "../theme/tokens";
 
@@ -48,7 +48,7 @@ export default function LastRide() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 10 }}>
-        <Serif accessibilityRole="header" size={44 * k}>Last{"\n"}ride</Serif>
+        <Head accessibilityRole="header" size={44 * k}>Last{"\n"}ride</Head>
         {rows?.length ? <Mono numberOfLines={2} style={{ marginTop: 6 }}>{songsAndJumps(rows)}</Mono> : null}
       </View>
       <FlatList
@@ -57,7 +57,7 @@ export default function LastRide() {
         contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 12 }}
         ListEmptyComponent={rows ? <Narrow>Nothing yet. Play something, and it shows up here.</Narrow> : undefined}
         renderItem={({ item: r }) => {
-          if (r.kind === "song") return <Serif size={20} numberOfLines={2} style={{ marginTop: 16 }}>{displayName(r.title).title}</Serif>;
+          if (r.kind === "song") return <Head size={20} numberOfLines={2} style={{ marginTop: 16 }}>{displayName(r.title).title}</Head>;
           if (r.kind === "mix") return <Narrow size={15} style={{ marginTop: 16, marginBottom: -12 }}>Mixed on the beat into</Narrow>;
           return jump(r);
         }}
@@ -66,7 +66,7 @@ export default function LastRide() {
             <Mono>STOPPED EARLIER · TAP TO ALLOW AGAIN</Mono>
             {earlier.map((r, i) => (
               <View key={i} style={{ marginTop: 10 }}>
-                <Serif size={18} numberOfLines={1}>{displayName(r.title).title}</Serif>
+                <Head size={18} numberOfLines={1}>{displayName(r.title).title}</Head>
                 {jump(r)}
               </View>
             ))}

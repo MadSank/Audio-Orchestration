@@ -4,7 +4,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { displayName } from "../names";
-import { Narrow, Serif, useK, Word } from "../obi";
+import { BigTitle, Narrow, Head, useK, Word } from "../obi";
 import { Unwound } from "../Unwound";
 import { usePlayerState } from "../usePlayer";
 import { color } from "../theme/tokens";
@@ -33,14 +33,14 @@ export default function Ride({ showing }: { showing: boolean }) {
       </Pressable>
 
       <View pointerEvents="none" style={{ position: "absolute", left: 24 * k, right: 24 * k, top: insets.top + 24 * k }}>
-        <Serif size={40 * k} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6}>{name.title || "Nothing playing"}</Serif>
+        <BigTitle title={name.title || "Nothing playing"} width={W - 48 * k} most={76 * k} room={150 * k} />
         <Narrow size={22} bold c={color.paper} style={{ marginTop: 10 }} numberOfLines={2}>
           {portal ? `Portal in ${portal.inBars} ${portal.inBars === 1 ? "bar" : "bars"}` : state?.forever ? "Forever" : state?.station ?? ""}
         </Narrow>
       </View>
 
       <View style={{ position: "absolute", left: 24 * k, right: 24 * k, bottom: insets.bottom + 16, alignItems: "flex-end" }}>
-        <Word label="Next" size={34} onPress={() => SaicsPlayer.simulatePress("NEXT")} style={{ minHeight: 72, minWidth: 110, alignItems: "flex-end" }} />
+        <Word label="Next" size={32} onPress={() => SaicsPlayer.simulatePress("NEXT")} style={{ minHeight: 72, minWidth: 110, alignItems: "flex-end" }} />
       </View>
     </View>
   );

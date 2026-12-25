@@ -4,7 +4,7 @@ import { PermissionsAndroid, Platform, ScrollView, useWindowDimensions, View } f
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer from "../../modules/saics-player";
-import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { Unwound } from "../Unwound";
 import { libraryChanged } from "../usePlayer";
 import { color } from "../theme/tokens";
@@ -51,24 +51,24 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <Unwound showing={focused} dial={[width * 0.94, height * 0.1, width * 0.52]} />
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: Math.max(24, height * 0.2), gap: 16 }}>
-        <Serif accessibilityRole="header" size={44 * k}>Your music,{"\n"}without an end</Serif>
+        <Head accessibilityRole="header" size={38 * k}>Your music,{"\n"}without an end</Head>
         <Narrow>
           SAICS listens to each of your songs once, on this phone, and then plays them as endless loops and seamless mixes. Nothing is
           uploaded, and your files are never changed.
         </Narrow>
         <View style={{ gap: 6 }}>
-          <Mono>WHAT IT WILL ASK FOR</Mono>
+          <Mono>What it will ask for</Mono>
           <Narrow c={color.paper}>Your music folder: you choose it, and SAICS only reads it.</Narrow>
           <Narrow c={color.paper}>Notifications: for the playback card, so your headset or helmet buttons keep working with the screen off.</Narrow>
           <Narrow c={color.paper}>Music and audio: to also find songs you download. You can say no.</Narrow>
         </View>
         <View style={{ gap: 6 }}>
-          <Mono>IF YOU LIKE</Mono>
+          <Mono>If you like</Mono>
           <Word label={online ? "Find lyrics online: on" : "Find lyrics online: off"} on={online} onPress={toggleOnline} />
           <Narrow c={color.paper}>For the songs you play, their title and artist are sent to LRCLIB, nothing else.</Narrow>
         </View>
         <View style={{ gap: 6 }}>
-          <Mono>WITH A HEADSET OR HELMET</Mono>
+          <Mono>With a headset or helmet</Mono>
           <Narrow c={color.paper}>Three buttons do everything. Once you're in, swipe left twice and tap "Learn the buttons".</Narrow>
         </View>
         <Word label="Choose music folder" on onPress={start} />

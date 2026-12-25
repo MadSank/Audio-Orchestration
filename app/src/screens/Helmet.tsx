@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer, { addListener, type ButtonEvent, type HelmetButton, type PlayerSettings } from "../../modules/saics-player";
-import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { counted } from "../names";
 import { libraryChanged, usePlayerState } from "../usePlayer";
 import { color } from "../theme/tokens";
@@ -112,9 +112,9 @@ export default function Helmet() {
   const head = (
     <View>
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
-        <Serif accessibilityRole="header" accessibilityLabel="Under your thumb" size={44 * k} numberOfLines={1}>Under</Serif>
-        <Serif importantForAccessibility="no" size={44 * k} numberOfLines={1}>your thumb</Serif>
-        <Mono numberOfLines={2} style={{ marginTop: 6 }}>THREE HEADSET BUTTONS · TAP ONE TO TEST</Mono>
+        <Head accessibilityRole="header" accessibilityLabel="Under your thumb" size={44 * k} numberOfLines={1}>Under</Head>
+        <Head importantForAccessibility="no" size={44 * k} numberOfLines={1}>your thumb</Head>
+        <Mono numberOfLines={2} style={{ marginTop: 6 }}>Three headset buttons. Tap one to test.</Mono>
         <Word label={tour ? `Learning: ${tour.length} of 9 heard` : "Learn the buttons"} on={!!tour}
           onPress={() => SaicsPlayer.setButtonTour(!tour).catch(() => {})} />
         <Narrow c={color.paperDim}>{tour ? "Press a headset button to hear what it does." : "Hear what each press does, without doing it."}</Narrow>
@@ -136,13 +136,13 @@ export default function Helmet() {
         {map.rows.map((r) => (
           <View key={`${r.y}`} style={[s.act, { top: r.y - 13 }]}>
             <Mono c={color.ember}>{r.n}</Mono>
-            <Serif size={18} c={tour?.includes(r.key) ? color.ember : undefined} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flex: 1 }}>{r.text}</Serif>
+            <Head size={18} c={tour?.includes(r.key) ? color.ember : undefined} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flex: 1 }}>{r.text}</Head>
           </View>
         ))}
       </View>
 
       <View style={s.settings}>
-        <Mono>MUSIC FOLDER</Mono>
+        <Mono>Music folder</Mono>
         <Narrow numberOfLines={2} c={color.paper}>{folder ? decodeURIComponent(folder.split("/tree/")[1] ?? folder) : "Not chosen yet"}</Narrow>
         <Mono>{scanning ? "scanning…" : counted(count ?? state?.libraryCount ?? 0, "file")}</Mono>
         {scanError ? <Mono c={color.ember} numberOfLines={3}>Scan failed: {scanError}</Mono> : null}
@@ -161,11 +161,11 @@ export default function Helmet() {
           </>
         )}
 
-        <Mono style={{ marginTop: 14 }}>PRESS TIMING</Mono>
+        <Mono style={{ marginTop: 14 }}>Press timing</Mono>
         <Stepper label="Double press" value={settings?.multiWindowMs} step={50} onChange={(v) => update({ multiWindowMs: v })} />
         <Stepper label="Triple press" value={settings?.tripleWindowMs} step={100} onChange={(v) => update({ tripleWindowMs: v })} />
 
-        <Mono style={{ marginTop: 14 }}>WHAT YOU HEAR</Mono>
+        <Mono style={{ marginTop: 14 }}>What you hear</Mono>
         <Word label="Spoken confirmations" on={!!settings?.tts} onPress={() => update({ tts: !settings?.tts })} />
         <Word label="Beeps" on={!!settings?.earcons} onPress={() => update({ earcons: !settings?.earcons })} />
         <Word label="Announce the next song" on={!!settings?.announceTitles} onPress={() => update({ announceTitles: !settings?.announceTitles })} />
@@ -173,7 +173,7 @@ export default function Helmet() {
         <Narrow c={color.paperDim}>New things to try: Not again, Tempo arc, More like this and others.</Narrow>
         <Word label="Speak each press while testing" on={speakEvents} onPress={() => setSpeakEvents(!speakEvents)} />
 
-        <Mono style={{ marginTop: 14 }}>LYRICS</Mono>
+        <Mono style={{ marginTop: 14 }}>Lyrics</Mono>
         <Word label="Find lyrics online" on={!!settings?.online} onPress={() => update({ online: !settings?.online })} />
         <Narrow c={color.paperDim}>For the songs you play. Only the title and artist are sent, to LRCLIB.</Narrow>
 

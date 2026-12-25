@@ -4,7 +4,7 @@ import { FlatList, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer from "../../modules/saics-player";
-import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { counted } from "../names";
 import { useLibrary, usePlayerState } from "../usePlayer";
 import { norm, sides, songsOf, suggestions } from "../versus";
@@ -58,19 +58,19 @@ export default function Versus() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night, paddingHorizontal: 24 }}>
-      <Serif accessibilityRole="header" size={40 * k} style={{ marginTop: 18 }}>Artist vs Artist</Serif>
+      <Head accessibilityRole="header" size={40 * k} style={{ marginTop: 18 }}>Artist vs Artist</Head>
       <Narrow style={{ marginTop: 4 }}>Two artists, their songs taking turns.</Narrow>
 
       <View style={s.row}>
         <TextInput value={a} onChangeText={setA} onFocus={() => setWhich("a")} placeholder="First artist"
           placeholderTextColor={color.paperDim} style={[s.input, which === "a" && s.on]} accessibilityLabel="First artist" />
-        <Mono>{a.trim() ? counted(countA, "SONG") : ""}</Mono>
+        <Mono>{a.trim() ? counted(countA, "song") : ""}</Mono>
       </View>
-      <Serif size={22} c={color.ember}>vs</Serif>
+      <Head size={22} c={color.ember}>vs</Head>
       <View style={s.row}>
         <TextInput value={b} onChangeText={setB} onFocus={() => setWhich("b")} placeholder="Second artist"
           placeholderTextColor={color.paperDim} style={[s.input, which === "b" && s.on]} accessibilityLabel="Second artist" />
-        <Mono>{b.trim() ? counted(countB, "SONG") : ""}</Mono>
+        <Mono>{b.trim() ? counted(countB, "song") : ""}</Mono>
       </View>
 
       <View style={[s.row, { marginTop: 8 }]}>
@@ -79,7 +79,7 @@ export default function Versus() {
       </View>
       {why ? <Narrow accessibilityLiveRegion="polite" c={color.paperDim}>{why}</Narrow> : null}
 
-      <Mono style={{ marginTop: 18 }}>{names.length ? "FROM YOUR SONG NAMES" : "NO ARTISTS IN YOUR SONG NAMES YET"}</Mono>
+      <Mono style={{ marginTop: 18 }}>{names.length ? "From your song names" : "No artists in your song names yet"}</Mono>
       <FlatList
         data={shown}
         keyExtractor={(x) => x.name}

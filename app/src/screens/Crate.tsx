@@ -6,7 +6,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer, { type Analysis, type JustPlayedRow, type MostPlayedRow, type PortalGroup, readingNote, type Track } from "../../modules/saics-player";
 import { artistLine, counted, displayName, versionLabel } from "../names";
-import { keyColor, MiniRecord, Mono, Narrow, Record, Serif, useK, Word } from "../obi";
+import { keyColor, MiniRecord, Mono, Narrow, Record, Head, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
 
@@ -60,7 +60,7 @@ export default function Crate() {
   // pushed every row below it, so picking a song dragged the list along under the finger.
   const header = q ? undefined : (
     <View style={s.portals}>
-      <Mono c={color.ember} numberOfLines={1}>{state?.title ? `PORTALS FROM ${displayName(state.title).title.toUpperCase()}` : " "}</Mono>
+      <Mono c={color.ember} numberOfLines={1}>{state?.title ? `Portals from ${displayName(state.title).title}` : " "}</Mono>
       <Narrow numberOfLines={1}>{portals.length ? portals.map((p) => displayName(p.title).title).join(", ") : state?.title ? "None yet" : " "}</Narrow>
     </View>
   );
@@ -69,10 +69,10 @@ export default function Crate() {
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14 }}>
         <View style={s.head}>
-          <Serif accessibilityRole="header" size={44 * k}>The crate</Serif>
+          <Head accessibilityRole="header" size={44 * k}>The crate</Head>
           <Word label="Groups" size={17} onPress={() => router.push("/groups")} />
         </View>
-        <Mono>{loading ? "LOADING…" : `${counted(groups.length, "SONG")} · ${counted(tracks.length, "VERSION")}`}</Mono>
+        <Mono>{loading ? "Loading…" : `${counted(groups.length, "song")}, ${counted(tracks.length, "version")}`}</Mono>
         {reading ? <Mono c={color.ember}>{reading}</Mono> : null}
         {state?.experiments ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 18, marginTop: 6 }}>
@@ -135,7 +135,7 @@ function Row({ group, index, analysis, open, onToggle, next }: { group: SongGrou
         style={({ pressed }) => [{ height: ROW, opacity: pressed ? 0.65 : 1 }]}>
         <View style={{ position: "absolute", left: dx, top: -13 }}><Record size={112} label={analysed ? keyColor(m.camelot) : color.unread} /></View>
         <View style={{ position: "absolute", left: dx + 124, right: 16, top: 14 }}>
-          <Serif size={21} numberOfLines={1}>{displayName(group.name || m.title).title}</Serif>
+          <Head size={21} numberOfLines={1}>{displayName(group.name || m.title).title}</Head>
           <Mono c={analysed ? color.paperDim : color.ember} style={{ marginTop: 3 }}>{note}</Mono>
         </View>
       </Pressable>
@@ -148,7 +148,7 @@ function Pressing({ track, analysis, left, next }: { track: Track; analysis?: An
   return (
     <Pressable accessibilityRole="button" onPress={() => SaicsPlayer.playTrack(track.uri)}
       onLongPress={next ? () => SaicsPlayer.playNext(track.uri).catch(() => {}) : undefined} accessibilityHint={next ? "Hold: play this version next" : undefined} style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", paddingLeft: left, paddingRight: 16, opacity: pressed ? 0.6 : 1 })}>
-      <Serif size={17} numberOfLines={1}>{versionLabel(track.version)}</Serif>
+      <Head size={17} numberOfLines={1}>{versionLabel(track.version)}</Head>
       <Mono>{track.trackId ? `${Math.round(track.bpm)} BPM · ${track.camelot || "phone"}` : readingNote(track.path, analysis)}</Mono>
     </Pressable>
   );

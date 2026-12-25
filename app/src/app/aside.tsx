@@ -6,7 +6,7 @@ import Svg, { Circle } from "react-native-svg";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { displayName } from "../names";
-import { Mono, Narrow, Serif, useK, Word } from "../obi";
+import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { color } from "../theme/tokens";
 
 const WHY: Record<string, string> = {
@@ -35,7 +35,7 @@ export default function Aside() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 10 }}>
-        <Serif accessibilityRole="header" size={44 * k}>Off the{"\n"}shelf</Serif>
+        <Head accessibilityRole="header" size={44 * k}>Off the{"\n"}shelf</Head>
         <Mono style={{ marginTop: 6 }}>NOTHING HERE IS DELETED · RESTORED FROM THE LAPTOP</Mono>
       </View>
       <FlatList
@@ -53,7 +53,7 @@ export default function Aside() {
               <Circle cx={75} cy={75} r={4} fill={color.night} />
             </Svg>
             <View style={{ position: "absolute", left: 24, right: 100, top: 10 }}>
-              <Serif size={20} numberOfLines={2}>{item.title}</Serif>
+              <Head size={20} numberOfLines={2}>{item.title}</Head>
               <Narrow size={15} numberOfLines={1} style={{ marginTop: 3 }}>{item.why}</Narrow>
             </View>
           </View>

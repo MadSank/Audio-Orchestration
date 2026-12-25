@@ -2,7 +2,7 @@
 
 This file brings a new session up to speed, for example one running in the cloud from the
 phone. `CLAUDE.md` is kept on the owner's PC only (it isn't in git), so the rules a session
-needs are repeated below. Last updated 2026-12-23.
+needs are repeated below. Last updated 2026-12-25.
 
 ## Where things stand
 
@@ -13,11 +13,18 @@ needs are repeated below. Last updated 2026-12-23.
   "portals", versions (vinyl, slowed, nightcore…), lyrics, and a planned **Jukebox**.
 - **The engine (`engine/saics`)** runs on the PC. It analyses every song and writes the
   analysis bundles the app reads.
-- **The website and PC app (`desktop/`)** use the Obi Night look, the same as the phone.
+- **The website and PC app (`desktop/`)** use the Obi Night look. The phone moved on to Unwound on 2026-12-25.
   The 3D "listening room" redesign was rejected; don't propose room or photographic redesigns.
 
 ### Done recently (newest first)
 
+- **The phone's new look: Unwound** (2026-12-25; the owner picked `experiments/11-unwound` alone over the looks that combined it
+  with others). Paused, the song is a record; Play unwinds it into its own shape (one point a bar, matching bars pulled together,
+  the spectrum as 72 strands). `engine/Unwound.kt` (shape, strands) and `engine/UnwoundRig.kt` (camera, motion) are plain maths with
+  tests; `UnwoundScene.kt` draws it in OpenGL ES 3, no library; `UnwoundStage.kt` is the one drawing thread and one record shared by
+  every screen's `UnwoundView` (only the showing one is drawn). It only reads the player and never touches the audio thread. A phone
+  that can't draw it gets a plain record (`src/Unwound.tsx`). Seeking moved from turning the record to `src/SeekLine.tsx`; the obi
+  strip, tonearm and pencil hand are gone from the phone. "Report a problem" says how it is drawing.
 - **PC app's new look published** (2026-12-24; `main` 2d35def, same recipe): lit vinyl record, Road view (R), turning the record rides the road.
   Published 2026-12-24 (main 7742618): the new front page in `web/` (`index.html`, `main.js`, `ride/`) and the drawings page `web/how.html`.
 - **Website published** (2026-12-23, 23:25; `main` 99c5b15 = main plus v6's `web/`, `desktop/` and `app/src/versus.ts`; v6 itself not
@@ -236,7 +243,7 @@ needs the phone, the music or Gemini as a short note for the owner to run on the
 7. **The Android audio render thread is real-time:** no allocations, locks, logging or JNI
    calls in the render loop.
 8. **Loudness:** everything is normalised to -14 LUFS, and switches stay within 1–2 LU.
-9. **Design:** Obi Night: night `#0E0C0A`, vinyl `#16130F`, paper `#EEE5D3`, vermilion
+9. **Design:** the phone is Unwound (night `#050403`, ember `#FF6A4A` for lit words); the website and PC app are Obi Night: night `#0E0C0A`, vinyl `#16130F`, paper `#EEE5D3`, vermilion
    `#E8452A`, Shippori Mincho, Archivo Narrow, IBM Plex Mono. Records are cropped by the
    screen edges, with no cards, boxes or dividers. Tokens: `app/src/theme/tokens.ts`.
 10. **Tests with the code.** For DSP, use synthetic signals with known answers.

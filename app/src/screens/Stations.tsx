@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
 import SaicsPlayer from "../../modules/saics-player";
-import { MiniRecord, Mono, Narrow, Serif, useK, Word } from "../obi";
+import { MiniRecord, Mono, Narrow, Head, useK, Word } from "../obi";
 import { dialScale } from "../scale";
+import { line } from "../fit";
 import { counted, displayName } from "../names";
 import { Unwound } from "../Unwound";
 import { useLibrary, usePlayerState } from "../usePlayer";
@@ -120,6 +121,8 @@ export default function Stations({ showing, onOpenHelmet }: { showing: boolean; 
   }, [D, R, dk]);
   const spin = rotation.interpolate({ inputRange: [0, 360], outputRange: ["0deg", "360deg"] });
 
+  const fits = useMemo(() => stops.map((x) => line(x.name, (W - (CX + R + 30 * dk) - 22) / k, 44)), [stops, W, CX, R, dk, k]);
+
   function choose(stop: Stop) {
     if (stop.index === -1) {
       SaicsPlayer.toggleForever();
@@ -156,9 +159,9 @@ export default function Stations({ showing, onOpenHelmet }: { showing: boolean; 
       </Svg>
 
       <View style={{ position: "absolute", left: 24, right: 24, top: insets.top + 18 }}>
-        <Serif accessibilityRole="header" size={44 * k}>Tune in</Serif>
+        <Head accessibilityRole="header" size={44 * k}>Tune in</Head>
         <Mono style={{ marginTop: 4 }}>
-          {hasFolder ? `${counted(groups.length, "SONG")} · ${counted(tracks.length, "VERSION")}` : "NO MUSIC FOLDER YET"}
+          {hasFolder ? `${counted(groups.length, "song")}, ${counted(tracks.length, "version")}` : "No music folder yet"}
         </Mono>
         {!hasFolder ? <Word label="Choose your music folder" size={19} on onPress={onOpenHelmet} /> : null}
       </View>
@@ -178,7 +181,7 @@ export default function Stations({ showing, onOpenHelmet }: { showing: boolean; 
         return (
           <Pressable key={stop.name} pointerEvents={fade < 0.3 ? "none" : "auto"} accessibilityElementsHidden={fade < 0.3} importantForAccessibility={fade < 0.3 ? "no-hide-descendants" : "auto"} accessibilityRole="button" accessibilityState={{ selected: lit }} onPress={() => (tuned ? choose(stop) : Animated.spring(rotation, { toValue: at.current - angle, useNativeDriver: false, friction: 8 }).start())}
             style={[s.stop, { left: x, top: y - 24 - (tuned ? 20 : 0), width: Math.max(0, W - x - 12), opacity: fade }]}>
-            <Serif size={(22 + 12 * closeness) * k} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} c={lit ? color.ember : color.paper}>{stop.name}</Serif>
+            <Head size={(21 + (fits[i].size - 21) * closeness) * k} style={{ fontFamily: fits[i].face, letterSpacing: 0 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} c={lit ? color.ember : color.paper}>{stop.name}</Head>
             {tuned ? <Narrow size={15} numberOfLines={2}>{stop.line}</Narrow> : null}
           </Pressable>
         );

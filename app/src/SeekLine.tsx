@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, View } from "react-native";
 
 import SaicsPlayer, { type PlayerState, type Timeline } from "../modules/saics-player";
 import { Mono } from "./obi";
-import { barsOn, clock } from "./timeline";
+import { barsOn, clock, secondsAt } from "./timeline";
 import { color, target } from "./theme/tokens";
 
 const AHEAD_S = 4; // the line is driven this far ahead between the player's reports
@@ -93,6 +93,12 @@ export function SeekLine({ state, timeline, songKey, mark }: { state: PlayerStat
     });
   }, [at]);
 
+  // The song's own parts, as breaks in the line.
+  const cuts = useMemo(() => {
+    let bar = 0;
+    return (state?.sections ?? []).slice(0, -1).map((x) => part(secondsAt(timeline?.bars ?? null, (bar += x.bars)))).filter((c, i, a) => c > 0.01 && c < 0.99 && c !== a[i - 1]);
+  }, [state?.sections, timeline, part]);
+
   const x = at.interpolate({ inputRange: [0, 1], outputRange: [0, width] });
   const shown = held ?? (state?.position ?? 0) / 1000;
   return (
@@ -101,15 +107,16 @@ export function SeekLine({ state, timeline, songKey, mark }: { state: PlayerStat
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) => timeline && seek(barsOn(timeline.bars, length, now(), e.nativeEvent.actionName === "increment" ? 4 : -4))}>
       <View pointerEvents="none" style={{ height: 14, justifyContent: "center" }}>
-        <View style={{ height: 2, borderRadius: 1, backgroundColor: color.grooveLit, overflow: "hidden" }}>
-          <Animated.View style={{ width, height: 2, backgroundColor: color.ember, transformOrigin: [0, 1, 0], transform: [{ scaleX: at }] }} />
+        <View style={{ height: 3, borderRadius: 1.5, backgroundColor: "#4A4237", overflow: "hidden" }}>
+          <Animated.View style={{ width, height: 3, backgroundColor: color.ember, transformOrigin: [0, 1.5, 0], transform: [{ scaleX: at }] }} />
+          {cuts.map((c) => <View key={c} style={{ position: "absolute", left: c * width - 1.5, width: 3, height: 3, backgroundColor: color.night }} />)}
         </View>
         {mark != null && length > 0 ? <View style={{ position: "absolute", left: part(mark) * width - 1, width: 2, height: 12, borderRadius: 1, backgroundColor: color.paper }} /> : null}
         <Animated.View style={{ position: "absolute", left: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: color.paper, opacity: length > 0 ? 1 : 0, transform: [{ translateX: x }, { scale: held != null ? 1.5 : 1 }] }} />
       </View>
       <View pointerEvents="none" style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Mono size={11}>{clock(shown)}</Mono>
-        <Mono size={11}>{length > 0 ? clock(length) : ""}</Mono>
+        <Mono size={13} c={held != null ? color.paper : color.paperDim}>{clock(shown)}</Mono>
+        <Mono size={13}>{length > 0 ? clock(length) : ""}</Mono>
       </View>
     </View>
   );
