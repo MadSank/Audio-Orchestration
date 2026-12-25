@@ -1,0 +1,18 @@
+import { N, BANDS } from "./spectrum.js";
+const HEAD = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;out vec4 o;in vec2 v;\n", VERT = "#version 300 es\nout vec2 v; void main(){ vec2 a=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); v=a*.5+.5; gl_Position=vec4(a,0.,1.); }";
+export const NOISE = `float h13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float noise(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*noise(p); p=p*2.03+7.1; a*=.5; } return s; }
+vec3 film(vec3 c){ c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(.4545)); return c+(h13(vec3(gl_FragCoord.xy,uT*60.))-.5)*.016; }`;
+/** A canvas that draws full-screen shaders. */
+export function open(cv) {
+  const gl = cv.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: true }); gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"); gl.bindVertexArray(gl.createVertexArray());
+  const prog = (frag) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, HEAD + frag]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); const at = {};
+    return (vals, to = null) => { gl.useProgram(p); let unit = 0; for (const [n, x] of Object.entries(vals)) { const l = (at[n] ??= gl.getUniformLocation(p, n)); if (l === null) continue; if (x?.tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, x.tex); gl.uniform1i(l, unit++); } else if (typeof x === "number") gl.uniform1f(l, x); else gl[`uniform${x.length}fv`](l, x); } gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); gl.viewport(0, 0, to ? to.w : cv.width, to ? to.h : cv.height); gl.drawArrays(gl.TRIANGLES, 0, 3); }; };
+  const texture = (w, h, inner, fmt, type, data) => { const tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, inner, w, h, 0, fmt, type, data); for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x); return { tex, w, h }; };
+  const target = (w, h) => { const t = texture(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null); t.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return t; };
+  // each song as four strands: low, middle, high left, high right
+  const songs = texture(N, 2, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(N * 8));
+  const learn = (i, sp) => { const d = new Uint8Array(N * 4), mean = (n, a, b) => { let s = 0; for (let k = a; k < b; k++) s += sp[n * BANDS + k]; return (s / (b - a)) * 255; }; for (let n = 0; n < N; n++) d.set([mean(n, 0, 6), mean(n, 8, 16), mean(n, 18, 25), mean(n, 26, 33)], n * 4); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, songs.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i, N, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); };
+  return { gl, cv, prog, target, songs, learn };
+}
