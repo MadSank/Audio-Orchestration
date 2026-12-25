@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { barFrac, barsOn, clock, secondsAt, totalBars } from "../src/timeline.ts";
+import { barFrac, barsOn, clock, lineMove, secondsAt, stillWaiting, totalBars } from "../src/timeline.ts";
 
 const bars = [1, 3, 5, 8, 10];
 
@@ -28,4 +28,22 @@ test("clock", () => {
   assert.equal(clock(187.9), "3:07");
   assert.equal(clock(-1), "0:00");
   assert.equal(clock(NaN), "0:00");
+});
+
+test("the line goes straight to a new song's place, and to the right one once its length is known", () => {
+  const a = { key: "a", length: 240 };
+  assert.equal(lineMove(a, { key: "b", length: 240 }, 0), "set");
+  assert.equal(lineMove(a, { key: "a", length: 120 }, 0), "set");
+  assert.equal(lineMove(a, a, 0.3), "run");
+  assert.equal(lineMove(a, a, 5), "swing");
+  assert.equal(lineMove(a, a, -5), "swing");
+});
+
+test("a seek waits for the player: until Play when paused, never into another song", () => {
+  const w = { pos: 150, t: 1000, key: "a" };
+  assert.ok(stillWaiting(w, { pos: 60, key: "a", playing: false }, 60_000));
+  assert.ok(stillWaiting(w, { pos: 60, key: "a", playing: true }, 2000));
+  assert.ok(!stillWaiting(w, { pos: 150.8, key: "a", playing: true }, 1500));
+  assert.ok(!stillWaiting(w, { pos: 60, key: "a", playing: true }, 6000)); // it never came
+  assert.ok(!stillWaiting(w, { pos: 60, key: "b", playing: false }, 1500));
 });

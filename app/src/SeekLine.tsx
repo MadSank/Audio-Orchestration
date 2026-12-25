@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, View } from "react-native";
 
 import SaicsPlayer, { type PlayerState, type Timeline } from "../modules/saics-player";
 import { Mono } from "./obi";
-import { barsOn, clock, secondsAt } from "./timeline";
+import { barsOn, clock, lineMove, secondsAt, stillWaiting, type Waiting } from "./timeline";
 import { color, target } from "./theme/tokens";
 
 const AHEAD_S = 4; // the line is driven this far ahead between the player's reports
@@ -17,8 +17,9 @@ export function SeekLine({ state, timeline, songKey, mark }: { state: PlayerStat
   const [width, setWidth] = useState(0);
   const [held, setHeld] = useState<number | null>(null); // seconds, under the finger
   const at = useRef(new Animated.Value(0)).current; // 0 to 1
-  const sync = useRef({ pos: 0, at: 0, playing: false, rate: 1, key: "" });
-  const pending = useRef<{ pos: number; t: number } | null>(null); // a seek the player hasn't caught up with
+  const sync = useRef({ pos: 0, at: 0, playing: false, rate: 1, key: "", length: 0 });
+  const pending = useRef<Waiting | null>(null);
+  const [waiting, setWaiting] = useState<number | null>(null); // its seconds, for the reading
   const holding = useRef<number | null>(null);
   const length = timeline?.duration ?? 0;
   const now = () => sync.current.pos + (sync.current.playing ? ((Date.now() - sync.current.at) / 1000) * sync.current.rate : 0);
@@ -38,28 +39,32 @@ export function SeekLine({ state, timeline, songKey, mark }: { state: PlayerStat
   useEffect(() => {
     if (!state || !timeline || holding.current != null) return;
     const pos = state.position / 1000;
-    const p = pending.current;
-    if (p) {
-      // Paused, the player makes the seek when play resumes: until then the line stays put.
-      if (Math.abs(pos - p.pos) < 1.5 || (state.isPlaying && Date.now() - p.t > 4000)) pending.current = null;
-      else return;
+    if (pending.current) {
+      if (stillWaiting(pending.current, { pos, key: songKey, playing: state.isPlaying }, Date.now())) return; // the line stays put
+      pending.current = null;
+      setWaiting(null);
     }
-    const expected = now();
-    const fresh = sync.current.key !== songKey;
-    sync.current = { pos, at: Date.now(), playing: state.isPlaying, rate: state.speed?.rate ?? 1, key: songKey };
-    if (fresh) {
+    const move = lineMove(sync.current, { key: songKey, length }, pos - now());
+    sync.current = { pos, at: Date.now(), playing: state.isPlaying, rate: state.speed?.rate ?? 1, key: songKey, length };
+    if (move === "set") {
       at.stopAnimation();
       at.setValue(part(pos));
     }
-    run(!fresh && Math.abs(pos - expected) > 0.8);
-  }, [state, timeline, songKey, at, part, run]);
+    run(move === "swing");
+  }, [state, timeline, songKey, length, at, part, run]);
 
   const seek = useCallback((s: number) => {
     void SaicsPlayer.seek(s);
-    pending.current = { pos: s, t: Date.now() };
+    pending.current = { pos: s, t: Date.now(), key: songKey };
+    setWaiting(s);
     sync.current = { ...sync.current, pos: s, at: Date.now() };
     run(false);
-  }, [run]);
+  }, [run, songKey]);
+
+  // The screen can close under a finger: let the sound go, or the player stays silent.
+  useEffect(() => () => {
+    if (holding.current != null) void SaicsPlayer.hold(false);
+  }, []);
 
   const live = useRef({ width, length, seek });
   live.current = { width, length, seek };
@@ -100,7 +105,7 @@ export function SeekLine({ state, timeline, songKey, mark }: { state: PlayerStat
   }, [state?.sections, timeline, part]);
 
   const x = at.interpolate({ inputRange: [0, 1], outputRange: [0, width] });
-  const shown = held ?? (state?.position ?? 0) / 1000;
+  const shown = held ?? waiting ?? (state?.position ?? 0) / 1000;
   return (
     <View {...pan.panHandlers} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ minHeight: target.min, justifyContent: "center" }}
       accessible accessibilityRole="adjustable" accessibilityLabel="Place in the song" accessibilityValue={{ text: `${clock(shown)} of ${clock(length)}` }}

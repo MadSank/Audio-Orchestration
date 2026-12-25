@@ -591,7 +591,7 @@ class Engine(private val context: Context, private val listener: Listener) {
   fun timeline(): Map<String, Any?>? {
     val l = loaded.getOrNull(renderer.slot) ?: return null
     val b = l.bars()
-    val frames = if (l.pcm.complete) l.pcm.frames else l.pcm.capacity
+    val frames = l.pcm.length
     return mapOf(
       "id" to l.song.id, "bars" to b?.map { it.toDouble() / ENGINE_RATE },
       "duration" to frames.toDouble() / ENGINE_RATE, "complete" to l.pcm.complete,

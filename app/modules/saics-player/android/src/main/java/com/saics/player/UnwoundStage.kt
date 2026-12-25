@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.SurfaceTexture
 import android.graphics.Typeface
+import android.hardware.display.DisplayManager
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -18,12 +19,15 @@ import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import android.view.Choreographer
+import android.view.Display
 import com.saics.player.engine.ENGINE_RATE
 import com.saics.player.engine.Engine
+import com.saics.player.engine.Pace
 import com.saics.player.engine.Pcm
 import com.saics.player.engine.Pulse
 import com.saics.player.engine.Unwound
 import com.saics.player.engine.UnwoundRig
+import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.abs
@@ -70,8 +74,11 @@ object UnwoundStage {
   private var serif: Typeface? = null
   private var narrow: Typeface? = null
 
+  private var app: Context? = null
+  private var screen: Display? = null
+
   private var front: Window? = null
-  private val rig = UnwoundRig()
+  private var rig = UnwoundRig()
   private val pulse = Pulse()
 
   // ── called from the views (main thread) ─────────────────────────────────────
@@ -79,6 +86,7 @@ object UnwoundStage {
   fun show(ctx: Context, w: Window) = post(w) {
     if (scene == null) start(ctx.applicationContext)
     if (front === w) return@post
+    placed = false // the song went on meanwhile: that's no jump
     if (System.nanoTime() - lastFrame > 500_000_000L) rig.cut() // nobody was looking: no camera travel to watch
     front = w
     rig.calm = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -120,8 +128,9 @@ object UnwoundStage {
   fun flip() { on.post { zoomTo = if (zoomTo > 1.5) 1.0 else 2.0 } }
 
   /** For "Report a problem": how it is drawing. */
-  @Volatile var note = "not used"
-    private set
+  val note get() = listOf(state, trouble).filter { it.isNotEmpty() }.joinToString("; ")
+  @Volatile private var state = "not used"
+  @Volatile private var trouble = ""
 
   // ── the drawing thread ──────────────────────────────────────────────────────
 
@@ -142,7 +151,7 @@ object UnwoundStage {
 
   private fun fail(w: Window?, e: Throwable) {
     broken = true
-    note = "can't draw: ${e.message?.take(120)}"
+    state = "can't draw: ${e.message?.take(120)}"
     Log.w("SaicsUnwound", "falling back to the plain record", e)
     rest()
     w?.let { main.post(it.onFail) }
@@ -150,11 +159,14 @@ object UnwoundStage {
 
   private fun rest() {
     front = null
+    placed = false
     look = null // don't keep a song's sound in memory
     Choreographer.getInstance().removeFrameCallback(tick)
   }
 
   private fun start(ctx: Context) {
+    app = ctx
+    screen = (ctx.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)?.getDisplay(Display.DEFAULT_DISPLAY)
     val d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     check(EGL14.eglInitialize(d, null, 0, null, 0)) { "no EGL" }
     val found = arrayOfNulls<EGLConfig>(1)
@@ -178,6 +190,7 @@ object UnwoundStage {
     val round = Unwound.shape(64, emptyList())
     rig.shapes[0] = round
     s.shape(0, round)
+    s.shape(1, round)
     s.strands(0, Unwound.idle())
     fill[0] = 1.0
     s.label(0, labelArt("", ""))
@@ -195,15 +208,57 @@ object UnwoundStage {
     w.surface = null
   }
 
+  private var missed = 0 // frames in a row that couldn't be drawn
+  private var rebuilt = 0L
+
+  /**
+   * A frame that couldn't be drawn. One is a window on its way out; the graphics being lost (the
+   * driver started again), or a second of misses, and everything on them is made anew. If that
+   * doesn't last a minute, this phone gets the plain record.
+   */
+  private fun missed(w: Window) {
+    val error = EGL14.eglGetError()
+    if (error != EGL14.EGL_CONTEXT_LOST && ++missed < 60) {
+      if (missed % 10 == 0) drop(w) // a fresh window surface may do
+      return
+    }
+    val now = System.nanoTime()
+    check(rebuilt == 0L || now - rebuilt > 60_000_000_000L) { "graphics lost again: 0x${error.toString(16)}" }
+    rebuilt = now
+    missed = 0
+    trouble = "graphics rebuilt after 0x${error.toString(16)}"
+    val d = display ?: return
+    EGL14.eglMakeCurrent(d, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+    w.surface?.let { EGL14.eglDestroySurface(d, it) }
+    w.surface = null
+    idle?.let { EGL14.eglDestroySurface(d, it) }
+    context?.let { EGL14.eglDestroyContext(d, it) }
+    scene = null
+    rig = UnwoundRig().also { it.calm = rig.calm; it.zoom = rig.zoom }
+    fill.fill(0.0)
+    filled[0] = true
+    filled[1] = false
+    shown = ""
+    building = ""
+    ready = null
+    grid = null
+    whole = false
+    placed = false
+    titled = "" to ""
+    looked = 0
+    start(app ?: return)
+  }
+
   private val tick = object : Choreographer.FrameCallback {
     override fun doFrame(now: Long) {
       val w = front ?: return
       Choreographer.getInstance().postFrameCallback(this)
       val gap = if (lastFrame == 0L) 0L else now - lastFrame
-      // 60 a second while something moves, whatever the screen can do; 30 for a record that only turns.
+      // 60 a second while something moves, whatever the screen can do; 30 for a record that only turns (Pace).
       val slowly = rig.still || (w.ask.dial && w.ask.turn == null)
-      if (lastFrame != 0L && gap < (if (slowly) 30_000_000L else 14_000_000L)) return
+      if (lastFrame != 0L && gap < (if (slowly) Pace.SLOWLY_MS else Pace.FAST_MS) * 1e6) return
       try {
+        if (!rig.still) pace.frame(gap / 1e6, Pace.period(screen?.refreshRate?.toDouble() ?: 60.0, slowly))
         frame(w, now, gap / 1e9)
       } catch (e: Throwable) {
         fail(w, e)
@@ -212,9 +267,9 @@ object UnwoundStage {
   }
 
   private var lastFrame = 0L
-  private var usual = 16.0 // how long a frame takes, in ms
-  private var detail = 1.0 // 1 all of it, down to 0.55 on a slow phone
-  private var steady = 0
+  private var noted = 0L
+  private val pace = Pace()
+  private val detail get() = pace.detail
   private var zoomTo = 1.0
   private val wave = ByteArray(UnwoundScene.PAST)
   private val beats = DoubleArray(UnwoundScene.PAST)
@@ -229,10 +284,9 @@ object UnwoundStage {
       check(it != null && it != EGL14.EGL_NO_SURFACE) { "no window" }
       w.surface = it
     }
-    if (!EGL14.eglMakeCurrent(d, surface, surface, context)) return // the window is on its way out
+    if (!EGL14.eglMakeCurrent(d, surface, surface, context)) return missed(w)
     lastFrame = now
     val dt = gap.coerceIn(0.0, 0.1)
-    pace(gap)
     follow(dt)
 
     val a = w.ask
@@ -255,7 +309,12 @@ object UnwoundStage {
     s.size(even(w.w * detail), even(w.h * detail))
     val strands = if (detail > 0.85) 72 else if (detail > 0.65) 54 else 36
     s.draw(rig, wave, fill, strands, w.w, w.h, a.black)
-    EGL14.eglSwapBuffers(d, surface)
+    if (!EGL14.eglSwapBuffers(d, surface)) return missed(w)
+    missed = 0
+    if (now - noted > 1_000_000_000L) {
+      noted = now
+      state = "%.2f of the time a frame should take, detail %.2f".format(pace.usual, detail)
+    }
     if (!w.drawn) {
       w.drawn = true
       main.post(w.onFirst)
@@ -264,27 +323,13 @@ object UnwoundStage {
 
   private fun even(x: Double) = maxOf(2, (x / 2).roundToInt() * 2)
 
-  /** A phone that can't keep up draws a smaller picture with fewer strands, before it stutters. */
-  private fun pace(gap: Double) {
-    val ms = gap * 1000
-    if (ms <= 0 || ms > 90 || rig.still) return
-    usual += (ms - usual) * 0.04
-    if (++steady < 45) return
-    if (usual > 21 && detail > 0.56) {
-      detail -= 0.15
-      steady = 0
-      usual = 16.0
-    }
-    note = "%.1f ms a frame, detail %.2f".format(usual, detail)
-  }
-
   // ── the song ────────────────────────────────────────────────────────────────
 
   private var look: Engine.Look? = null
   private var looked = 0L
   private var shown = "" // the song whose shape is up
   private var grid: Unwound.Grid? = null
-  private var building = ""
+  @Volatile private var building = ""
   private val filled = BooleanArray(2) { it == 0 }
   private var whole = false // its strands were made from all of it
   private var place = 0.0 // the song's frame, run on between the player's reports
@@ -370,11 +415,23 @@ object UnwoundStage {
     if (building == key || ready?.id == l.id && !done) return
     building = key
     val fresh = l.id != shown
+    // Only what it needs: a song waiting its turn here must not keep its sound in memory for nothing.
+    val sound = if (done) WeakReference(l.pcm) else null
+    val id = l.id
+    val bars = l.bars
+    val jumps = l.jumps
+    val length = l.pcm.length
     builder.execute {
-      val g = Unwound.grid(l.bars, if (done) l.pcm.frames else l.pcm.capacity)
-      val shape = if (fresh || done) Unwound.shape(g.bars, Unwound.mates(l.jumps, g.shift, g.bars)) else null
-      val strands = if (done) Unwound.spectrum(g) { f -> if (f in 0 until l.pcm.frames) (l.pcm.left(f) + l.pcm.right(f)) * 0.5f else 0f } else null
-      on.post { if (building == key) ready = Built(l.id, g, shape, strands) }
+      if (building != key) return@execute // skipped already
+      try {
+        val g = Unwound.grid(bars, length)
+        val shape = if (fresh) Unwound.shape(g.bars, Unwound.mates(jumps, g.shift, g.bars)) else null
+        val strands = sound?.get()?.let { p -> Unwound.spectrum(g) { f -> if (f in 0 until p.frames) (p.left(f) + p.right(f)) * 0.5f else 0f } }
+        on.post { if (building == key) ready = Built(id, g, shape, strands) }
+      } catch (e: Throwable) { // out of memory, most likely: the shape before stays, the music plays on
+        trouble = "no shape: $e".take(120)
+        Log.w("SaicsUnwound", "no shape for this song", e)
+      }
     }
   }
 
@@ -394,9 +451,7 @@ object UnwoundStage {
       rig.goal = i
       s.label(i, labelArt(titled.first, titled.second))
       if (was.isNotEmpty()) rig.changed()
-    } else {
-      b.shape?.let { rig.shapes[rig.goal] = it; s.shape(rig.goal, it) }
-    }
+    } // else the shape that is up stays: only its strands are new
     grid = b.grid
     b.strands?.let {
       s.strands(rig.goal, it)

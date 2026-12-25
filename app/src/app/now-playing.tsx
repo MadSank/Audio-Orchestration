@@ -140,7 +140,7 @@ export default function NowPlaying() {
           <Pressable accessibilityRole="button" accessibilityLabel={by ? `${by}. Open versions` : "Open versions"} onPress={() => router.push("/versions")} style={{ flexShrink: 1, minHeight: 48, justifyContent: "center" }}>
             <Narrow c={color.paper} numberOfLines={1}>{by || "Versions"}</Narrow>
           </Pressable>
-          <Narrow size={16} c={flash ? color.ember : color.paperDim} numberOfLines={2} accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: "right" }}>{status}</Narrow>
+          <Narrow size={16} c={flash ? color.ember : color.paperDim} numberOfLines={2} accessibilityLiveRegion={flash ? "polite" : "none"} style={{ flex: 1, textAlign: "right" }}>{status}</Narrow>
           {portal && !flash ? <Word label="Stay" size={17} onPress={() => SaicsPlayer.stayPortal()} /> : null}
         </View>
         <SeekLine state={state} timeline={timeline} songKey={songKey} mark={portalAt} />

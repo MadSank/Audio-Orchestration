@@ -18,7 +18,7 @@ const val ENGINE_RATE = 44100
  * Forever jumps reach back to any bar, so the song stays in memory while it plays.
  * One decoder thread writes; the render thread reads below [frames] only.
  */
-class Pcm(val capacity: Int) {
+class Pcm(val capacity: Int, private val expected: Int = capacity) {
   private val buf: ShortBuffer =
     ByteBuffer.allocateDirect(capacity * 4).order(ByteOrder.nativeOrder()).asShortBuffer()
 
@@ -26,6 +26,8 @@ class Pcm(val capacity: Int) {
     private set
   @Volatile var complete = false
   @Volatile var failed = false
+  /** The song's length in frames: what the file says until it's decoded, then what it is. */
+  val length get() = if (complete) frames else expected
   @Volatile var error: String? = null // why it failed, for the log
   @Volatile var cancelled = false
 
@@ -57,7 +59,7 @@ class Pcm(val capacity: Int) {
     fun tooLong(seconds: Double): Boolean = seconds > MAX_MINUTES * 60
 
     fun forSeconds(seconds: Double): Pcm =
-      Pcm(((seconds * 1.02 + 2.0) * ENGINE_RATE).toInt().coerceAtLeast(ENGINE_RATE))
+      Pcm(((seconds * 1.02 + 2.0) * ENGINE_RATE).toInt().coerceAtLeast(ENGINE_RATE), maxOf(1, (seconds * ENGINE_RATE).toInt()))
   }
 }
 

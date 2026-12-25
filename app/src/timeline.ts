@@ -31,6 +31,18 @@ export function barsOn(bars: number[] | null, duration: number, s: number, n: nu
   return Math.max(0, secondsAt(bars, to));
 }
 
+/** How the line gets to its place: at once in another song (or a new length), a swing after a jump, or on with the music. */
+export function lineMove(was: { key: string; length: number }, is: { key: string; length: number }, off: number): "set" | "swing" | "run" {
+  if (was.key !== is.key || was.length !== is.length) return "set";
+  return Math.abs(off) > 0.8 ? "swing" : "run";
+}
+
+/** A seek the player hasn't caught up with yet. Paused, it makes the seek when play resumes. */
+export type Waiting = { pos: number; t: number; key: string };
+export function stillWaiting(w: Waiting, is: { pos: number; key: string; playing: boolean }, now: number): boolean {
+  return w.key === is.key && Math.abs(is.pos - w.pos) >= 1.5 && !(is.playing && now - w.t > 4000);
+}
+
 /** Seconds as 3:07. */
 export function clock(s: number): string {
   const t = Math.max(0, Math.floor(s || 0));

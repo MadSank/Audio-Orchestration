@@ -4,7 +4,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, Vie
 import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer, { type PlayerState } from "../modules/saics-player";
-import { fitTitle } from "./fit";
+import { fitTitle, leading } from "./fit";
 import { displayName } from "./names";
 import { scaleFor } from "./scale";
 import { color, font, target } from "./theme/tokens";
@@ -39,7 +39,7 @@ export function BigTitle({ title, width, most, room, c = color.paper }: { title:
     <View accessible accessibilityRole="header" accessibilityLabel={title}>
       {lines.map((l, i) => (
         <Text key={i} numberOfLines={1} allowFontScaling={false} adjustsFontSizeToFit minimumFontScale={0.5}
-          style={{ width, fontFamily: l.face, fontSize: l.size, lineHeight: l.size * 1.1, marginBottom: l.size * -0.08, color: c, includeFontPadding: false }}>{l.text}</Text>
+          style={{ width, fontFamily: l.face, fontSize: l.size, lineHeight: l.size * leading(l.text), marginBottom: l.size * -0.08, color: c, includeFontPadding: false }}>{l.text}</Text>
       ))}
     </View>
   );
