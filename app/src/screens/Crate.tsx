@@ -126,7 +126,7 @@ function Row({ group, index, analysis, open, onToggle, next }: { group: SongGrou
   const artist = artistLine(group.name || m.title, displayName(m.title).artist);
   const dx = Math.round(-46 + 34 * Math.sin(index * 0.82));
   const note = analysed
-    ? [m.camelot || (m.bpm ? `${Math.round(m.bpm)} BPM` : ""), artist, n > 1 ? `${n} versions` : ""].filter(Boolean).join(" · ")
+    ? [m.camelot || (m.bpm ? `${Math.round(m.bpm)} bpm` : ""), artist, n > 1 ? `${n} versions` : ""].filter(Boolean).join(", ")
     : readingNote(m.path, analysis);
   return (
     <View>
@@ -149,7 +149,7 @@ function Pressing({ track, analysis, left, next }: { track: Track; analysis?: An
     <Pressable accessibilityRole="button" onPress={() => SaicsPlayer.playTrack(track.uri)}
       onLongPress={next ? () => SaicsPlayer.playNext(track.uri).catch(() => {}) : undefined} accessibilityHint={next ? "Hold: play this version next" : undefined} style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", paddingLeft: left, paddingRight: 16, opacity: pressed ? 0.6 : 1 })}>
       <Head size={17} numberOfLines={1}>{versionLabel(track.version)}</Head>
-      <Mono>{track.trackId ? `${Math.round(track.bpm)} BPM · ${track.camelot || "phone"}` : readingNote(track.path, analysis)}</Mono>
+      <Mono>{track.trackId ? `${Math.round(track.bpm)} bpm, ${track.camelot || "phone"}` : readingNote(track.path, analysis)}</Mono>
     </Pressable>
   );
 }

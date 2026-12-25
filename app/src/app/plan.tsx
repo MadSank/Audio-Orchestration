@@ -242,7 +242,7 @@ export default function Plan() {
               renderItem={({ item }) => (
                 <Pressable onPress={() => choose(item)} accessibilityRole="button" style={({ pressed }) => [s.found, { opacity: pressed ? 0.6 : 1 }]}>
                   <Head size={19} numberOfLines={1}>{displayName(item.name).title}</Head>
-                  <Mono>{playable(item).length > 1 ? `${playable(item).length} VERSIONS · CHOOSE ONE` : `${Math.round(main(item).bpm)} BPM · ${main(item).camelot}`}</Mono>
+                  <Mono>{playable(item).length > 1 ? `${playable(item).length} versions, choose one` : `${Math.round(main(item).bpm)} bpm, ${main(item).camelot}`}</Mono>
                 </Pressable>
               )}
             />
@@ -319,7 +319,7 @@ export default function Plan() {
               <View style={{ flex: 1 }}>
                 <Head size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={1}>{displayName(item.title).title}</Head>
                 <Mono c={item.pinned ? color.ember : color.paperDim}>
-                  {item.slot === nowSlot ? "Playing, " : ""}{item.pinned ? "pinned" : item.included ? "included" : "bridge"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? ` · ${versionLabel(versionOf.get(item.uri)!.version).toUpperCase()}` : ""} · {Math.round(item.bpm)} BPM · <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
+                  {item.slot === nowSlot ? "Playing, " : ""}{item.pinned ? "pinned" : item.included ? "included" : "bridge"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? `, ${versionLabel(versionOf.get(item.uri)!.version)}` : ""}, {Math.round(item.bpm)} bpm, <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
                 </Mono>
                 {item.handoff ? (
                   <Mono c={item.handoff === "portal" ? color.paper : color.unread} style={{ marginTop: 2 }}>

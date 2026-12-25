@@ -231,7 +231,7 @@ object UnwoundStage {
     }
     if (!EGL14.eglMakeCurrent(d, surface, surface, context)) return // the window is on its way out
     lastFrame = now
-    val dt = gap.coerceIn(0.0, 0.05)
+    val dt = gap.coerceIn(0.0, 0.1)
     pace(gap)
     follow(dt)
 

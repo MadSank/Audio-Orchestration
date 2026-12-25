@@ -181,6 +181,55 @@ class UnwoundTest {
     assertEquals(430.0, y1, 1.0)
   }
 
+  private fun UnwoundRig.onScreen(p: DoubleArray): Pair<Double, Double> {
+    fun row(r: Int) = view[r] * p[0] + view[4 + r] * p[1] + view[8 + r] * p[2] + view[12 + r]
+    return Pair(row(0) / row(3), row(1) / row(3))
+  }
+
+  @Test fun onATallScreenTheWholeSongFitsAboveItsTitle() {
+    val r = rig()
+    r.width = 390.0; r.height = 844.0; r.rise = 0.3; r.head = 0.3; r.rate = 1.0
+    r.run(6.0) { playing = true; zoom = 2.0 }
+    repeat(8) { // as it turns
+      r.run(4.0)
+      for (i in 0..200) {
+        val (x, y) = r.onScreen(r.at(i / 200.0))
+        assertTrue("$i: $x $y", x > -1 && x < 1 && y > -0.35 && y < 1)
+      }
+    }
+  }
+
+  @Test fun openedFromTheDialItSoonShowsThePlaceBeingPlayed() {
+    for (start in listOf(0.0, 0.3, 0.7, 0.93)) {
+      val r = rig()
+      r.width = 390.0; r.height = 844.0; r.rise = 0.3; r.rate = 1.0
+      r.dialX = -120.0; r.dialY = 430.0; r.dialR = 300.0; r.turned = 40.0
+      r.head = start
+      r.run(2.0) { mode = UnwoundRig.DIAL; playing = true }
+      r.mode = UnwoundRig.PLAY
+      repeat(6 * 60) { i ->
+        r.head = start + i / (86.0 * 60)
+        r.step(1 / 60.0)
+        val (x, y) = r.onScreen(r.light)
+        if (i > 200) assertTrue("from $start, ${i / 60.0} s: $x $y", Math.abs(x) < 0.85 && y > -0.35 && y < 0.95)
+      }
+    }
+  }
+
+  @Test fun onATallScreenThePlaceBeingPlayedStaysInView() {
+    val r = rig()
+    r.width = 390.0; r.height = 844.0; r.rise = 0.3; r.rate = 1.0
+    r.run(5.0) { playing = true; zoom = 1.0 }
+    var most = 0.0
+    repeat(200 * 60) { i ->
+      r.head = i / (200.0 * 60)
+      r.step(1 / 60.0)
+      val (x, y) = r.onScreen(r.light)
+      most = maxOf(most, Math.abs(x))
+      assertTrue("at ${i / 60} s: $x $y", Math.abs(x) < 0.8 && y > -0.35 && y < 0.9)
+    }
+  }
+
   @Test fun aDrumMovesItAndAHeldNoteDoesNot() {
     val hold = Pulse()
     var last = 0.0

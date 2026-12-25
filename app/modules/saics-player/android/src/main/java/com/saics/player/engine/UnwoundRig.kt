@@ -87,6 +87,8 @@ class UnwoundRig {
   private var hopFrom: DoubleArray? = null
   private var hopTo = DoubleArray(3)
   private var hopT = 0.0
+  private var sized: Unwound.Shape? = null
+  private var size = 0.0
 
   /** The next frame starts where it should be, with no travel (a screen that has just opened). */
   fun cut() { first = true }
@@ -191,9 +193,10 @@ class UnwoundRig {
         val z = smooth(1.0, 2.0, zoom)
         val b = drift * 1.5 + turnX
         val c = 0.42 + turnY
-        te = lerp(te, doubleArrayOf(sin(b) * 5.9 * cos(c), sin(c) * 5.9, cos(b) * 5.9 * cos(c)), z)
+        val far = farEnough()
+        te = lerp(te, doubleArrayOf(sin(b) * far * cos(c), sin(c) * far, cos(b) * far * cos(c)), z)
         tl = lerp(tl, ZERO, z)
-        tf += (0.86 - tf) * z
+        tf += (WHOLE - tf) * z
       } else if (zoom < 1) { // inside it
         val z = smooth(1.0, 0.0, zoom)
         te = lerp(te, add(at(h - 0.0035), upAt(h), 0.02), z)
@@ -243,6 +246,21 @@ class UnwoundRig {
     }
   }
 
+  /** Back far enough for all of the song to fit the screen's width, whichever way it's turned. */
+  private fun farEnough(): Double {
+    val m = shapes[goal]
+    if (m !== sized) {
+      sized = m
+      size = 0.0
+      if (m != null) for (i in 0 until Unwound.N) {
+        val x = m.pos[i * 4]; val y = m.pos[i * 4 + 1]; val z = m.pos[i * 4 + 2]
+        size = max(size, sqrt((x * x + y * y + z * z).toDouble()))
+      }
+    }
+    val side = atan(width / height * tan(WHOLE / 2 + 0.12)) // half the width, as an angle
+    return max(5.9, size * 1.04 / sin(side))
+  }
+
   private fun project() {
     val z = unit(sub(e, l))
     val x = unit(cross(u, z))
@@ -267,6 +285,7 @@ class UnwoundRig {
     const val DIAL = 1 // a record seen from straight above, at an exact place on the screen
     const val RIM = 2.02 // the record's edge, in the scene's units (UnwoundScene's disc)
     private const val OVER = 9.0
+    private const val WHOLE = 0.86
     private const val HOP_S = 0.42
     private const val NEAR = 0.02
     private const val FAR = 40.0
