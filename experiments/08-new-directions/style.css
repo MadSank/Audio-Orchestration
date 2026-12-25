@@ -1,0 +1,56 @@
+@font-face { font-family: "Archivo"; src: url("archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+:root { --face: "Archivo", sans-serif; --page: #E4E6EA; --page-ink: #22252B;
+  --yellow: #FFCB05; --tar: #17181A; --blue: #0A56C2; --white: #FFFFFF; --green: #00734A; --brown: #7A3F1D;
+  --pink: #FFC4DB; --navy: #14205E; --forest: #0F4B3B; --ivory: #FFF5E1; --mustard: #F2B434; --rose: #F59DAB; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; overflow-x: clip; }
+body { background: var(--page); color: var(--page-ink); font: 400 17px/1.4 var(--face); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+h2, p { margin: 0; }
+#row { display: flex; gap: 32px; justify-content: safe center; padding: 24px; overflow-x: auto; min-height: 100dvh; align-items: center; }
+figure { margin: 0; flex: none; }
+.tabs { display: flex; gap: 22px; padding: 14px 6px 0; } .tabs button { padding: 10px 0; font-weight: 500; } .tabs [aria-pressed=true] { font-weight: 800; }
+.phone { position: relative; width: 390px; height: 844px; border-radius: 40px; overflow: hidden; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: pan-x; }
+.phone canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.view { position: absolute; inset: 0; transition: opacity 0.25s; pointer-events: none; } .view button { pointer-events: auto; }
+.phone:not([data-v=play]) .play-v, .phone:not([data-v=stations]) .stations-v, .phone:not([data-v=ride]) .ride-v { opacity: 0; visibility: hidden; }
+svg { display: block; fill: currentColor; } .playing .go, body:not(.playing) .pause { display: none; }
+.keys { position: absolute; display: flex; align-items: center; } .keys button { display: grid; place-items: center; }
+.whole { position: absolute; inset: 0; width: 100%; } .whole:focus-visible { outline-offset: -8px; }
+.words { position: absolute; display: flex; gap: 24px; } .words button { padding: 12px 0; font-weight: 500; opacity: 0.72; } .words [aria-pressed=true] { opacity: 1; font-weight: 800; }
+
+/* 1. signs */
+.signs { --ink: var(--tar); background: var(--yellow); }
+.signs h2 { position: absolute; left: 24px; right: 24px; bottom: 212px; font: 800 50px/0.95 var(--face); font-stretch: 80%; letter-spacing: -0.01em; }
+.signs .state { position: absolute; left: 24px; top: 642px; font-size: 20px; font-weight: 600; }
+.signs .keys { left: 24px; right: 24px; bottom: 34px; justify-content: space-between; } .signs .keys svg { width: 38px; } .signs .keys button { width: 64px; height: 64px; }
+.signs .keys .play { width: 74px; height: 74px; background: var(--tar); color: var(--yellow); border-radius: 13px; transform: rotate(45deg); } .signs .play svg { width: 32px; transform: rotate(-45deg); }
+.signs .words { right: 24px; top: 630px; }
+.post { position: absolute; inset: 0; } .post::before { content: ""; position: absolute; left: 182px; top: 92px; bottom: 0; width: 26px; background: var(--tar); }
+.post button { position: absolute; width: 312px; height: 88px; color: var(--white); font: 700 32px/1 var(--face); font-stretch: 80%; text-align: left; padding: 0 28px; background: var(--c); clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); transition: transform 0.2s; } .post button:hover { transform: translateX(6px); }
+.post button.l { clip-path: polygon(12% 0, 100% 0, 100% 100%, 12% 100%, 0 50%); text-align: right; } .post button.l:hover { transform: translateX(-6px); }
+.signs .big { position: absolute; left: 24px; right: 24px; top: 56px; font: 800 82px/0.9 var(--face); font-stretch: 76%; letter-spacing: -0.02em; }
+
+/* 2. jelly */
+.jelly { --ink: var(--navy); background: var(--pink); }
+.jelly h2 { position: absolute; left: 28px; right: 28px; top: 54px; font: 800 38px/1.02 var(--face); font-stretch: 118%; letter-spacing: -0.035em; }
+.jelly .state { position: absolute; left: 28px; top: 142px; font-weight: 500; font-size: 18px; }
+.jelly .words { left: 28px; right: 28px; bottom: 132px; justify-content: space-between; font-stretch: 112%; }
+.jelly .keys { left: 28px; right: 28px; bottom: 34px; gap: 10px; } .jelly .keys button { height: 78px; border-radius: 39px; flex: 1; background: color-mix(in srgb, var(--navy) 12%, transparent); } .jelly .keys svg { width: 28px; } .jelly .keys .play { flex: 2; background: var(--navy); color: var(--white); }
+.pals button { position: absolute; width: 170px; height: 190px; font-weight: 700; font-stretch: 112%; display: grid; align-items: end; text-align: center; }
+.jelly .big { position: absolute; left: 28px; right: 28px; top: 54px; font: 800 60px/0.95 var(--face); font-stretch: 118%; letter-spacing: -0.045em; }
+.jelly .after, .signs .after { position: absolute; left: 24px; bottom: 22px; font-weight: 800; font-size: 38px; padding: 20px 28px 20px 4px; } 
+.jelly .after { left: 0; right: 0; text-align: center; padding: 20px; }
+
+/* 3. knit */
+.knit { --ink: var(--ivory); background: var(--forest); }
+.knit h2 { position: absolute; left: 26px; right: 26px; top: 50px; font: 600 42px/1 var(--face); font-stretch: 100%; letter-spacing: -0.03em; }
+.knit .state { position: absolute; left: 26px; top: 146px; font-size: 18px; }
+.knit .words { right: 26px; top: 132px; }
+.knit .keys { left: 30px; right: 30px; bottom: 40px; justify-content: space-between; }
+.knit .keys button { width: 74px; height: 74px; border-radius: 50%; background: var(--ivory); color: var(--forest); box-shadow: inset 0 0 0 5px var(--ivory), inset 0 0 0 7px color-mix(in srgb, var(--forest) 28%, transparent), 0 5px 0 color-mix(in srgb, var(--forest) 45%, var(--ivory)), 0 12px 14px rgb(0 0 0 / 0.3); } .knit .keys .play { width: 112px; height: 112px; background: var(--mustard); box-shadow: inset 0 0 0 7px var(--mustard), inset 0 0 0 9px color-mix(in srgb, var(--forest) 28%, transparent), 0 6px 0 color-mix(in srgb, var(--forest) 40%, var(--mustard)), 0 14px 18px rgb(0 0 0 / 0.35); } .knit .keys svg { width: 26px; } .knit .play svg { width: 42px; }
+.labels button { position: absolute; left: 26px; height: 56px; padding: 0 20px; background: var(--ivory); color: var(--forest); font: 600 23px/1 var(--face); letter-spacing: -0.02em; box-shadow: 0 3px 5px rgb(0 0 0 / 0.3); }
+.knit .tag { position: absolute; left: 26px; right: 26px; top: 46px; padding: 16px 20px; background: var(--ivory); color: var(--forest); font: 600 30px/1.1 var(--face); letter-spacing: -0.02em; box-shadow: 0 3px 6px rgb(0 0 0 / 0.3); }
+.knit .after { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 20px 44px; background: var(--ivory); color: var(--forest); font: 600 32px/1 var(--face); box-shadow: 0 3px 6px rgb(0 0 0 / 0.3); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
