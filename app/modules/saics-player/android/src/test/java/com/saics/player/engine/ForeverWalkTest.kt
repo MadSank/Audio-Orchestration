@@ -146,24 +146,14 @@ class ForeverWalkTest {
     return out
   }
 
-  @Test fun inForeverTheJumpsComeBackWhenTheyRunOut() {
+  @Test fun inForeverUsedJumpsComeBackOnlyWhenTheSongHasFinished() {
     repeat(10) { seed ->
-      val got = runs(inForever(seed, Bundle.Jump(52, 20, 0.9, "repeat", "long")), 1, RunRules.END_AFTER_S)
-      assertEquals("one good jump: the song loops on", 1, got.size)
-      assertTrue(got[0].size > 2)
+      val one = runs(inForever(seed, Bundle.Jump(52, 20, 0.9, "repeat", "long")), 4)
+      assertEquals("once a run, and back in the next one", listOf(1, 1, 1, 1), one.take(4).map { it.size })
+      val got = runs(inForever(seed, Bundle.Jump(52, 20, 0.9, "repeat", "a"), Bundle.Jump(30, 10, 0.9, "repeat", "b"),
+        Bundle.Jump(44, 28, 0.9, "repeat", "c")), 4)
+      assertTrue("seed $seed: $got", got.size == 5 && got.take(4).all { it.size in 1..3 })
     }
-    assertEquals("a short loop isn't circled", listOf(1, 1, 1, 1),
-      runs(inForever(0, Bundle.Jump(52, 46, 0.9, "repeat", "short")), 4).take(4).map { it.size })
-  }
-
-  @Test fun aLoopingSongEndsNowAndThen() {
-    val lasted = (0 until 40).map { seed ->
-      val got = runs(inForever(seed, Bundle.Jump(52, 20, 0.9, "repeat", "long")), 3)
-      assertEquals("it ended, and again", 4, got.size)
-      assertTrue(got.take(3).all { it.size > 1 })
-      got[0].last()
-    }
-    assertTrue(lasted.min() > RunRules.END_AFTER_S - 300 && lasted.sorted()[20] in 600.0..1500.0)
   }
 
   @Test fun aSongMarkedNotLoopableReachesItsEndInForeverToo() {

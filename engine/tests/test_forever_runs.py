@@ -1,10 +1,9 @@
-"""Owner, 2026-12-20: in Forever a song that has used all its jumps gets them all back; a run
-through the song may go without a jump, but never because they ran out, and never in the first
-three runs."""
+"""Owner, 2026-12-25: in Forever a used jump stays used until the song has finished, then all of
+them are back. Owner, 2026-12-20: each of the first three runs through a song has a jump."""
 
 import numpy as np
 
-from saics.jumps import END_AFTER_S, FIRST_RUNS, JUMP_REST_S, forever_path
+from saics.jumps import FIRST_RUNS, forever_path
 from saics.mixwalk import ForeverSteps, MixWalk, TrackInfo
 from saics.schema import Jump, Section
 
@@ -36,34 +35,15 @@ def runs(t, seed, count, limit_s=20000.0):
     return out, w.time
 
 
-def test_all_jumps_come_back_when_they_run_out():
+def test_used_jumps_come_back_only_when_the_song_has_finished():
     for seed in range(10):
-        got, t = runs(track([(52, 20, 0.9)]), seed, 1, limit_s=END_AFTER_S)
-        assert len(got) == 1 and t >= END_AFTER_S, "one good jump: the song loops on"
-        times = [x[0] for x in got[0]]
-        assert min(np.diff(times)) >= JUMP_REST_S
-
-
-def test_a_looping_song_ends_now_and_then():
-    """Owner, 2026-12-20: "it can end now and then"."""
-    lasted = []
-    for seed in range(40):
-        got, t = runs(track([(52, 20, 0.9)]), seed, 1)
-        assert len(got) == 2, "it ended"
-        assert t > END_AFTER_S and got[0]
-        lasted.append(t)
-        again, _ = runs(track([(52, 20, 0.9)]), seed, 3)
-        assert all(len(r) > 1 for r in again[:3]), "every run loops on again"
-    assert 12 * 60 < np.median(lasted) < 25 * 60 and max(lasted) > 20 * 60
-
-
-def test_they_do_not_come_back_while_another_is_left():
-    for seed in range(10):
+        got, _ = runs(track([(52, 20, 0.9)]), seed, 4)
+        assert [len(r) for r in got[:4]] == [1] * 4, "once a run, and back in the next one"
         got, _ = runs(track([(52, 20, 0.9), (30, 10, 0.9), (44, 28, 0.9)]), seed, 4)
-        for run in got:
+        assert len(got) == 5
+        for run in got[:4]:
             names = [x[1:] for x in run]
-            first = names[: len(set(names))]
-            assert len(set(first)) == len(first), names  # none twice before all were played
+            assert (52, 20) in names and len(set(names)) == len(names), names
 
 
 def test_a_short_loop_is_not_circled():
@@ -86,7 +66,6 @@ def test_later_runs_may_go_without():
 
 
 def test_a_song_marked_not_loopable_still_reaches_its_end():
-    # Its jumps are taken once a run, but never given back: they would keep it from the ending.
     for seed in range(10):
         got, t = runs(track([(52, 20, 0.9)], loopable=False), seed, 3)
         assert len(got) == 4 and all(len(r) <= 1 for r in got), got
@@ -117,6 +96,11 @@ def test_the_offline_render_follows_the_same_rules():
             else:
                 per_run[-1] += 1
         assert all(per_run[:FIRST_RUNS]), log
+    back = [Jump(from_beat=208, to_beat=80, from_bar=52, to_bar=20, score=0.9, kind="repeat",
+                 xfade_ms=30, label="y → x", context=0.9, lyric=1.0, distance_s=128.0)]  # fmt: skip
+    _, log = forever_path(BAR_T, secs, back, minutes=60, seed=0, outro=56)
+    kinds = [e["kind"] for e in log]
+    assert len(kinds) > 8 and kinds == (["repeat", "repeat_one"] * len(kinds))[: len(kinds)]
 
 
 def test_a_station_in_forever_gives_the_jumps_back_on_every_repeat():

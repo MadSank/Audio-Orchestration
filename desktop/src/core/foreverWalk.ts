@@ -31,7 +31,7 @@ export class ForeverWalk {
   private nextAt: number;
   private recent: [number, number][] = [];
   private rules: RunRules;
-  /** Forever is on: jumps that ran out come back, and the first runs always have one. Off for the
+  /** Forever is on: the song's first runs always have a jump. Off for the
    *  Jukebox's completions and a mix's dead ends, which must reach the end of the song. */
   forever = false;
   /** Jukebox final stretch: no jumps from this bar on (jukebox.py ForeverSteps.stop_at). */
@@ -42,7 +42,7 @@ export class ForeverWalk {
     sections: Section[],
     jumps: Jump[],
     outroBar: number | null,
-    private loopable: boolean,
+    loopable: boolean,
     seed: number,
     private pace: [number, number] = PACE,
   ) {
@@ -86,7 +86,6 @@ export class ForeverWalk {
     const here = bar >= this.stopAt ? [] : (this.byFrom.get(bar) ?? []);
     while (this.recent.length && this.t - this.recent[0][0] >= HEARD_S) this.recent.shift();
     const fresh = new Set(this.recent.map((r) => r[1]));
-    if (this.forever && this.loopable && here.length) this.rules.giveBack(this.t, () => this.rng.nextDouble());
     if (this.lastBack != null && bar === this.lastBack) {
       const usable = here.filter((j) => j.toBar < bar && this.rules.uses(j) < AVOID_MAX_USES);
       const notFresh = usable.filter((j) => !fresh.has(j.toBar));
@@ -127,7 +126,7 @@ export class ForeverWalk {
   }
 
   private take(j: Jump, why: string): Step {
-    this.rules.take(j, this.t);
+    this.rules.take(j);
     this.landed = this.sec[j.toBar];
     this.nextAt = this.t + this.uniform();
     this.played(j.toBar);

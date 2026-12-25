@@ -17,7 +17,7 @@ class ForeverWalk(
   sections: List<Bundle.Section>,
   jumps: List<Bundle.Jump>,
   outroBar: Int?,
-  private val loopable: Boolean,
+  loopable: Boolean,
   seed: Long,
   private val pace: Pair<Double, Double> = PACE,
 ) {
@@ -47,7 +47,7 @@ class ForeverWalk(
   private val recent = ArrayDeque<Pair<Double, Int>>() // (time, bar) of bars played
   private val rules = RunRules(barT, byFrom.values.flatten(), lastBack, pace.first)
 
-  /** Forever is on: jumps that ran out come back, and the first runs always have one. Off for the
+  /** Forever is on: the song's first runs always have a jump. Off for the
    *  Jukebox's completions and a mix's dead ends, which must reach the end of the song. */
   var forever = false
 
@@ -71,7 +71,6 @@ class ForeverWalk(
     val here = if (bar >= stopAt) emptyList() else byFrom[bar].orEmpty()
     while (recent.isNotEmpty() && t - recent.first().first >= HEARD_S) recent.removeFirst()
     val fresh = recent.mapTo(HashSet()) { it.second }
-    if (forever && loopable && here.isNotEmpty()) rules.giveBack(t) { rng.nextDouble() }
     if (lastBack != null && bar == lastBack) {
       val usable = here.filter { it.toBar < bar && rules.uses(it) < AVOID_MAX_USES }
       val options = usable.filter { it.toBar !in fresh }.ifEmpty { usable }
@@ -101,7 +100,7 @@ class ForeverWalk(
   }
 
   private fun take(j: Bundle.Jump, why: String): Step {
-    rules.take(j, t)
+    rules.take(j)
     landed = sec[j.toBar]
     nextAt = t + uniform()
     played(j.toBar)

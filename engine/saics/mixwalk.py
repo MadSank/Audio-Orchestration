@@ -143,8 +143,6 @@ class ForeverSteps:
         fresh = {b for _, b in self.recent}
         if self.stop_at is not None and bar >= self.stop_at:
             here = []
-        if self.forever and here and t.loopable:
-            self.rules.give_back(self.time, self.rng.random)
         use = lambda j: self.rules.used.get(j[4], 0)  # noqa: E731
         if self.last_back is not None and bar == self.last_back:
             usable = [j for j in here if j[1] < bar and use(j) < AVOID_MAX_USES]
@@ -177,7 +175,7 @@ class ForeverSteps:
         return None
 
     def _take(self, j):
-        self.rules.take(j[4], self.time)
+        self.rules.take(j[4])
         self.landed = int(self.sec[j[1]])
         self.next_at = self.time + self._pace()
         self._played(j[1])

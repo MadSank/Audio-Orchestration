@@ -113,11 +113,10 @@ needs are repeated below. Last updated 2026-12-23.
   change, so past ratings hold. A song marked not loopable no longer gets jumps back, so it still ends.
   Open: 170 songs have fewer than four good places (61 have none); more would mean the looser pass
   (rated 4.35 against 5.00), so it needs a rating round first (hard rule 6).
-- **Forever's runs (2026-12-20)**: a song that has used all its jumps gets them all back (a jump only
-  after a minute's rest, so a short loop isn't circled), and each of its first three runs has at least
-  one jump if the song has a good one. Only with Forever on: Jukebox completions and a mix's dead ends
-  still reach the end. A looping song ends now and then: after ten minutes, one time in three that its
-  jumps run out (`END_AFTER_S`, `END_CHANCE`). `RunRules` in `jumps.py`, `RunRules.kt`, `runRules.ts`: keep the three in step.
+- **Forever's runs (2026-12-20, changed 2026-12-25)**: used jumps come back only when the song has
+  finished, never during it (owner). So in Forever a song plays its jumps, reaches its end (another
+  version, or the top again) and starts over with all of them. Each of its first three runs has at
+  least one jump if the song has a good one. `RunRules` in `jumps.py`, `RunRules.kt`, `runRules.ts`: keep the three in step.
   It also fixed stations on the phone never giving jumps back when a song repeated (run 2 had no jump
   in 294 of 449 songs).
 - **Lyrics by ear (2026-12-20)**: `saics lyrics --listen` writes down songs without lyrics with Whisper
