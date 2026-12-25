@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAICS: six dark screens</title><link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Archivo"; src: url("archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "Mincho"; src: url("mincho.woff2") format("woff2"); font-weight: 800; }
+:root { --page: #1B1C1E; --ink: #C9CCD0; }
+html, body { margin: 0; overflow-x: clip; } body { background: var(--page); color: var(--ink); font: 500 18px/1.4 "Archivo", sans-serif; }
+#all { display: grid; grid-template-columns: repeat(auto-fit, 390px); gap: 34px 34px; justify-content: center; padding: 28px; }
+figure { margin: 0; } figcaption { padding: 12px 6px; }
+.phone { position: relative; width: 390px; height: 844px; border-radius: 40px; overflow: hidden; background: #060606; user-select: none; -webkit-user-select: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.phone button { position: absolute; background: none; border: 0; cursor: pointer; border-radius: 12px; } .phone button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+</style></head>
+<body><main id="all"></main><script type="module" src="main.js"></script></body></html>

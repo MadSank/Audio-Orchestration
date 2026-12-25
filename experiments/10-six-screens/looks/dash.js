@@ -1,0 +1,21 @@
+// A motorbike's instruments at night. The needle is the song, and the indicator blinks before a jump.
+import { W, H, TAU, rnd, text, keys, layer, mix, smooth, clamp } from "./kit.js";
+const CX = 195, CY = 322, R = 172, A0 = Math.PI * 0.78, A1 = Math.PI * 2.22, WHITE = "#F2F6F4", LAMP = "#FF9A2E", GREEN = "#3BE38B";
+export function dash() {
+  const face = layer(W, H, (g) => { g.fillStyle = "#070808"; g.fillRect(0, 0, W, H); const l = g.createRadialGradient(CX, CY, 30, CX, CY, 330); l.addColorStop(0, "#15191A"); l.addColorStop(0.75, "#0D1011"); l.addColorStop(1, "#070808"); g.fillStyle = l; g.fillRect(0, 0, W, 660); for (let i = 0; i < 6000; i++) { g.fillStyle = `rgb(255 255 255 / ${rnd(i) * 0.03})`; g.fillRect(rnd(i + 0.2) * W, rnd(i + 0.5) * H, 1, 1); } });
+  let ang = null, vel = 0, boot = 0; const arrow = (g, x, y, d, on, k = 1) => { g.save(); g.translate(x, y); g.scale(d * k, k); if (on) { g.shadowColor = GREEN; g.shadowBlur = 26; } g.fillStyle = on ? GREEN : "#1D2422"; g.beginPath(); g.moveTo(22, 0); g.lineTo(0, -19); g.lineTo(0, -9); g.lineTo(-20, -9); g.lineTo(-20, 9); g.lineTo(0, 9); g.lineTo(0, 19); g.fill(); g.restore(); };
+  return { keys: [[62, 788, 90, 90], [195, 788, 110, 100], [328, 788, 90, 90]], draw(g, st) {
+    const N = st.song.bars, at = (b) => mix(A0, A1, b / N), pt = (a, r) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; boot = Math.min(1, boot + st.dt / 1.4); const to = at(boot < 1 ? Math.sin(boot * Math.PI) * N : st.bar); ang ??= A0; vel += ((to - ang) * 230 - vel * 17) * st.dt; ang += vel * st.dt; if (st.calm) ang = to; g.drawImage(face, 0, 0, W, H);
+    // one mark a bar, a number at each part
+    let part = -1; for (let b = 0; b <= N; b++) { const a = at(b), start = b < N && st.song.names[b] !== st.song.names[b - 1]; if (start) part++; const lit = a <= ang, e = lit ? st.lv[b % 12] : 0; g.strokeStyle = lit ? WHITE : "#4C5654"; g.lineWidth = start ? 4 : 1.8; g.globalAlpha = lit ? 0.75 + 0.25 * e : 1; g.beginPath(); g.moveTo(...pt(a, R)); g.lineTo(...pt(a, R - (start ? 20 : 10) - e * 9)); g.stroke(); g.globalAlpha = 1; if (start) { const q = pt(at(b + 0.6), R - 36); if (q[0] > 16 && q[0] < 374) text(g, String(part), q[0], q[1] + 7, "600 21px Archivo", lit ? WHITE : "#7C8886", { align: "center", stretch: "condensed" }); } }
+    const n = st.next && !st.next.crossed ? st.next : st.arc && !st.arc.crossed ? st.arc : null, blink = n && (st.calm || Math.floor(st.bar * 4) % 2 === 0 || st.arc); if (n) { const o = st.arc ? 1 - smooth(0.5, 1.4, st.arc.t) : 1, a = at(st.arc ? st.arc.fromBar : st.bar), b = at(n.toBar); g.globalAlpha = o; g.strokeStyle = GREEN; g.lineWidth = 3; g.beginPath(); g.arc(CX, CY, R + 9, Math.min(a, b), Math.max(a, b)); g.stroke(); const q = pt(b, R + 9); g.fillStyle = GREEN; g.beginPath(); g.arc(q[0], q[1], 7, 0, TAU); g.fill(); g.globalAlpha = 1; }
+    // the needle
+    g.save(); g.translate(CX, CY); g.rotate(ang); g.shadowColor = LAMP; g.shadowBlur = 20 + st.beat * 16; g.fillStyle = LAMP; g.beginPath(); g.moveTo(98, -4); g.lineTo(R - 6, -1.4); g.lineTo(R - 6, 1.4); g.lineTo(98, 4); g.fill(); g.restore();
+    const big = n && !st.arc ? String(st.bars) : String(Math.floor(st.bar) + 1); text(g, big, CX - 2, CY + 32, "700 112px Archivo", n && !st.arc ? GREEN : WHITE, { align: "center", space: -7, stretch: "condensed" }); text(g, n && !st.arc ? "bars to the jump" : `of ${N} bars`, CX, CY + 62, "500 18px Archivo", "#94A09D", { align: "center" });
+    const back = n && n.toBar < n.fromBar; arrow(g, 52, 78, -1, blink && back, 1.15); arrow(g, 338, 78, 1, blink && n && !back, 1.15);
+    // the display underneath
+    g.font = "700 46px Archivo"; text(g, st.title, 24, 604, `700 ${st.title.length > 15 ? 42 : 48}px Archivo`, WHITE, { space: -1.6, stretch: "condensed" }); text(g, st.playing ? st.part : "Neutral", 24, 640, "500 19px Archivo", st.playing ? "#94A09D" : GREEN); text(g, `116   ${st.key}`, 366, 640, "500 19px Archivo", "#94A09D", { align: "right" });
+    for (let i = 0; i < 48; i++) { const e = st.lv[Math.floor(i / 4)], on = i / 48 < 1; const h = 4 + e * 34 * (0.55 + 0.45 * rnd(i + Math.floor(st.now * 14))); g.fillStyle = e > 0.62 ? LAMP : "#5F6C69"; g.fillRect(24 + i * 7.16, 706 - h, 4, h); }
+    keys(g, st, [[62, 788], [195, 788], [328, 788]], WHITE, 1.1);
+  } };
+}
