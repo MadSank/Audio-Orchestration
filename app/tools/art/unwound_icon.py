@@ -49,59 +49,68 @@ def thread(u: np.ndarray, k: float) -> np.ndarray:
     return np.stack([np.cos(a), np.sin(a)], 1) * r[:, None]
 
 
-def full() -> Image.Image:
-    rng = np.random.default_rng(7)
-    base = Image.new("RGB", (M, M), NIGHT)
-    d = ImageDraw.Draw(base)
-    disc(d, (0, 0), LABEL, tuple(int(v * 255) for v in RED))
-    for r in np.linspace(0.12, 0.40, 9):
-        x, y = px((0, 0))
-        q = r * K
-        d.ellipse(
-            (x - q, y - q, x + q, y + q),
-            outline=tuple(int(v * 183) for v in RED),
-            width=int(0.007 * K),
-        )
-    disc(d, (0, 0), 0.055, HOLE)
+def label(d: ImageDraw.ImageDraw, at, unit: float) -> None:
+    """The red label, wound from thread. `at` in pixels, `unit` pixels per unit."""
 
-    light = np.zeros((M, M, 3), np.float32)
+    def ring(r: float, **kw) -> None:
+        d.ellipse((at[0] - r * unit, at[1] - r * unit, at[0] + r * unit, at[1] + r * unit), **kw)
+
+    ring(LABEL, fill=tuple(int(v * 255) for v in RED))
+    for r in np.linspace(0.12, 0.40, 9):
+        ring(r, outline=tuple(int(v * 183) for v in RED), width=int(0.007 * unit))
+    ring(0.055, fill=HOLE)
+
+
+def strand(light: np.ndarray, q: np.ndarray, col: np.ndarray, w: int) -> None:
+    """Adds a line of light through the pixels `q`; `col` is its colour at each, 0..1."""
+    im = Image.new("RGB", light.shape[1::-1])
+    d, r = ImageDraw.Draw(im), (w - 1) / 2
+    for i in range(len(q) - 1):
+        c, (x, y) = tuple(int(255 * min(1, v)) for v in col[i]), q[i]
+        d.line([tuple(q[i]), tuple(q[i + 1])], fill=c, width=w)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=c)
+    light += np.asarray(im, np.float32) / 255
+
+
+def point(light: np.ndarray, at, unit: float, on, rng) -> None:
+    """The light, and the sparks it throws towards `on`."""
+    yy, xx = np.mgrid[0 : light.shape[0], 0 : light.shape[1]].astype(np.float32)
+    away = np.hypot(xx - at[0], yy - at[1]) / unit
+    light += (np.exp(-((away / 0.06) ** 2))[..., None] * [2.2, 2.09, 1.87]).astype(np.float32)
+    light += (np.exp(-away / 0.144)[..., None] * [1, 0.42, 0.16]).astype(np.float32)
+    im = Image.new("RGB", light.shape[1::-1])
+    d = ImageDraw.Draw(im)
+    for _ in range(34):
+        t = rng.exponential(0.28)
+        x, y = at + unit * (np.asarray(on) * t + rng.normal(0, 0.2 * (0.25 + t), 2))
+        r, b = rng.uniform(0.006, 0.017) * unit, rng.uniform(0.4, 1)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=tuple(int(255 * v * b) for v in GOLD))
+    light += np.asarray(im, np.float32) / 255
+
+
+def develop(base: Image.Image, light: np.ndarray, ss: int) -> Image.Image:
+    """The light and its glow over the picture under it, `ss` times smaller."""
+    h, w = light.shape[0] // ss, light.shape[1] // ss
+    small = light.reshape(h, ss, w, ss, 3).mean((1, 3))
+    glow = sum(gaussian_filter(small, (g, g, 0)) * a for g, a in [(5, 0.45), (18, 0.32), (60, 0.2)])
+    under = np.asarray(base.resize((w, h), Image.LANCZOS), np.float32) / 255
+    out = under + (1 - np.exp(-(small * 1.35 + glow * 0.8))) * (1 - under)
+    return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
+
+
+def full() -> Image.Image:
+    base, light = Image.new("RGB", (M, M), NIGHT), np.zeros((M, M, 3), np.float32)
+    label(ImageDraw.Draw(base), px((0, 0)), K)
     u = np.linspace(0, 1, 700)
     for k in range(STRANDS):
         warm = mix(RED * 0.95, PAPER * 0.8, (u - 0.30) * 1.7 + (0.2 if k % 3 == 1 else 0))
         near = np.exp(-(1 - u) / 0.16)[:, None]
         b = (0.62 + 0.45 * near) * (0.18 + 0.82 * np.clip(u / 0.2, 0, 1))[:, None]
-        col, q = (warm * (1 - near) + HOT * near) * b, px(thread(u, k))
-        im = Image.new("RGB", (M, M))
-        d, w = ImageDraw.Draw(im), round(0.014 * K)
-        for i in range(len(q) - 1):
-            c, (x, y), r = tuple(int(255 * min(1, v)) for v in col[i]), q[i], (w - 1) / 2
-            d.line([tuple(q[i]), tuple(q[i + 1])], fill=c, width=w)
-            d.ellipse((x - r, y - r, x + r, y + r), fill=c)
-        light += np.asarray(im, np.float32) / 255
-
+        strand(light, px(thread(u, k)), (warm * (1 - near) + HOT * near) * b, round(0.014 * K))
     h = np.array([np.cos(END), np.sin(END)]) * (LABEL + 0.377)
-    yy, xx = np.mgrid[0:M, 0:M].astype(np.float32)
-    away = np.hypot(xx - px(h)[0], yy - px(h)[1]) / K
-    light += (np.exp(-((away / 0.06) ** 2))[..., None] * np.array([2.2, 2.09, 1.87])).astype(
-        np.float32
-    )
-    light += (np.exp(-away / 0.144)[..., None] * np.array([1, 0.42, 0.16])).astype(np.float32)
-    im = Image.new("RGB", (M, M))
-    d, on = ImageDraw.Draw(im), np.array([-np.sin(END), np.cos(END)]) * 0.42
-    for _ in range(34):  # sparks
-        t = rng.exponential(0.28)
-        p = h + on * t + rng.normal(0, 0.2 * (0.25 + t), 2)
-        r, b = rng.uniform(0.006, 0.017), rng.uniform(0.4, 1)
-        disc(d, p, r, tuple(int(255 * v * b) for v in GOLD))
-    light += np.asarray(im, np.float32) / 255
-
-    small = light.reshape(N, SS, N, SS, 3).mean((1, 3))
-    glow = sum(
-        gaussian_filter(small, (g, g, 0)) * a for g, a in [(5, 0.45), (18, 0.32), (60, 0.20)]
-    )
-    under = np.asarray(base.resize((N, N), Image.LANCZOS), np.float32) / 255
-    out = under + (1 - np.exp(-(small * 1.35 + glow * 0.8))) * (1 - under)
-    return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
+    on = np.array([-np.sin(END), np.cos(END)]) * 0.42
+    point(light, px(h), K, on, np.random.default_rng(7))
+    return develop(base, light, SS)
 
 
 def mono() -> Image.Image:
