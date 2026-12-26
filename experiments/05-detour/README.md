@@ -31,4 +31,8 @@ was about to play (under 2 dB a band apart), even where it wrote "drums vanish".
 **Limits.** Ten songs are few, and "different" is measured from averages, not heard. Nothing here touches the
 app: to drop the idea, delete this folder.
 
-**Result.** Waiting for the owner's answers.
+**Result (2026-12-26).** All ten songs answered by the owner. Kept, of 10: onward 5, the ordinary jump 4, resume 2, between 1.
+Four of the five songs whose "onward" was kept also had their ordinary jump kept, so the detour won something only on
+one song. Five songs had nothing kept. The size of the change (2 to 14 dB) did not tell the kept from the rest.
+Too few songs to be sure, but going back to where the song left off, or near it, is not liked; if this is ever
+tried again, only "onward". Not in the app.

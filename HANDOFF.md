@@ -27,7 +27,7 @@ needs are repeated below. Last updated 2026-12-25.
   strip, tonearm and pencil hand are gone from the phone. "Report a problem" says how it is drawing.
 - **Round 11** (`engine/saics/round11.py`, 2026-12-26): one jump each from the songs no round has had, Gemini told to find those the owner
   can't tell happened; round 9 clips are mixed in as a check. Results in `eval/results/round11/`. After it: `report`, then `top`, then add
-  "11" to `ROUNDS` in `server/eval_routes.py`. Round 10 (60 clips) and experiment 05 (detours, 40 clips) still wait for the owner's ratings.
+  "11" to `ROUNDS` in `server/eval_routes.py`. Round 10 (60 clips) still waits for the owner's ratings.
 - **New app icon, Unravel** (owner's pick, 2026-12-26): `app/tools/art/unwound_icon.py` draws it for the phone app, website files and store
   icon, `docs/public-release/store/make_art.py` the store banner. The store screenshots still have the old look. Loading screen: `app/android` (not in git) had Expo's white grid as
   `Theme.App.SplashScreen`'s background, now `@color/activityBackground`; do it again if that folder is ever regenerated. Needs a build.
@@ -102,7 +102,7 @@ needs are repeated below. Last updated 2026-12-25.
   round 8), so it is good for choosing what to rate, not for skipping the rating. Round 10
   (`python -m saics.round9 more`) is the next best clips, for songs still under four places.
 - **Experiment 05, detours** (2026-12-22): the owner's idea of jumping somewhere different for five seconds
-  and back. Ten songs, four ways each, at http://localhost:8020; waiting for answers.
+  and back. Answered 2026-12-26: "onward" kept on 5 of 10 songs, the ordinary jump on 4, the two ways that go back on 2 and 1. Not in the app.
 - **Jukebox includes** (2026-12-22): included songs come in any order, a new one each ride
   (`JukeboxAsks.seed`), share a stretch of slots that grows with them, and can be rerolled; Reroll all
   draws again when most slots kept their song (`tooAlike`). More randomness than `WOBBLE` 0.35 costs portals.
