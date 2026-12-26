@@ -25,9 +25,10 @@ needs are repeated below. Last updated 2026-12-25.
   every screen's `UnwoundView` (only the showing one is drawn). It only reads the player and never touches the audio thread. A phone
   that can't draw it gets a plain record (`src/Unwound.tsx`). Seeking moved from turning the record to `src/SeekLine.tsx`; the obi
   strip, tonearm and pencil hand are gone from the phone. "Report a problem" says how it is drawing.
-- **Round 11** (`engine/saics/round11.py`, 2026-12-26): one jump each from the songs no round has had, Gemini told to find those the owner
-  can't tell happened; round 9 clips are mixed in as a check. Results in `eval/results/round11/`. After it: `report`, then `top`, then add
-  "11" to `ROUNDS` in `server/eval_routes.py`. Round 10 (60 clips) still waits for the owner's ratings.
+- **Round 11** (`engine/saics/round11.py`, 2026-12-26): one jump each from the 149 songs no round had had, Gemini told to find those the
+  owner can't tell happened. 51 passed and are on the rating page (round 11), not rated yet. Blind check on round 9 clips: it passed 10 of 18
+  owner 5s and 10 of 15 of their 4s (AUC 0.46), but none of the three rated 2 or 3. So it weeds out bad jumps and can't pick the perfect ones.
+  Round 10 (60 clips) still waits for the owner's ratings too.
 - **New app icon, Unravel** (owner's pick, 2026-12-26): `app/tools/art/unwound_icon.py` draws it for the phone app, website files and store
   icon, `docs/public-release/store/make_art.py` the store banner. The store screenshots still have the old look. Loading screen: `app/android` (not in git) had Expo's white grid as
   `Theme.App.SplashScreen`'s background, now `@color/activityBackground`; do it again if that folder is ever regenerated. Needs a build.
