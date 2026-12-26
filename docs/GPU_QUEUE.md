@@ -29,9 +29,7 @@ Written 2026-12-23. Work that needs the GPU, best value first. None of it holds 
 
 6. **Telugu lyrics with a bigger or Telugu-trained speech model**: today's model misspells the vowels. A new
    model means a download, which needs the owner's OK, and a licence check (MIT, BSD, Apache or LGPL).
-7. **Songs in two languages** (asked for 2026-12-26, code ready): 126 songs, about 8 hours of music, to hear again with
-   `saics lyrics "<MusicFolder>" --languages`. A trial of a few songs first.
-
+7. ~~Songs in two languages~~: done 2026-12-26, 126 songs heard again, four gained verses.
 ## Does not need the GPU
 
 App builds, the emulator, store screenshots, the engine tests, Gemini's ratings and the phone's own analysis.

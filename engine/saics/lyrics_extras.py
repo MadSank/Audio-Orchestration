@@ -67,6 +67,13 @@ def script_of(text: str) -> str:
     return native if counts[native] >= NATIVE_SHARE * total else "latin"
 
 
+def stays(line: str) -> bool:
+    """A line that is the same in every form: English, or only marks and numbers. Letters of a
+    script `script_of` doesn't know, such as Korean, are not."""
+    foreign = any(c.isalpha() and ord(c) > 0x24F for c in line)
+    return bool(line.strip()) and not foreign and script_of(line) in ("latin", "none")
+
+
 def detect_lang(lrc_text: str) -> tuple[str | None, bool]:
     """(`hi` | `ja` | `te` | None, written in Latin letters?) for a song's lyrics."""
     text = "\n".join(s for _, s in parse_lrc(lrc_text))
@@ -245,7 +252,7 @@ def make_extras(folder: Path, ask=None, backup: Backup | None = None, force: boo
             continue
         lines = parse_lrc(text)
         times, texts = [t for t, _ in lines], [s for _, s in lines]
-        keep = [not latin and t.strip() != "" and script_of(t) in ("latin", "none") for t in texts]
+        keep = [not latin and stays(t) for t in texts]
         forms: list[dict] | None = None
         src: dict[str, str] = {}
         anchor = e.get("anchor") if e.get("source") == "retimed" else None

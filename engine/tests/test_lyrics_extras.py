@@ -363,3 +363,10 @@ def test_a_few_lines_in_another_script_make_it_that_languages_song():
     ja = ["迷う街", "夜の光", "君の声"]
     assert detect_lang(lrc(*english, *ja)) == ("ja", False)
     assert detect_lang(lrc(*english, ja[0], ja[0], ja[0])) == (None, False)
+
+
+def test_only_english_and_bare_marks_stay_as_they_are():
+    from saics.lyrics_extras import stays
+
+    assert stays("Oh baby") and stays("♪ ...") and stays("(1, 2, 3)")
+    assert not stays("사랑해") and not stays("夜に") and not stays("oh 사랑") and not stays("")

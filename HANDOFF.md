@@ -33,11 +33,11 @@ needs are repeated below. Last updated 2026-12-25.
   icon, `docs/public-release/store/make_art.py` the store banner. The store screenshots still have the old look. Loading screen: `app/android` (not in git) had Expo's white grid as
   `Theme.App.SplashScreen`'s background, now `@color/activityBackground`; do it again if that folder is ever regenerated. Needs a build.
 - **Strands react to the switches; lyrics in several languages** (2026-12-26). Forever adds red strands, Vinyl gold ones, speed loosens or
-  tightens them, lyrics brighten a few; paused, a ring crosses the record (`UnwoundRig.lit`). Seen on the emulator except the last colour
-  tweak. APK built, **not installed yet**. Lyrics: `sung_languages` checks the whole song in 30 s windows, `add_languages` adds verses that
-  the lyrics leave out ("partly heard by SAICS", old files in `.saics/lyrics-before-languages/`). **Not run yet**: 126 songs, needs the GPU
-  and the owner's go: `saics lyrics "<MusicFolder>" --languages`. Trial of 5 songs done (nothing written to the library):
-  a Korean song's Japanese opening was found, 12 lines the lyrics leave out; the other four rightly stay as they are. Nothing pushed.
+  tightens them, lyrics brighten a few; paused, a ring crosses the record (`UnwoundRig.lit`). Seen on the emulator, with the new icon and a
+  dark start. APK built, **not installed yet** (no phone was plugged in); the four songs' new lyrics must reach the phone too.
+  Lyrics: `sung_languages` checks the whole song in 30 s windows, `add_languages` adds verses the lyrics leave out ("partly heard by
+  SAICS", old files in `.saics/lyrics-before-languages/`). All 126 likely songs were heard again: 31 had a second language somewhere, four
+  gained verses. A second language needs a real verse (`_second_language`): Whisper translates Hindi into English and makes up words.
 - **Unwound installed on the owner's phone** (2026-12-25 19:03, `73692f3`): the 13 reported review bugs are fixed, and every screen was looked at
   on the emulator, with a jump, lyrics, first run and headset buttons with the screen off. One more bug found there and fixed: back from the
   background the record filled only part of the screen (Android resets the view's buffer size). The arm64 APK is built:
