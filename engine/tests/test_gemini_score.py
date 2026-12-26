@@ -84,3 +84,17 @@ def test_trim_keeps_the_seam_in_the_middle(tmp_path):
     assert S.trim(src, dst, 15.0) == pytest.approx(5.0)
     assert sf.info(dst).duration == pytest.approx(10.0)
     assert S.trim(src, tmp_path / "s" / "b.wav", 2.0) == pytest.approx(2.0)  # near the start
+
+
+def test_a_round_can_say_what_it_is_looking_for():
+    a, j = [("a.wav", 5.0, 5)], [("b.wav", 5.0)]
+    assert "find the jumps nobody notices" in S.build_prompt(a, j, "find the jumps nobody notices")
+    assert "None" not in S.build_prompt(a, j)
+
+
+def test_whether_it_noticed_the_jump_is_kept_when_it_says():
+    reply = json.dumps(
+        {"clips": {"a.wav": {"score": 97, "noticed": False}, "b.wav": {"score": 60}}}
+    )
+    got = S.parse_scores(reply, ["a", "b"])
+    assert got["a"]["noticed"] is False and "noticed" not in got["b"]

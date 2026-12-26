@@ -47,8 +47,8 @@ SCALE_100 = (
 PROMPT_100 = """\
 You are a strict mix engineer checking the loop jumps of a music player. The player makes a song
 last longer by jumping from one bar to another bar of the same song; a good jump is one nobody
-can hear. The owner listens on a motorbike helmet intercom. Each audio file is a short clip with
-exactly one jump at the stated time; each clip is 10 s with the jump in the middle. Open every
+can hear.{goal} The owner listens on a motorbike helmet intercom. Each audio file is a short clip
+with exactly one jump at the stated time; each clip is 10 s with the jump in the middle. Open every
 file, listen to all of it, and listen closely to the 2 seconds either side of the jump: first for
 the beat (does any beat sound twice, early, late or missing right at the jump?), then for
 everything else.
@@ -93,9 +93,11 @@ def trim(src: Path, dst: Path, seam_s: float, side_s: float = SIDE_S) -> float:
     return seam_s - a / sr
 
 
-def build_prompt(anchors: list[tuple], judged: list[tuple]) -> str:
-    """anchors: (wav, seam_s, owner rating); judged: (wav, seam_s)."""
+def build_prompt(anchors: list[tuple], judged: list[tuple], goal: str = "") -> str:
+    """anchors: (wav, seam_s, owner rating); judged: (wav, seam_s). `goal`: what this round is
+    looking for."""
     return PROMPT_100.format(
+        goal=f"\n\n{goal}\n\n" if goal else "",
         scale=SCALE_100,
         anchors="\n".join(
             f"- {Path(p).resolve()} (jump at {s:.1f} s) -> owner rated {r}" for p, s, r in anchors
@@ -131,6 +133,8 @@ def parse_scores(reply: str, judged_ids: list[str]) -> dict[str, dict]:
                                "t": gj._float(i.get("t")), "severity": gj._float(i.get("severity")),
                                "detail": str(i.get("detail", ""))[:200]})  # fmt: skip
         out[cid] = {"score": score, "doubled_beat": bool(r.get("doubled_beat")), "issues": issues}
+        if isinstance(r.get("noticed"), bool):
+            out[cid]["noticed"] = r["noticed"]
     return out
 
 
@@ -208,7 +212,7 @@ def read_scores(runs: Path) -> dict[str, dict]:
 
 def score_clips(out: Path, test: list[str], audio: dict, seam: dict, ex: list[tuple],
                 workers: int = 3, limit: int | None = None, seed: int = 7, timeout_s: int = 900,
-                log=print) -> Path:  # fmt: skip
+                log=print, goal: str = "") -> Path:  # fmt: skip
     """Scores the `test` clips blind in batches into `out/runs.jsonl`; resumable. `ex` are the
     examples, (wav, seam_s, owner rating). Every wav lies in one folder and is named by its id."""
     ids = list(test)
@@ -230,7 +234,7 @@ def score_clips(out: Path, test: list[str], audio: dict, seam: dict, ex: list[tu
     def one(b: dict) -> dict:
         if stop.is_set():
             return {**b, "ok": False, "error": "skipped after a quota stop"}
-        prompt = build_prompt(ex, [(audio[c], seam[c]) for c in b["clips"]])
+        prompt = build_prompt(ex, [(audio[c], seam[c]) for c in b["clips"]], goal)
         last = ""
         for attempt in range(2):
             try:

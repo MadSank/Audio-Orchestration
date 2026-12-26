@@ -583,7 +583,7 @@ def write_jump_feedback(folder: Path, eval_dir: Path, rater: str = "owner", log=
     import csv as _csv
 
     man = {}
-    for sub in ("round2", "round2b", "round4", "round7", "round9", "round10"):
+    for sub in ("round2", "round2b", "round4", "round7", "round9", "round10", "round11"):
         p = Path(eval_dir) / sub / "manifest.json"
         if p.exists():
             man.update({c["id"]: c for c in json.loads(p.read_text("utf-8"))["clips"]})
