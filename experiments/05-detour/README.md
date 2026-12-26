@@ -35,4 +35,4 @@ app: to drop the idea, delete this folder.
 Four of the five songs whose "onward" was kept also had their ordinary jump kept, so the detour won something only on
 one song. Five songs had nothing kept. The size of the change (2 to 14 dB) did not tell the kept from the rest.
 Too few songs to be sure, but going back to where the song left off, or near it, is not liked; if this is ever
-tried again, only "onward". Not in the app.
+tried again, only "onward". **Closed: the owner chose to leave it out of the app (2026-12-26).**
