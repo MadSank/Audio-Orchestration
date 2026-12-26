@@ -117,12 +117,17 @@ def _lyrics(args) -> int:
 
         listen(Path(args.folder))
         listen(Path(args.folder), have=True)  # to check the timing of the lyrics there are
+    if getattr(args, "languages", False):
+        from saics.lyrics_heard import listen
+
+        listen(Path(args.folder), mixed=True)
     if (Path(args.folder) / ".saics" / "heard").is_dir():
-        from saics.lyrics_by_ear import apply, fix_edits, fix_timing
+        from saics.lyrics_by_ear import add_languages, apply, fix_edits, fix_timing
 
         fix_timing(Path(args.folder))
         fix_edits(Path(args.folder), Lrclib())
         heard = apply(Path(args.folder), Lrclib(), force=args.force)
+        add_languages(Path(args.folder))
         counts.update({k: v for k, v in heard.items() if k == "stopped"})
     if not getattr(args, "no_extras", False):
         ask = None  # Gemini through the owner's agy
@@ -225,6 +230,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="only fetch; no romanised or English lyrics")  # fmt: skip
     ly.add_argument("--listen", action="store_true",
                     help="songs without lyrics: write them down; time the rest by ear")  # fmt: skip
+    ly.add_argument("--languages", action="store_true",
+                    help="listen again to songs that may have a second language")  # fmt: skip
     ly.set_defaults(func=_lyrics)
 
     cv = sub.add_parser("covers", help="download album covers into .saics/covers/ (iTunes, Deezer)")

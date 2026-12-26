@@ -356,3 +356,10 @@ def test_telugu_long_a_at_the_end_is_short_before_punctuation_too():
     from saics.lyrics_extras import _indic_to_latin
 
     assert _indic_to_latin("వాలుగా, వాలుగా", "te") == "vaaluga, vaaluga"
+
+
+def test_a_few_lines_in_another_script_make_it_that_languages_song():
+    english = [f"we keep on walking down the longest road {i}" for i in range(30)]
+    ja = ["迷う街", "夜の光", "君の声"]
+    assert detect_lang(lrc(*english, *ja)) == ("ja", False)
+    assert detect_lang(lrc(*english, ja[0], ja[0], ja[0])) == (None, False)

@@ -125,20 +125,6 @@ def test_the_name_can_tell_the_language():
     assert H.language_hint("Song.mp3", "slowed+reverb") is None
 
 
-def test_an_unsure_language_is_heard_twice_and_the_surer_one_kept():
-    heard = []
-
-    def hear(lang):
-        heard.append(lang)
-        return {"hi": 0.65, "te": 0.82}.get(lang, 0.9)
-
-    assert H.best_language({"hi": 0.5, "te": 0.3}, hear) == ("te", 0.82)
-    assert heard == ["hi", "te"]
-    heard.clear()
-    assert H.best_language({"en": 0.95, "te": 0.02}, hear) == ("en", 0.9)
-    assert heard == ["en"]
-
-
 def library(tmp_path, rows):
     """rows: (id, file, version, share of beats with singing)."""
     s = tmp_path / ".saics"
@@ -220,3 +206,51 @@ def test_two_languages_heard_keep_the_surer_lines_wherever_they_overlap():
                 seg(137, 140, "君一つない", 0.7), seg(199, 205, "tore down gates", 0.7)]  # fmt: skip
     got = [s["text"].strip() for s in H.merge(english, japanese)]
     assert got == ["found a place", "迷う暗い街", "明かりの", "君一つない", "tore down the gates"]
+
+
+def win(start, **p):
+    return start, p
+
+
+def test_a_language_sung_in_only_part_of_a_song_is_found():
+    w = [win(0, en=0.95, ja=0.02), win(30, en=0.9, ja=0.05), win(60, ja=0.92, en=0.05),
+         win(90, en=0.97), win(120, en=0.96)]  # fmt: skip
+    assert H.sung_languages(w) == ["en", "ja"]
+    assert H.sung_languages([win(0, en=0.95, ja=0.2), win(30, en=0.9, ja=0.1)]) == ["en"]
+    assert H.sung_languages([win(0, hi=0.5, te=0.3)]) == ["hi", "te"]  # unsure, as before
+    assert H.sung_languages([win(0, ur=0.9), win(30, hi=0.9), win(60, la=0.9, hi=0.1)]) == ["hi"]
+
+
+def test_the_files_name_is_only_the_first_language_tried():
+    w = [win(0, ja=0.9), win(30, en=0.9), win(60, ko=0.95)]
+    assert H.sung_languages(w, "ja") == ["ja", "en", "ko"]
+    assert H.sung_languages([win(0, en=0.5, hi=0.4)], "hi") == ["hi"]
+
+
+def test_a_line_goes_to_the_language_sung_there():
+    w = [win(0, en=0.95, ja=0.03), win(30, ja=0.95, en=0.03)]
+    heard = {"en": [seg(5, 9, "found a place", 0.8), seg(35, 39, "my yo cry", 0.8)],
+             "ja": [seg(5, 9, "ファウンド", 0.85), seg(35, 39, "迷う暗い街", 0.75)]}  # fmt: skip
+    got = H.merge_languages(heard, w)
+    assert [(s["lang"], s["text"].strip()) for s in got] == [
+        ("en", "found a place"),
+        ("ja", "迷う暗い街"),
+    ]
+
+
+def test_songs_heard_in_one_language_that_may_have_two_are_wanted_again(tmp_path):
+    s = library(tmp_path, [(i, f"{i}.mp3", "original", 0.9) for i in "abcde"])
+    H.save_heard(tmp_path, "a", {"lang": "en", "langs": {"en": 0.8, "ja": 0.18}, "segs": []})
+    H.save_heard(tmp_path, "b", {"lang": "en", "langs": {"en": 0.99, "ja": 0.0}, "segs": []})
+    H.save_heard(tmp_path, "c", {"lang": "en", "langs": {"en": 0.8, "ja": 0.18}, "segs": [],
+                                 "windows": []})  # fmt: skip
+    H.save_heard(tmp_path, "d", {"lang": "en", "langs": {"en": 0.99}, "segs": []})
+    for i in "abcde":
+        p = s / "tracks" / f"{i}.json"
+        b = json.loads(p.read_text("utf-8"))
+        p.write_text(json.dumps({**b, "beats": [float(k) for k in range(100)]}), "utf-8")
+    every = "".join(f"[00:{k:02d}.00]x\n" for k in range(0, 60, 5))
+    rest = "".join(f"[01:{k:02d}.00]x\n" for k in range(0, 40, 5))
+    (s / "lyrics" / "b.lrc").write_text(every + rest, "utf-8")
+    (s / "lyrics" / "d.lrc").write_text(every, "utf-8")  # sung to the end, no lines after 1:00
+    assert sorted(w[0] for w in H.wanted(tmp_path, mixed=True)) == ["a", "d"]

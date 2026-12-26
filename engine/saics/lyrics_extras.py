@@ -40,6 +40,7 @@ LATIN_HINDI_SHARE = 0.25
 # the share but not towards the different Hindi words a song needs (a chant can't pass alone).
 SHARED_WORDS = frozenset("na hi ho re ve vi ye main par bin din".split())
 LATIN_HINDI_MIN_WORDS = 5
+MIN_NATIVE_LINES = 3  # different lines in another script: a verse, not a word or two
 NATIVE_SHARE = 0.2  # a kanji or a Devanagari syllable carries several Latin letters' worth
 
 _WORD = re.compile(r"[a-z]+")
@@ -70,6 +71,11 @@ def detect_lang(lrc_text: str) -> tuple[str | None, bool]:
     """(`hi` | `ja` | `te` | None, written in Latin letters?) for a song's lyrics."""
     text = "\n".join(s for _, s in parse_lrc(lrc_text))
     script = script_of(text)
+    if script == "latin":  # an English song with a verse in another language
+        found = [script_of(s) for s in {s.strip() for _, s in parse_lrc(lrc_text)}]
+        most = max(LANG_OF_SCRIPT, key=found.count)
+        if found.count(most) >= MIN_NATIVE_LINES:
+            script = most
     if script in LANG_OF_SCRIPT:
         return LANG_OF_SCRIPT[script], False
     if script == "latin":
@@ -116,7 +122,8 @@ def _prompt(texts: list[str], lang: str, latin: bool) -> str:
         f"These are the lines of a {name} song's lyrics, numbered. For every line give "
         f'"roman": the same words in English letters as sung ({STYLE[lang]}), and "en": what the '
         f"line means in natural English.{orig} Lines already in English stay exactly as they "
-        f"are in every field. Answer with only a JSON array of objects with the keys {fields}, "
+        f"are in every field; lines in any other language get the same treatment as the "
+        f"{name} ones. Answer with only a JSON array of objects with the keys {fields}, "
         f"one per numbered line, in the same order, nothing else.\n\nLINES:\n{rows}\n"
     )
 

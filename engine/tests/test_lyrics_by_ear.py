@@ -363,3 +363,54 @@ def test_telugu_lines_that_were_not_heard_keep_the_records_place():
     assert E.fits(f)
     assert [s for _, s in f["lines"]] == record
     assert f["lines"][-1][0] == pytest.approx(10 + 4 * (len(record) - 1), abs=0.6)
+
+
+# ── a song in two languages whose lyrics leave one out ──
+
+
+def two_languages(gap=True):
+    en = [{**s, "lang": "en"} for s in segs(TEXT[:3], 10.0) + segs(TEXT[3:5], 60.0)]
+    ja = [
+        {**s, "lang": "ja"} for s in segs(["迷う 暗い 街 の 中", "明かり を 探す 僕 ら"], 30.0, 5.0)
+    ]
+    return sorted(en + (ja if gap else []), key=lambda s: s["words"][0]["start"])
+
+
+ROWS = [(10.0, TEXT[0]), (14.0, TEXT[1]), (18.0, TEXT[2]), (60.0, TEXT[3]), (64.0, TEXT[4])]
+
+
+def test_a_verse_in_another_language_is_added_where_no_line_is():
+    got = E.fill(ROWS, two_languages())
+    assert [t for t, _ in got] == sorted(t for t, _ in got)
+    assert [s for _, s in got if s.isascii() and s] == [s for _, s in ROWS]
+    added = [(t, s) for t, s in got if s and not s.isascii()]
+    assert [round(t) for t, _ in added] == [30, 35]
+
+
+def test_nothing_is_added_without_a_gap_in_one_language_or_when_unsure():
+    assert E.fill(ROWS, two_languages(gap=False)) is None
+    close = [*ROWS[:3], (29.0, "a"), (32.0, "b"), (36.0, "c"), *ROWS[3:]]
+    assert E.fill(close, two_languages()) is None
+    unsure = [
+        {**s, "words": [{**w, "probability": 0.5} for w in s["words"]]} if s["lang"] == "ja" else s
+        for s in two_languages()
+    ]
+    assert E.fill(ROWS, unsure) is None
+    english = [{**s, "lang": "en"} for s in two_languages()]
+    assert E.fill(ROWS, english) is None
+
+
+def test_the_second_language_goes_into_the_file_and_the_old_one_is_kept(tmp_path):
+    from saics.lyrics import to_lrc
+
+    s = existing(tmp_path)
+    tid = "aa"
+    p = s / f"{tid}.lrc"
+    p.write_text(to_lrc(ROWS), "utf-8")
+    before = p.read_text("utf-8")
+    H.save_heard(tmp_path, tid, {"lang": "en", "heard_in": ["en", "ja"], "conf": 0.95, "sec": 90.0,
+                                 "windows": [], "segs": two_languages()})  # fmt: skip
+    assert E.add_languages(tmp_path, log=lambda *_: None) == {tid: "lines"}
+    assert p.read_text("utf-8").startswith(E.PARTLY)
+    assert (s.parent / "lyrics-before-languages" / p.name).read_text("utf-8") == before
+    assert E.add_languages(tmp_path, log=lambda *_: None) == {}  # once

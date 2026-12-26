@@ -26,11 +26,12 @@ from saics.lyrics import (
     query_for,
     to_lrc,
 )
+from saics.lyrics_heard import confidence, load_heard
 from saics.lyrics_heard import lines as heard_lines
-from saics.lyrics_heard import load_heard
 from saics.lyrics_heard import tokens as words_of
 
 BY_EAR = "[by:heard by SAICS]"  # first line of the .lrc: the app shows it
+PARTLY = "[by:partly heard by SAICS]"  # people's words, with a verse of its own added
 MIN_CONF = 0.86  # below this, some transcripts were mostly wrong (32 songs with known lyrics)
 MIN_WORDS = 30  # words (or characters) heard: fewer prove nothing
 # On 32 songs with known lyrics against all 142: another song's words reached at most 0.27 heard and
@@ -49,6 +50,8 @@ ALONE_S = 10.0  # a line further than this from its neighbours stands alone
 OWN_BONUS = 0.05  # the words a song already has win near ties
 STEADY_LINES = 20  # when much of a song wasn't heard, this many lines ...
 STEADY_AGREE = 0.8  # ... this much in agreement still say where the rest belongs
+AFTER_LINE_S = 5.0  # a line's own singing is over by then
+MIN_ADDED = 2  # lines of the other language: one alone is more likely a mistake
 LINE_ROOM_S = 1.5  # ... or when there is this much time for it between lines that were
 
 
@@ -551,4 +554,68 @@ def fix_edits(folder: Path, client, log=print) -> dict[str, int | str]:
         done[tid] = rid
         log(f"  {'own words' if rid == 'own' else 'record'} {PurePath(e['file']).stem}")
     log(f"lyrics timed for another edit: {len(done)}")
+    return done
+
+
+def fill(rows: list[tuple[float, str]], segs: list[dict]) -> list[tuple[float, str]] | None:
+    """The lyrics with the verses in another language that they leave out, or None: nothing to add.
+    Only sure lines, only where the lyrics show none, and never more of the language they have."""
+    sung = [t for t, s in rows if s.strip()]
+    if not sung or len({s.get("lang") for s in segs}) < 2:
+        return None
+
+    def free(s: dict) -> bool:
+        a, b = s["words"][0]["start"], s["words"][-1]["end"]
+        return not any(a - AFTER_LINE_S < t < b - 0.5 for t in sung)
+
+    has: dict[str, int] = {}
+    for s in segs:
+        if not free(s):
+            has[s["lang"]] = has.get(s["lang"], 0) + len(s["words"])
+    if not has:
+        return None
+    main = max(has, key=has.get)
+    new = [s for s in segs if s["lang"] != main and free(s) and confidence([s]) >= MIN_CONF]
+    added = heard_lines(new)
+    if sum(bool(s) for _, s in added) < MIN_ADDED:
+        return None
+    return sorted([*rows, *((t, s) for t, s in added if s)], key=lambda r: r[0])
+
+
+def add_languages(folder: Path, log=print) -> dict[str, str]:
+    """For songs heard in more than one language: SAICS's own transcripts are written again with
+    every language in them, and people's lyrics get the verses they leave out. The files as they
+    were go to `.saics/lyrics-before-languages/`; never touches the owner's overrides. Returns
+    `{id: "again" or "lines"}`."""
+    folder = Path(folder)
+    out, keep = folder / ".saics" / "lyrics", folder / ".saics" / "lyrics-before-languages"
+    index = load_index(folder)
+    done = {}
+    for tid, e in index.items():
+        lrc = out / f"{tid}.lrc"
+        if e.get("status") == "override" or "languages" in e or not lrc.exists():
+            continue
+        h = load_heard(folder, tid)
+        if not h or len(h.get("heard_in") or []) < 2 or "windows" not in h:
+            continue
+        old = lrc.read_text("utf-8")
+        if e.get("source") == "heard":
+            sure = h["conf"] >= MIN_CONF
+            text = BY_EAR + "\n" + to_lrc(heard_lines(h["segs"])) if sure else old
+        else:
+            rows = fill(parse_lrc(old), h["segs"])
+            text = PARTLY + "\n" + to_lrc(rows) if rows else old
+        if text == old:
+            continue
+        keep.mkdir(exist_ok=True)
+        for form in ("", ".roman", ".en"):
+            p = out / f"{tid}{form}.lrc"
+            if p.exists() and not (keep / p.name).exists():
+                shutil.copy2(p, keep / p.name)
+        _write_atomic(lrc, text)
+        e["languages"] = h["heard_in"]  # its other forms are made again: `extras_of` no longer fits
+        _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
+        done[tid] = "again" if e.get("source") == "heard" else "lines"
+        log(f"  {'+'.join(h['heard_in'])} {PurePath(e['file']).stem}")
+    log(f"lyrics with another language added: {len(done)}")
     return done

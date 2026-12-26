@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import SaicsPlayer from "../modules/saics-player";
-import { heardBySaics, LYRIC_KINDS, lineAt, parseLrc, type LrcLine, type LyricKind, type LyricMode } from "./lrc";
+import { heardNote, LYRIC_KINDS, lineAt, parseLrc, type LrcLine, type LyricKind, type LyricMode } from "./lrc";
 import { Narrow, Head } from "./obi";
 import { romanLines } from "./romanise";
 import { positionAt, reported, type SongClock } from "./songclock";
 import { color, font } from "./theme/tokens";
 
-type Forms = Partial<Record<LyricKind, LrcLine[]>> & { heard?: boolean }; // heard: written down by ear on the PC
+type Forms = Partial<Record<LyricKind, LrcLine[]>> & { heard?: string }; // heard: written down by ear on the PC
 const cache = new Map<string, Forms>(); // track id -> the forms it has (none: an empty object)
 
 async function load(trackId: string): Promise<Forms> {
@@ -18,7 +18,7 @@ async function load(trackId: string): Promise<Forms> {
       const text = await SaicsPlayer.getLyrics(trackId, kind).catch(() => null);
       const parsed = text ? parseLrc(text) : [];
       if (parsed.length) forms[kind] = parsed;
-      if (text && kind === "orig") forms.heard = heardBySaics(text);
+      if (text && kind === "orig") forms.heard = heardNote(text);
     }),
   );
   forms.roman ??= (forms.orig && romanLines(forms.orig)) ?? undefined; // the PC's spelling wins; else by rule
@@ -95,7 +95,7 @@ export function Lyrics({ trackId, positionMs, playing, k, mode, onKinds }: {
     <View accessibilityLabel="Lyrics" style={{ minHeight: 58 * k, justifyContent: "flex-end", marginTop: 4 }}>
       <Head size={20 * k} style={{ fontFamily: font.narrowBold }} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.8}>{i >= 0 ? lines[i].line : ""}</Head>
       <Narrow numberOfLines={1} c={color.unread}>{lines[i + 1]?.line ?? ""}</Narrow>
-      {forms.heard ? <Narrow size={14} c={color.unread}>heard by SAICS</Narrow> : null}
+      {forms.heard ? <Narrow size={14} c={color.unread}>{forms.heard}</Narrow> : null}
     </View>
   );
 }
