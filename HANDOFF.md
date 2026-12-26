@@ -25,6 +25,11 @@ needs are repeated below. Last updated 2026-12-25.
   every screen's `UnwoundView` (only the showing one is drawn). It only reads the player and never touches the audio thread. A phone
   that can't draw it gets a plain record (`src/Unwound.tsx`). Seeking moved from turning the record to `src/SeekLine.tsx`; the obi
   strip, tonearm and pencil hand are gone from the phone. "Report a problem" says how it is drawing.
+- **Strands react to the switches; lyrics in several languages** (2026-12-26). Forever adds red strands, Vinyl gold ones, speed loosens or
+  tightens them, lyrics brighten a few; paused, a ring crosses the record (`UnwoundRig.lit`). Seen on the emulator except the last colour
+  tweak. APK built, **not installed yet**. Lyrics: `sung_languages` checks the whole song in 30 s windows, `add_languages` adds verses that
+  the lyrics leave out ("partly heard by SAICS", old files in `.saics/lyrics-before-languages/`). **Not run yet**: 126 songs, needs the GPU
+  and the owner's go: `saics lyrics "<MusicFolder>" --languages`. Try a few songs first; the real detection is untested. Nothing pushed.
 - **Unwound installed on the owner's phone** (2026-12-25 19:03, `73692f3`): the 13 reported review bugs are fixed, and every screen was looked at
   on the emulator, with a jump, lyrics, first run and headset buttons with the screen off. One more bug found there and fixed: back from the
   background the record filled only part of the screen (Android resets the view's buffer size). The arm64 APK is built:
