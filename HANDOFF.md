@@ -25,6 +25,9 @@ needs are repeated below. Last updated 2026-12-25.
   every screen's `UnwoundView` (only the showing one is drawn). It only reads the player and never touches the audio thread. A phone
   that can't draw it gets a plain record (`src/Unwound.tsx`). Seeking moved from turning the record to `src/SeekLine.tsx`; the obi
   strip, tonearm and pencil hand are gone from the phone. "Report a problem" says how it is drawing.
+- **New app icon, Unravel** (owner's pick, 2026-12-26): `app/tools/art/unwound_icon.py` draws it for the phone app, website files and store
+  icon. The store banner and screenshots still have the old look. Loading screen: `app/android` (not in git) had Expo's white grid as
+  `Theme.App.SplashScreen`'s background, now `@color/activityBackground`; do it again if that folder is ever regenerated. Needs a build.
 - **Strands react to the switches; lyrics in several languages** (2026-12-26). Forever adds red strands, Vinyl gold ones, speed loosens or
   tightens them, lyrics brighten a few; paused, a ring crosses the record (`UnwoundRig.lit`). Seen on the emulator except the last colour
   tweak. APK built, **not installed yet**. Lyrics: `sung_languages` checks the whole song in 30 s windows, `add_languages` adds verses that
