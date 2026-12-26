@@ -42,6 +42,9 @@ class UnwoundRig {
   /** How far up the screen the picture sits (the words below need the room). */
   var rise = 0.24
 
+  /** The switches that are on (FOREVER, VINYL, SLOW, FAST, WORDS). */
+  val wants = BooleanArray(5)
+
   val shapes = arrayOfNulls<Unwound.Shape>(2)
   var goal = 0
 
@@ -64,6 +67,9 @@ class UnwoundRig {
     private set
   var gain = 1.0
     private set
+  /** How far each switch has come in along the strands, 0 to 1. */
+  val lit = DoubleArray(5)
+  private var arriving = false
   var light = DoubleArray(3) // where the song is, in space
     private set
   val eye get() = e
@@ -73,7 +79,7 @@ class UnwoundRig {
     private set
   val settled get() = song == goal.toDouble()
   /** Nothing is moving fast: fewer frames will do. */
-  val still get() = !playing && open == 0.0 && !held && settled && flash == 0.0
+  val still get() = !playing && open == 0.0 && !held && settled && flash == 0.0 && !arriving
 
   private var e = doubleArrayOf(0.0, 3.6, 3.1)
   private var l = DoubleArray(3)
@@ -140,6 +146,12 @@ class UnwoundRig {
       calm -> spin
       mode == PLAY -> spin + (rate * 1.9 * (1 - o) + if (playing) 0.0 else 0.10) * dt
       else -> spin + (if (playing) rate * 1.2 else if (idle) 0.12 else 0.0) * dt
+    }
+    arriving = false
+    for (i in lit.indices) {
+      val to = if (wants[i]) 1.0 else 0.0
+      lit[i] = if (first || calm || abs(to - lit[i]) <= dt / SWITCH_S) to else lit[i] + Math.signum(to - lit[i]) * dt / SWITCH_S
+      if (lit[i] != to) arriving = true
     }
     flash = max(0.0, flash - dt * 1.5)
     shockT += dt
@@ -283,6 +295,12 @@ class UnwoundRig {
   companion object {
     const val PLAY = 0
     const val DIAL = 1 // a record seen from straight above, at an exact place on the screen
+    const val FOREVER = 0
+    const val VINYL = 1
+    const val SLOW = 2
+    const val FAST = 3
+    const val WORDS = 4
+    private const val SWITCH_S = 1.8
     const val RIM = 2.02 // the record's edge, in the scene's units (UnwoundScene's disc)
     private const val OVER = 9.0
     private const val WHOLE = 0.86

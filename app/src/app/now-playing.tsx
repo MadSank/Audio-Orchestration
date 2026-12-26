@@ -100,7 +100,7 @@ export default function NowPlaying() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.night, overflow: "hidden" }}>
-      <Unwound showing={focused} touch title={name.title} line={readings} rise={lyrics === "off" ? 0.3 : 0.36} />
+      <Unwound showing={focused} touch title={name.title} line={readings} words={lyrics !== "off"} rise={lyrics === "off" ? 0.3 : 0.36} />
 
       <View pointerEvents="none" style={s.shade}>
         <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 1 100">

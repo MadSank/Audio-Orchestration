@@ -14,6 +14,7 @@ type NativeProps = ViewProps & {
   black?: boolean;
   title?: string;
   line?: string;
+  words?: boolean;
   onFail?: () => void;
 };
 const Native: ComponentType<NativeProps> = requireNativeView("SaicsPlayer");
@@ -25,12 +26,12 @@ let broken = false; // this phone can't draw it: the plain record everywhere, un
  * above at [x, y, radius]; without, it unwinds as the song plays. Where OpenGL ES 3 is missing, a
  * plain record turns instead. Nothing here is needed to use the app: TalkBack skips it.
  */
-export function Unwound({ showing = true, touch, dial, turn, rise, black, title, line }: Omit<NativeProps, "onFail" | keyof ViewProps>) {
+export function Unwound({ showing = true, touch, dial, turn, rise, black, title, line, words }: Omit<NativeProps, "onFail" | keyof ViewProps>) {
   const [failed, setFailed] = useState(broken);
   if (failed) return <Plain dial={dial} turn={turn} />;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={touch ? "auto" : "none"} importantForAccessibility="no-hide-descendants">
-      <Native style={StyleSheet.absoluteFill} showing={showing} touch={!!touch} dial={dial ?? null} turn={turn ?? null} rise={rise} black={!!black} title={title ?? ""} line={line ?? ""}
+      <Native style={StyleSheet.absoluteFill} showing={showing} touch={!!touch} dial={dial ?? null} turn={turn ?? null} rise={rise} black={!!black} title={title ?? ""} line={line ?? ""} words={!!words}
         onFail={() => { broken = true; setFailed(true); }} />
     </View>
   );

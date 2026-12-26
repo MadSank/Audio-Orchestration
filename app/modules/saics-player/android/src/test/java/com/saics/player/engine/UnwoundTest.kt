@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -124,6 +125,47 @@ class UnwoundTest {
     assertEquals(1.0, r.open, 0.0)
     r.run(2.5) { playing = false }
     assertEquals(0.0, r.open, 0.0)
+  }
+
+  // ── the switches (Forever, Vinyl, speed, lyrics) show in the strands ────────
+  @Test fun aSwitchComesInAndGoesOut() {
+    val r = rig()
+    r.run(1.0) { playing = true }
+    r.run(0.5) { wants[UnwoundRig.VINYL] = true }
+    assertTrue(r.lit[UnwoundRig.VINYL] in 0.1..0.9)
+    assertEquals(0.0, r.lit[UnwoundRig.FOREVER], 0.0)
+    r.run(2.0)
+    assertEquals(1.0, r.lit[UnwoundRig.VINYL], 0.0)
+    r.run(2.5) { wants[UnwoundRig.VINYL] = false }
+    assertEquals(0.0, r.lit[UnwoundRig.VINYL], 0.0)
+  }
+
+  @Test fun aScreenThatOpensShowsTheSwitchesAsTheyAre() {
+    val r = rig()
+    r.wants[UnwoundRig.FOREVER] = true
+    r.step(1 / 60.0)
+    assertEquals(1.0, r.lit[UnwoundRig.FOREVER], 0.0)
+    r.wants[UnwoundRig.FOREVER] = false
+    r.cut()
+    r.step(1 / 60.0)
+    assertEquals(0.0, r.lit[UnwoundRig.FOREVER], 0.0)
+  }
+
+  @Test fun aSwitchOnAPausedRecordKeepsItMovingUntilItHasArrived() {
+    val r = rig()
+    r.run(1.0)
+    assertTrue(r.still)
+    r.run(0.1) { wants[UnwoundRig.VINYL] = true }
+    assertFalse(r.still)
+    r.run(2.5)
+    assertTrue(r.still)
+  }
+
+  @Test fun withAnimationsOffASwitchIsThereAtOnce() {
+    val r = rig()
+    r.run(0.1) { calm = true }
+    r.run(0.05) { wants[UnwoundRig.SLOW] = true }
+    assertEquals(1.0, r.lit[UnwoundRig.SLOW], 0.0)
   }
 
   @Test fun outsideThePlayerItStaysARecord() {

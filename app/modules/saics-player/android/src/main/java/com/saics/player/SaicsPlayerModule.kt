@@ -121,6 +121,7 @@ class SaicsPlayerModule : Module() {
       Prop("rise", 0.24) { v: UnwoundView, y: Double -> v.ask = v.ask.copy(rise = y.toFloat()) }
       Prop("black", false) { v: UnwoundView, on: Boolean -> v.ask = v.ask.copy(black = on) }
       Prop("title", "") { v: UnwoundView, t: String -> v.ask = v.ask.copy(title = t) }
+      Prop("words", false) { v: UnwoundView, on: Boolean -> v.ask = v.ask.copy(words = on) } // lyrics are on
       Prop("line", "") { v: UnwoundView, t: String -> v.ask = v.ask.copy(line = t) }
     }
 

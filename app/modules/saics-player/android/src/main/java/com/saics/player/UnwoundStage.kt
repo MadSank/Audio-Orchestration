@@ -46,6 +46,7 @@ object UnwoundStage {
   data class Ask(
     val dial: Boolean = false, val x: Float = 0f, val y: Float = 0f, val r: Float = 200f, val turn: Float? = null,
     val rise: Float = 0.24f, val black: Boolean = false, val title: String = "", val line: String = "",
+    val words: Boolean = false,
   )
 
   class Window(val onFirst: () -> Unit, val onFail: () -> Unit) {
@@ -356,6 +357,11 @@ object UnwoundStage {
     rig.playing = r?.playing == true
     rig.idle = l == null
     rig.rate = r?.rate?.toDouble() ?: 1.0
+    rig.wants[UnwoundRig.FOREVER] = engine?.forever == true
+    rig.wants[UnwoundRig.VINYL] = engine?.vinylWanted == true
+    rig.wants[UnwoundRig.SLOW] = rig.rate < 0.98
+    rig.wants[UnwoundRig.FAST] = rig.rate > 1.02
+    rig.wants[UnwoundRig.WORDS] = front?.ask?.words == true
     rig.ahead = null
     if (r == null || l == null || g == null || l.id != shown) {
       beatsOn(0.0, dt)

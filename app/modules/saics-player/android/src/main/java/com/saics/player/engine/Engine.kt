@@ -106,8 +106,10 @@ class Engine(private val context: Context, private val listener: Listener) {
   val place get() = index
   /** Shuffle off: Next goes to the next song in the station's order, Forever or not. */
   private var ordered = false
-  private var forever = false
-  private var vinylWanted = false
+  @Volatile var forever = false // read by UnwoundStage
+    private set
+  @Volatile var vinylWanted = false // read by UnwoundStage
+    private set
   private var intent: Intent? = null
   private var alt: Song? = null // preloaded other version (Forever)
   private var lastSlot = -1

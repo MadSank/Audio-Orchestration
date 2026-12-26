@@ -184,6 +184,7 @@ class UnwoundScene {
     p.f("uTube", r.tube)
     p.f("uShockS", r.shockS)
     p.f("uShockT", r.shockT)
+    for ((i, name) in SWITCHES.withIndex()) p.f(name, r.lit[i])
     p.f("uLive", (r.beat * 1.1).coerceAtMost(1.0))
   }
 
@@ -211,7 +212,8 @@ class UnwoundScene {
     thread.v2("uFill", fill[0].toFloat(), fill[1].toFloat())
     thread.v3("uEye", r.eye)
     thread.f("uGain", r.gain * Unwound.STRANDS / strands)
-    glDrawArraysInstanced(GL_LINE_STRIP, 0, Unwound.N, strands)
+    val guests = if (r.lit[UnwoundRig.FOREVER] + r.lit[UnwoundRig.VINYL] > 0) 2 * GUESTS else 0
+    glDrawArraysInstanced(GL_LINE_STRIP, 0, Unwound.N, strands + guests)
     r.bridge?.let { b ->
       shared(bridge, r)
       bridge.v3("uFrom", b.from)
@@ -285,6 +287,9 @@ class UnwoundScene {
   companion object {
     const val PAST = 128 // the last two seconds of the beat, running out along the song
 
+    private const val GUESTS = 7 // strands that join for Forever, and as many for Vinyl
+    private val SWITCHES = arrayOf("uForever", "uVinyl", "uSlow", "uFast", "uWords") // as in UnwoundRig
+
     private const val HEAD = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n"
 
     private const val LIB = """
@@ -306,15 +311,27 @@ float hash(float n){ uint x=uint(n*64.+.5); x^=x>>16; x*=0x7feb352du; x^=x>>15; 
 
     private const val THREAD = """
 out vec4 vCol; uniform vec3 uEye; uniform float uGain; uniform int uK; uniform vec2 uFill;
+uniform float uForever,uVinyl,uSlow,uFast,uWords;
+float come(float m,float d){ return smoothstep(0.,1.,clamp((m*1.25-d)*5.,0.,1.))*step(.0001,m); }
 void main(){
-  int i=gl_VertexID,k=gl_InstanceID; float s=float(i)/float(N-1),o=opened(s);
+  int i=gl_VertexID,k=gl_InstanceID,g7=k-uK; float s=float(i)/float(N-1),o=opened(s);
   vec3 p=place(i),t=normalize(place(i+2)-place(i-2)+1e-5),n=upward(i); n=normalize(n-t*dot(n,t)); vec3 b=cross(t,n);
-  int band=k<BANDS?k:2*BANDS-1-k; float g=turned(s);
+  int band=g7>=0?(g7*5)%BANDS:k<BANDS?k:2*BANDS-1-k; float g=turned(s);
   float lev=mix(texelFetch(uSpec,ivec2(i,band),0).r*uFill.x,texelFetch(uSpec,ivec2(i,band+BANDS),0).r*uFill.y,g);
   float away=s-uHeadS,d=abs(away); float past=texture(uPast,vec2(min(.99,d*2.6),.5)).r*exp(-d*7.)*uLive;
   float sd=abs(s-uShockS),sw=exp(-pow((sd-uShockT*.32)*34.,2.))*exp(-uShockT*1.7);
   float own=hash(float(k)+11.),a=TAU*hash(float(k)+31.)+s*(10.+34.*own)*(k%2==0?1.:-1.)+uTime*(.05+.12*own);
   float r=uTube*(.10+.62*own*own+lev*.62)*(1.+past*.75+sw*1.9)*(.72+.28*sin(s*70.+own*40.));
+  float ev=come(uForever,d),vi=come(uVinyl,d),sl=come(uSlow,d),fa=come(uFast,d),wo=come(uWords,d);
+  float edge=4.*(ev*(1.-ev)+vi*(1.-vi)+sl*(1.-sl)+fa*(1.-fa)+wo*(1.-wo)); // where a switch is just arriving
+  r*=1.+.42*sl*(.7+.3*sin(s*22.+own*9.+uTime*.6))-.30*fa; a+=fa*s*40.;
+  float here=1.;
+  if(g7>=0){
+    bool ring=g7<${GUESTS}; float j=float(ring?g7:g7-${GUESTS})/${GUESTS}.;
+    here=(ring?ev:vi)*o;
+    a=TAU*j+(ring?s*95.-uTime*.55:-s*42.+uTime*.22);
+    r=uTube*(ring?1.02+.10*sin(s*60.+j*TAU):.80+.26*sin(s*34.-uTime*1.3+j*3.))*(1.+past*.5+(1.-here)*2.);
+  }
   vec3 round_=(cos(a)*n+sin(a)*b)*r;
   vec3 rad=normalize(vec3(p.x,0.,p.z)+1e-5);
   vec3 flat_=rad*((float(k)+.5)/float(uK)-.5)*.0469+vec3(0.,lev*.018,0.);
@@ -326,8 +343,15 @@ void main(){
   float trail=away<0.?exp(away*16.):exp(-away*90.); float hot=clamp(trail*1.1+past*.55+sw*1.5,0.,2.5);
   vec3 cream=vec3(1.,.90,.76),red=vec3(1.,.16,.055),ember=vec3(1.,.42,.16); float low=1.-float(band)/float(BANDS);
   vec3 c=mix(cream,red,clamp(low*low*.55+hot*.8,0.,1.)); c=mix(c,ember,clamp(hot-.9,0.,.6));
+  vec3 gold=vec3(1.,.66,.20);
+  if(g7>=0) c=mix(g7<${GUESTS}?red:gold,ember,clamp(hot-.6,0.,.5));
+  else { if(k%6==1) c=mix(c,gold,.85*vi); if(k%6==4) c=mix(c,red,.75*ev); c=mix(c,vec3(1.,.95,.90),.45*fa); c=mix(c,vec3(1.,.52,.34),.35*sl); if(k%8==3) c=mix(c,vec3(1.,.95,.86),wo*exp(-d*9.)); }
   float body=mix(.0010+sheen*(.0085+lev*.022),(.016+lev*.085)*(.30+sheen*2.1),o); body*=mix(1.,.35+.65*step(0.,away)+.25,o);
   float glow=hot*(.03+lev*.26)*o;
+  c=mix(c,red,4.*ev*(1.-ev)*(1.-o)); c=mix(c,gold,4.*vi*(1.-vi)*(1.-o)); // on the record: a ring across the grooves
+  body+=edge*mix(.012,.035+lev*.05,o)+(k%8==3&&g7<0?wo*exp(-d*9.)*.05*o:0.);
+  if(g7>=0) body=(body*.8+.030+sheen*.03)*(g7<${GUESTS}?1.:1.7)*here;
+  glow*=here;
   vCol=vec4(c*(body+glow)*air*near*uGain,1.); gl_Position=uView*vec4(q,1.);
 }"""
 
