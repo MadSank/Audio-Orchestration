@@ -34,7 +34,7 @@ needs are repeated below. Last updated 2026-12-25.
   `Theme.App.SplashScreen`'s background, now `@color/activityBackground`; do it again if that folder is ever regenerated. Needs a build.
 - **Strands react to the switches; lyrics in several languages** (2026-12-26). Forever adds red strands, Vinyl gold ones, speed loosens or
   tightens them, lyrics brighten a few; paused, a ring crosses the record (`UnwoundRig.lit`). Seen on the emulator, with the new icon and a
-  dark start. APK built, **not installed yet** (no phone was plugged in); the four songs' new lyrics must reach the phone too.
+  dark start. **Installed on the owner's phone 2026-12-26 19:13**, lyrics copied; opens with its library, nothing played there yet.
   Lyrics: `sung_languages` checks the whole song in 30 s windows, `add_languages` adds verses the lyrics leave out ("partly heard by
   SAICS", old files in `.saics/lyrics-before-languages/`). All 126 likely songs were heard again: 31 had a second language somewhere, four
   gained verses. A second language needs a real verse (`_second_language`): Whisper translates Hindi into English and makes up words.
