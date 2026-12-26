@@ -343,13 +343,13 @@ void main(){
   float trail=away<0.?exp(away*16.):exp(-away*90.); float hot=clamp(trail*1.1+past*.55+sw*1.5,0.,2.5);
   vec3 cream=vec3(1.,.90,.76),red=vec3(1.,.16,.055),ember=vec3(1.,.42,.16); float low=1.-float(band)/float(BANDS);
   vec3 c=mix(cream,red,clamp(low*low*.55+hot*.8,0.,1.)); c=mix(c,ember,clamp(hot-.9,0.,.6));
-  vec3 gold=vec3(1.,.66,.20);
+  vec3 gold=vec3(1.,.50,.10);
   if(g7>=0) c=mix(g7<${GUESTS}?red:gold,ember,clamp(hot-.6,0.,.5));
   else { if(k%6==1) c=mix(c,gold,.85*vi); if(k%6==4) c=mix(c,red,.75*ev); c=mix(c,vec3(1.,.95,.90),.45*fa); c=mix(c,vec3(1.,.52,.34),.35*sl); if(k%8==3) c=mix(c,vec3(1.,.95,.86),wo*exp(-d*9.)); }
   float body=mix(.0010+sheen*(.0085+lev*.022),(.016+lev*.085)*(.30+sheen*2.1),o); body*=mix(1.,.35+.65*step(0.,away)+.25,o);
   float glow=hot*(.03+lev*.26)*o;
   c=mix(c,red,4.*ev*(1.-ev)*(1.-o)); c=mix(c,gold,4.*vi*(1.-vi)*(1.-o)); // on the record: a ring across the grooves
-  body+=edge*mix(.012,.035+lev*.05,o)+(k%8==3&&g7<0?wo*exp(-d*9.)*.05*o:0.);
+  body+=edge*mix(.012,.035+lev*.05,o)+(k%8==3&&g7<0?wo*exp(-d*7.)*.16*o:0.);
   if(g7>=0) body=(body*.8+.030+sheen*.03)*(g7<${GUESTS}?1.:1.7)*here;
   glow*=here;
   vCol=vec4(c*(body+glow)*air*near*uGain,1.); gl_Position=uView*vec4(q,1.);
