@@ -51,6 +51,10 @@ OWN_BONUS = 0.05  # the words a song already has win near ties
 STEADY_LINES = 20  # when much of a song wasn't heard, this many lines ...
 STEADY_AGREE = 0.8  # ... this much in agreement still say where the rest belongs
 AFTER_LINE_S = 5.0  # a line's own singing is over by then
+VERSE_CONF = (
+    0.78  # a verse in a language that is clear there; `MIN_CONF` is for a song with no words
+)
+VERSE_GAP_S = 8.0  # a rest this long ends a verse
 MIN_ADDED = 2  # lines of the other language: one alone is more likely a mistake
 LINE_ROOM_S = 1.5  # ... or when there is this much time for it between lines that were
 
@@ -559,7 +563,7 @@ def fix_edits(folder: Path, client, log=print) -> dict[str, int | str]:
 
 def fill(rows: list[tuple[float, str]], segs: list[dict]) -> list[tuple[float, str]] | None:
     """The lyrics with the verses in another language that they leave out, or None: nothing to add.
-    Only sure lines, only where the lyrics show none, and never more of the language they have."""
+    Only sure verses, only where the lyrics show none, and never more of the language they have."""
     sung = [t for t, s in rows if s.strip()]
     if not sung or len({s.get("lang") for s in segs}) < 2:
         return None
@@ -575,11 +579,44 @@ def fill(rows: list[tuple[float, str]], segs: list[dict]) -> list[tuple[float, s
     if not has:
         return None
     main = max(has, key=has.get)
-    new = [s for s in segs if s["lang"] != main and free(s) and confidence([s]) >= MIN_CONF]
+    verses: list[list[dict]] = []
+    for s in segs:
+        if s["lang"] == main or not free(s):
+            continue
+        last = verses[-1][-1] if verses else None
+        if (
+            last
+            and last["lang"] == s["lang"]
+            and s["words"][0]["start"] - last["words"][-1]["end"] < VERSE_GAP_S
+        ):
+            verses[-1].append(s)
+        else:
+            verses.append([s])
+    # A verse is judged as a whole: line by line, it would come out with holes in it.
+    new = [s for v in verses if confidence(v) >= VERSE_CONF for s in v]
     added = heard_lines(new)
     if sum(bool(s) for _, s in added) < MIN_ADDED:
         return None
     return sorted([*rows, *((t, s) for t, s in added if s)], key=lambda r: r[0])
+
+
+_SCRIPT = {
+    "ja": re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]"),
+    "zh": re.compile(r"[\u4e00-\u9fff]"),
+    "ko": re.compile(r"[\uac00-\ud7a3]"),
+    "hi": re.compile(r"[\u0900-\u097f]"),
+    "te": re.compile(r"[\u0c00-\u0c7f]"),
+}
+
+
+def _has(rows: list[tuple[float, str]], lang: str) -> bool:
+    """Whether the lyrics have lines in `lang`, by their script (Latin for the rest)."""
+    lines = [s for _, s in rows if s.strip()]
+    if lang in _SCRIPT:
+        n = sum(bool(_SCRIPT[lang].search(s)) for s in lines)
+    else:
+        n = sum(not any(p.search(s) for p in _SCRIPT.values()) for s in lines)
+    return n >= MIN_ADDED
 
 
 def add_languages(folder: Path, log=print) -> dict[str, str]:
@@ -600,7 +637,8 @@ def add_languages(folder: Path, log=print) -> dict[str, str]:
             continue
         old = lrc.read_text("utf-8")
         if e.get("source") == "heard":
-            sure = h["conf"] >= MIN_CONF
+            has = parse_lrc(old)
+            sure = h["conf"] >= MIN_CONF and not all(_has(has, k) for k in h["heard_in"])
             text = BY_EAR + "\n" + to_lrc(heard_lines(h["segs"])) if sure else old
         else:
             rows = fill(parse_lrc(old), h["segs"])

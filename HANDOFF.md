@@ -29,7 +29,8 @@ needs are repeated below. Last updated 2026-12-25.
   tightens them, lyrics brighten a few; paused, a ring crosses the record (`UnwoundRig.lit`). Seen on the emulator except the last colour
   tweak. APK built, **not installed yet**. Lyrics: `sung_languages` checks the whole song in 30 s windows, `add_languages` adds verses that
   the lyrics leave out ("partly heard by SAICS", old files in `.saics/lyrics-before-languages/`). **Not run yet**: 126 songs, needs the GPU
-  and the owner's go: `saics lyrics "<MusicFolder>" --languages`. Try a few songs first; the real detection is untested. Nothing pushed.
+  and the owner's go: `saics lyrics "<MusicFolder>" --languages`. Trial of 5 songs done (nothing written to the library):
+  a Korean song's Japanese opening was found, 12 lines the lyrics leave out; the other four rightly stay as they are. Nothing pushed.
 - **Unwound installed on the owner's phone** (2026-12-25 19:03, `73692f3`): the 13 reported review bugs are fixed, and every screen was looked at
   on the emulator, with a jump, lyrics, first run and headset buttons with the screen off. One more bug found there and fixed: back from the
   background the record filled only part of the screen (Android resets the view's buffer size). The arm64 APK is built:

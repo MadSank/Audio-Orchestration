@@ -414,3 +414,29 @@ def test_the_second_language_goes_into_the_file_and_the_old_one_is_kept(tmp_path
     assert p.read_text("utf-8").startswith(E.PARTLY)
     assert (s.parent / "lyrics-before-languages" / p.name).read_text("utf-8") == before
     assert E.add_languages(tmp_path, log=lambda *_: None) == {}  # once
+
+
+def test_a_verse_is_judged_as_a_whole_so_it_does_not_come_out_in_pieces():
+    mixed = [
+        {**s, "words": [{**w, "probability": 0.7} for w in s["words"]]}
+        if s["text"].startswith("明かり")
+        else s
+        for s in two_languages()
+    ]
+    got = E.fill(ROWS, mixed)
+    assert sum(not s.isascii() for _, s in got) == 2
+
+
+def test_a_transcript_that_already_has_both_languages_is_left_alone(tmp_path):
+    from saics.lyrics import to_lrc
+
+    s = existing(tmp_path, source="heard", status="heard")
+    p = s / "aa.lrc"
+    new = {"lang": "en", "heard_in": ["en", "ja"], "conf": 0.95, "sec": 90.0, "windows": [],
+           "segs": two_languages()}  # fmt: skip
+    H.save_heard(tmp_path, "aa", new)
+    both = E.BY_EAR + "\n" + to_lrc([*ROWS, (70.0, "迷う暗い街"), (75.0, "明かりを探す")])
+    p.write_text(both, "utf-8")
+    assert E.add_languages(tmp_path, log=lambda *_: None) == {}
+    p.write_text(E.BY_EAR + "\n" + to_lrc(ROWS), "utf-8")
+    assert E.add_languages(tmp_path, log=lambda *_: None) == {"aa": "again"}
