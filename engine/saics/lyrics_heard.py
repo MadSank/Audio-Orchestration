@@ -167,11 +167,11 @@ def error_rate(truth: str, heard: str) -> float:
 
 # What Whisper calls singing it can't place; no pop song is in these.
 UNLIKELY = {"la", "jw", "nn", "cy", "haw", "mi", "sa", "ln", "yo", "sn", "br", "oc", "bo"}
-NEIGHBOURS = {"ur": "hi", "pa": "hi"}  # sung Hindi heard as these, in another script
+NEIGHBOURS = {k: "hi" for k in ("ur", "pa", "ne", "mr", "sd")}  # sung Hindi heard as these
 
 
 def _by_language(probs: dict[str, float]) -> list[tuple[str, float]]:
-    """Languages, likeliest first; Urdu and Punjabi count as Hindi."""
+    """Languages, likeliest first; Urdu, Nepali and the like count as Hindi."""
     total: dict[str, float] = {}
     for lang, p in probs.items():
         if lang in UNLIKELY and len(probs) > 1:

@@ -440,3 +440,32 @@ def test_a_transcript_that_already_has_both_languages_is_left_alone(tmp_path):
     assert E.add_languages(tmp_path, log=lambda *_: None) == {}
     p.write_text(E.BY_EAR + "\n" + to_lrc(ROWS), "utf-8")
     assert E.add_languages(tmp_path, log=lambda *_: None) == {"aa": "again"}
+
+
+def _own(tmp_path, segs, langs):
+    from saics.lyrics import to_lrc
+
+    s = existing(tmp_path, source="heard", status="heard")
+    (s / "aa.lrc").write_text(E.BY_EAR + "\n" + to_lrc(ROWS), "utf-8")
+    h = {"lang": langs[0], "heard_in": langs, "conf": 0.95, "sec": 90.0, "windows": [],
+         "segs": segs}  # fmt: skip
+    H.save_heard(tmp_path, "aa", h)
+    return E.add_languages(tmp_path, log=lambda *_: None)
+
+
+def test_a_stray_line_in_another_language_does_not_rewrite_a_transcript(tmp_path):
+    segs = two_languages()
+    en, ja = [s for s in segs if s["lang"] == "en"], [s for s in segs if s["lang"] == "ja"]
+    assert _own(tmp_path, [*en, ja[0]], ["en", "ja"]) == {}
+
+
+def test_hindi_heard_as_nepali_is_hindi(tmp_path):
+    segs = [{**s, "lang": {"en": "hi", "ja": "ne"}[s["lang"]]} for s in two_languages()]
+    assert _own(tmp_path, segs, ["hi", "ne"]) == {}
+    assert H.sung_languages([(0.0, {"ne": 0.9, "hi": 0.1})]) == ["hi"]
+
+
+def test_a_name_sung_over_and_over_is_not_a_verse(tmp_path):
+    en = [s for s in two_languages() if s["lang"] == "en"]
+    name = [{**s, "lang": "ja"} for s in segs(["inna sona", "inna sona"], 30.0, 5.0)]
+    assert _own(tmp_path, [*en, *name], ["en", "ja"]) == {}

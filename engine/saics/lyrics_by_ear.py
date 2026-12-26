@@ -26,7 +26,7 @@ from saics.lyrics import (
     query_for,
     to_lrc,
 )
-from saics.lyrics_heard import confidence, load_heard
+from saics.lyrics_heard import NEIGHBOURS, confidence, load_heard
 from saics.lyrics_heard import lines as heard_lines
 from saics.lyrics_heard import tokens as words_of
 
@@ -54,6 +54,7 @@ AFTER_LINE_S = 5.0  # a line's own singing is over by then
 VERSE_CONF = (
     0.78  # a verse in a language that is clear there; `MIN_CONF` is for a song with no words
 )
+VERSE_WORDS = 8  # different ones: a name sung over and over is no verse
 VERSE_GAP_S = 8.0  # a rest this long ends a verse
 MIN_ADDED = 2  # lines of the other language: one alone is more likely a mistake
 LINE_ROOM_S = 1.5  # ... or when there is this much time for it between lines that were
@@ -561,6 +562,39 @@ def fix_edits(folder: Path, client, log=print) -> dict[str, int | str]:
     return done
 
 
+def _verses(segs: list[dict]) -> list[list[dict]]:
+    """Runs of lines in one language, with no long rest in them."""
+    out: list[list[dict]] = []
+    for s in segs:
+        last = out[-1][-1] if out else None
+        if (
+            last
+            and last["lang"] == s["lang"]
+            and s["words"][0]["start"] - last["words"][-1]["end"] < VERSE_GAP_S
+        ):
+            out[-1].append(s)
+        else:
+            out.append([s])
+    return out
+
+
+def _second_language(h: dict) -> bool:
+    """Whether a song's transcript has a real verse in a second language. A line or two is more
+    often a word made up in a quiet place, or the song's own language put into English."""
+    segs = [{**s, "lang": NEIGHBOURS.get(s["lang"], s["lang"])} for s in h["segs"]]
+    count: dict[str, int] = {}
+    for s in segs:
+        count[s["lang"]] = count.get(s["lang"], 0) + len(s["words"])
+    main = max(count, key=count.get)
+    other = _verses([s for s in segs if s["lang"] != main])
+    return any(
+        len(v) >= MIN_ADDED
+        and confidence(v) >= VERSE_CONF
+        and len({w["word"].strip().lower() for s in v for w in s["words"]}) >= VERSE_WORDS
+        for v in other
+    )
+
+
 def fill(rows: list[tuple[float, str]], segs: list[dict]) -> list[tuple[float, str]] | None:
     """The lyrics with the verses in another language that they leave out, or None: nothing to add.
     Only sure verses, only where the lyrics show none, and never more of the language they have."""
@@ -579,21 +613,9 @@ def fill(rows: list[tuple[float, str]], segs: list[dict]) -> list[tuple[float, s
     if not has:
         return None
     main = max(has, key=has.get)
-    verses: list[list[dict]] = []
-    for s in segs:
-        if s["lang"] == main or not free(s):
-            continue
-        last = verses[-1][-1] if verses else None
-        if (
-            last
-            and last["lang"] == s["lang"]
-            and s["words"][0]["start"] - last["words"][-1]["end"] < VERSE_GAP_S
-        ):
-            verses[-1].append(s)
-        else:
-            verses.append([s])
     # A verse is judged as a whole: line by line, it would come out with holes in it.
-    new = [s for v in verses if confidence(v) >= VERSE_CONF for s in v]
+    left_out = _verses([s for s in segs if s["lang"] != main and free(s)])
+    new = [s for v in left_out if confidence(v) >= VERSE_CONF for s in v]
     added = heard_lines(new)
     if sum(bool(s) for _, s in added) < MIN_ADDED:
         return None
@@ -638,7 +660,11 @@ def add_languages(folder: Path, log=print) -> dict[str, str]:
         old = lrc.read_text("utf-8")
         if e.get("source") == "heard":
             has = parse_lrc(old)
-            sure = h["conf"] >= MIN_CONF and not all(_has(has, k) for k in h["heard_in"])
+            sure = (
+                h["conf"] >= MIN_CONF
+                and _second_language(h)
+                and not all(_has(has, k) for k in h["heard_in"])
+            )
             text = BY_EAR + "\n" + to_lrc(heard_lines(h["segs"])) if sure else old
         else:
             rows = fill(parse_lrc(old), h["segs"])
