@@ -52,6 +52,11 @@ The phone finds portals between songs it read itself, for people without the PC.
 - The network was trained on the owner's own music collection. That is worth a thought before it goes into a public app.
 
 ## Waiting for the owner
+- Review tonight's work on `v6`, then decide about pushing. The live website still has the faults listed above.
+- Install the new phone build (made 01:37 from `v6`, all fixes in it) when the phone is plugged in.
+- `phone-portals`: listen to some of its portals, then decide whether it goes in.
+- Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
+- Checks at 01:40: 465 engine tests (83 skipped), 314 phone tests, 246 website tests (1 skipped), all passing.
 
 ## Canon, seen from the user's side
 - 00:05: `canon resources` couldn't reach its database (Docker is stopped), so no claim was possible. The error said so clearly. Asked the Canon session.
