@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
+from saics.io import write_atomic
 from saics.jumps import PACE
 from saics.mixwalk import (
     MIN_DWELL_S,
@@ -84,7 +85,7 @@ def write_index(folder, graph: dict) -> JukeboxIndex:
         },
     )
     out = Path(folder) / ".saics" / INDEX_FILE
-    out.write_text(idx.model_dump_json(by_alias=True), encoding="utf-8")
+    write_atomic(out, idx.model_dump_json(by_alias=True))
     return idx
 
 

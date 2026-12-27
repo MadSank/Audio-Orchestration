@@ -74,3 +74,44 @@ def test_never_overwrites_a_file_that_appears_while_moving(tmp_path, monkeypatch
         move_files([src], lib, tmp_path / "m.json")
     assert (lib / "x.mp3").read_bytes() == b"someone else's"
     assert src.read_bytes() == b"mine"
+
+
+def test_a_crash_right_after_a_move_can_still_be_undone(tmp_path, monkeypatch):
+    # The laptop can stop at any moment: the record must be on disk before the file leaves its place.
+    import saics.consolidate as c
+
+    src = tmp_path / "x.mp3"
+    src.write_bytes(b"mine")
+    real = c.shutil.move
+
+    def dies(a, b):
+        real(a, b)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(c.shutil, "move", dies)
+    with pytest.raises(KeyboardInterrupt):
+        move_files([src], tmp_path / "lib", tmp_path / "m.json")
+    monkeypatch.setattr(c.shutil, "move", real)
+    assert not src.exists()
+    assert len(undo(tmp_path / "m.json")) == 1
+    assert src.read_bytes() == b"mine"
+
+
+def test_undo_passes_over_a_move_that_never_happened(tmp_path, monkeypatch):
+    import saics.consolidate as c
+
+    a, b = tmp_path / "a.mp3", tmp_path / "b.mp3"
+    a.write_bytes(b"a")
+    b.write_bytes(b"b")
+    real = c.shutil.move
+
+    def fails_on_b(x, y):
+        if x.endswith("b.mp3"):
+            raise OSError("the disk is full")
+        return real(x, y)
+
+    monkeypatch.setattr(c.shutil, "move", fails_on_b)
+    with pytest.raises(OSError):
+        move_files([a, b], tmp_path / "lib", tmp_path / "m.json")
+    assert len(undo(tmp_path / "m.json")) == 1
+    assert a.read_bytes() == b"a" and b.read_bytes() == b"b"

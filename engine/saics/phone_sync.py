@@ -88,6 +88,9 @@ def sync(folder: Path, device_path: str = "/sdcard/Music/songs", run=subprocess.
         return res
     state_p = s / STATE
     state = json.loads(state_p.read_text("utf-8")) if state_p.exists() else {}
+    if state and adb("shell", "ls", f'"{dev}/library.json"').returncode != 0:
+        log("this phone has no analysis yet: sending all of it")  # a new phone, or an emptied one
+        state = {}
     push, delete = plan_sync(s, state)
     total = len([p for p in s.rglob("*") if p.is_file() and _wanted(p.relative_to(s).as_posix())])
     res["unchanged"] = total - len(push)

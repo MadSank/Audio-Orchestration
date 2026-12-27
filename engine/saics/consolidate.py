@@ -41,13 +41,13 @@ def move_files(sources: list, dest_dir: Path, manifest: Path, note: str = "") ->
         # Again just before moving: when a rename can't, shutil.move copies over what's there.
         if Path(rec["dest"]).exists():
             raise ValueError(f"refusing to move: {rec['dest']} exists")
+        log["moves"].append(rec)
+        _save(manifest, log)  # before the file moves, so a crash never loses the record
         shutil.move(str(src), rec["dest"])
         dest = Path(rec["dest"])
         if dest.stat().st_size != rec["size"] or _sha256(dest) != rec["sha256"]:
             raise RuntimeError(f"verification failed after moving {src}")
-        log["moves"].append(rec)
         records.append(rec)
-        _save(manifest, log)  # after every file, so a crash never loses the record
     return records
 
 
@@ -57,9 +57,14 @@ def undo(manifest: Path) -> list:
     done = []
     for rec in reversed([r for r in log["moves"] if not r.get("undone")]):
         src, dest = Path(rec["source"]), Path(rec["dest"])
+        there = dest.is_file() and _sha256(dest) == rec["sha256"]
+        if not there and src.is_file() and _sha256(src) == rec["sha256"]:
+            rec["undone"] = "never moved"  # recorded, then the move failed: it is still in place
+            _save(manifest, log)
+            continue
         if src.exists():
             raise ValueError(f"refusing to undo: {src} exists again")
-        if not dest.is_file() or _sha256(dest) != rec["sha256"]:
+        if not there:
             raise ValueError(f"refusing to undo: {dest} is missing or changed")
         src.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(dest), str(src))

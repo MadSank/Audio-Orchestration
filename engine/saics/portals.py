@@ -32,6 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from saics import seams
+from saics.io import write_atomic
 from saics.schema import PORTALS_SCHEMA, PortalEdge, PortalGraph, PortalTrack
 from saics.structure import bar_slot_features, standardize
 
@@ -389,7 +390,7 @@ def build_graph(folder: Path, log=print) -> PortalGraph:
 def write_graph(folder: Path, log=print) -> PortalGraph:
     g = build_graph(folder, log=log)
     out = Path(folder).resolve() / ".saics" / "portals.json"
-    out.write_text(g.model_dump_json(by_alias=True), encoding="utf-8")
+    write_atomic(out, g.model_dump_json(by_alias=True))
     log(f"wrote {out} ({out.stat().st_size // 1024} KB)")
     from saics.jukebox import write_index
     from saics.mixwalk import load_walk_graph

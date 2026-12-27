@@ -5,7 +5,9 @@ Files are only ever read. Every decode resamples to a caller-chosen rate, so mix
 """
 
 import json
+import os
 import subprocess
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,6 +29,23 @@ EXPECTED_CODECS = {
 }
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def write_atomic(path: Path, text: str) -> None:
+    """Saves in one step: stopped at any moment, even by a blue screen, the old file is whole."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    with tmp.open("rb+") as f:
+        os.fsync(f.fileno())  # on the disk before it takes the old one's place
+    for attempt in range(8):  # Windows: antivirus/indexer can hold the target for a moment
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 7:
+                raise
+            time.sleep(0.05 * (attempt + 1))
 
 
 @dataclass

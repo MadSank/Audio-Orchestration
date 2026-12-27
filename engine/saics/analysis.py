@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from saics.io import AUDIO_EXTS, decode, probe
+from saics.io import AUDIO_EXTS, decode, probe, write_atomic
 from saics.jumps import MIN_JUMP_BARS, BarInfo, find_jumps, outro_bar
 from saics.schema import (
     SCHEMA,
@@ -444,7 +444,7 @@ def recompute_jumps(folder: Path, only: set | None = None, log=print) -> int:
         d["outro_bar"] = outro_bar(sections, len(d["downbeats"]) - 1)
         d["loopable"] = t["file"] not in not_loopable
         d["schema"] = SCHEMA
-        bpath.write_text(TrackBundle.model_validate(d).dump(), encoding="utf-8")
+        write_atomic(bpath, TrackBundle.model_validate(d).dump())
         done += 1
     log(f"recomputed jumps for {done} tracks")
     return done
@@ -475,7 +475,10 @@ def analyze(folder: Path, triage_report: Path | None = None, workers: int = 3, l
     not_loopable = read_forever_overrides(out_dir)
     feedback = read_jump_feedback(out_dir)
     lib_path = out_dir / "library.json"
-    old = json.loads(lib_path.read_text(encoding="utf-8")) if lib_path.exists() else {}
+    try:
+        old = json.loads(lib_path.read_text(encoding="utf-8")) if lib_path.exists() else {}
+    except ValueError:  # cut off by a crash: the bundles themselves say what is done
+        old = {}
     cache = {t["file"]: t for t in old.get("tracks", [])}
     # Bundles written by a run that was stopped before library.json: reuse them too.
     on_disk = _bundles_by_file(tracks_dir)
@@ -542,10 +545,11 @@ def analyze(folder: Path, triage_report: Path | None = None, workers: int = 3, l
                 log(f"  ! {rel}: {err}")
             else:
                 b = TrackBundle.model_validate_json(js)  # validate on write
-                (tracks_dir / f"{b.track.id}.json").write_text(js, encoding="utf-8")
                 feat_dir = out_dir / "features"
                 feat_dir.mkdir(exist_ok=True)
                 np.savez_compressed(feat_dir / f"{b.track.id}.npz", **feats)
+                # Last: a song counts as done once its bundle is there.
+                write_atomic(tracks_dir / f"{b.track.id}.json", js)
                 entries.append(LibraryTrack(id=b.track.id, file=rel, size=st.st_size,
                                             mtime_ns=st.st_mtime_ns, group=b.group.id,
                                             version=b.group.version,
@@ -563,7 +567,7 @@ def analyze(folder: Path, triage_report: Path | None = None, workers: int = 3, l
         g["tracks"].append({"id": e.id, "version": e.version})
     lib = Library(generated=time.strftime("%Y-%m-%dT%H:%M:%S"), tracks=entries,
                   groups={k: LibraryGroup(**v) for k, v in groups.items()})  # fmt: skip
-    lib_path.write_text(lib.model_dump_json(by_alias=True, indent=1), encoding="utf-8")
+    write_atomic(lib_path, lib.model_dump_json(by_alias=True, indent=1))
     if errors:
         (out_dir / "analyze_errors.csv").write_text(
             "file,error\n" + "".join(f'"{f}","{e}"\n' for f, e in errors), encoding="utf-8"
@@ -579,10 +583,13 @@ def analyze(folder: Path, triage_report: Path | None = None, workers: int = 3, l
 
 
 def _schema_of(path: Path) -> str:
-    """Schema tag of a bundle on disk ('' if missing/unreadable). Reads only the head."""
+    """Schema tag of a bundle on disk ('' if missing or cut off). Reads only the ends."""
     try:
-        with path.open(encoding="utf-8") as f:
-            head = f.read(64)
+        with path.open("rb") as f:
+            head = f.read(64).decode("utf-8", "ignore")
+            f.seek(max(0, path.stat().st_size - 16))
+            if not f.read().rstrip().endswith(b"}"):
+                return ""
         return json.loads(head.split(",")[0] + "}").get("schema", "")
     except (OSError, ValueError):
         return ""
@@ -613,7 +620,7 @@ def _relabel(path: Path, meta: dict) -> None:
     if (b.group.id, b.group.version) != (meta["group"], meta.get("version") or b.group.version):
         b.group = Group(id=meta["group"], version=meta.get("version") or b.group.version,
                         evidence=meta.get("evidence", ""))  # fmt: skip
-        path.write_text(b.dump(), encoding="utf-8")
+        write_atomic(path, b.dump())
 
 
 def _group_names(report) -> dict:

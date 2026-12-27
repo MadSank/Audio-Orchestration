@@ -217,3 +217,35 @@ def test_a_comparison_reanalysis_never_writes_into_the_music_folder(tmp_path):
         reanalyse(tmp_path, [], tmp_path / ".saics" / "compare")
     with pytest.raises(ValueError):
         reanalyse(tmp_path, [], tmp_path)
+
+
+def test_a_song_file_cut_off_by_a_crash_is_not_taken_for_done(tmp_path):
+    from saics.analysis import _schema_of
+
+    p = tmp_path / "a.json"
+    p.write_text(json.dumps({"schema": an.SCHEMA, "track": {"file": "a.mp3"}}), encoding="utf-8")
+    assert _schema_of(p) == an.SCHEMA
+    whole = p.read_bytes()
+    p.write_bytes(whole[: len(whole) - 5])
+    assert _schema_of(p) == ""
+    p.write_bytes(whole[:-5] + bytes(5))  # what a blue screen leaves: the length, filled with zeros
+    assert _schema_of(p) == ""
+
+
+def test_a_save_that_is_cut_off_leaves_the_file_as_it_was(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from saics.io import write_atomic
+
+    p = tmp_path / "library.json"
+    write_atomic(p, "whole")
+    real = Path.write_text
+
+    def dies(self, text, *a, **kw):
+        real(self, text[:2], *a, **kw)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m, pytest.raises(KeyboardInterrupt):
+        m.setattr(Path, "write_text", dies)
+        write_atomic(p, "newer")
+    assert p.read_text("utf-8") == "whole"

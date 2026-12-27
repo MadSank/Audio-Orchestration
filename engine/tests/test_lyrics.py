@@ -341,7 +341,9 @@ def test_retime_versions_skips_poor_alignment(tmp_path):
 
 
 def test_write_atomic_retries_a_briefly_locked_file(tmp_path, monkeypatch):
-    real, calls = L.os.replace, []
+    import os
+
+    real, calls = os.replace, []
 
     def flaky(a, b):
         calls.append(1)
@@ -349,7 +351,7 @@ def test_write_atomic_retries_a_briefly_locked_file(tmp_path, monkeypatch):
             raise PermissionError(5, "Access is denied")
         real(a, b)
 
-    monkeypatch.setattr(L.os, "replace", flaky)
+    monkeypatch.setattr(os, "replace", flaky)
     monkeypatch.setattr(L.time, "sleep", lambda s: None)
     L._write_atomic(tmp_path / "x.json", "{}")
     assert (tmp_path / "x.json").read_text() == "{}" and len(calls) == 3

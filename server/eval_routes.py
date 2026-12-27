@@ -7,12 +7,15 @@
 
 import json
 import random
+import threading
 import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+
+from saics.io import write_atomic
 
 EVAL_DIR = Path(__file__).resolve().parents[1] / "eval"
 ROUNDS = {"1": EVAL_DIR / "clips", "2": EVAL_DIR / "round2", "2b": EVAL_DIR / "round2b",
@@ -76,20 +79,27 @@ def _all_clips() -> dict:
     return out
 
 
+_saving = threading.Lock()  # requests run side by side: one must not write over another's rating
+
+
 def _append(name: str, rec: dict) -> None:
+    """Adds one answer to the day's file. The whole day is never at risk: the new file is on the
+    disk before it takes the old one's place."""
     out = EVAL_DIR / "results" / name
-    out.parent.mkdir(parents=True, exist_ok=True)
-    data = json.loads(out.read_text("utf-8")) if out.exists() else {"ratings": []}
-    data["ratings"].append({**rec, "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-    out.write_text(json.dumps(data, indent=1), "utf-8")
+    with _saving:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        data = json.loads(out.read_text("utf-8")) if out.exists() else {"ratings": []}
+        data["ratings"].append({**rec, "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+        write_atomic(out, json.dumps(data, indent=1))
 
 
 def _rated(prefix: str, key: str, rater: str) -> set:
     done = set()
-    for p in (EVAL_DIR / "results").glob(f"{prefix}*.json"):
-        for r in json.loads(p.read_text("utf-8")).get("ratings", []):
-            if r.get("rater") == rater and key in r:
-                done.add(r[key])
+    with _saving:  # Windows won't replace a file while it is being read
+        for p in (EVAL_DIR / "results").glob(f"{prefix}*.json"):
+            for r in json.loads(p.read_text("utf-8")).get("ratings", []):
+                if r.get("rater") == rater and key in r:
+                    done.add(r[key])
     return done
 
 

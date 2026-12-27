@@ -129,3 +129,18 @@ def test_adb_output_read_as_utf8(tmp_path):
 
     P.sync(_saics(tmp_path), run=Rec(), dry_run=True, log=lambda *a: None)
     assert seen and all(k.get("encoding") == "utf-8" and k.get("errors") == "replace" for k in seen)
+
+
+def test_a_new_or_emptied_phone_gets_everything(tmp_path):
+    folder = _saics(tmp_path)
+    assert P.sync(folder, run=FakeAdb(), log=lambda *a: None)["pushed"] == 6
+    assert P.sync(folder, run=FakeAdb(), log=lambda *a: None)["pushed"] == 0
+
+    class Empty(FakeAdb):  # the music folder is there, `.saics` isn't
+        def __call__(self, cmd, **kw):
+            r = super().__call__(cmd, **kw)
+            if cmd[1:3] == ["shell", "ls"] and ".saics" in cmd[3]:
+                r.returncode = 1
+            return r
+
+    assert P.sync(folder, run=Empty(), log=lambda *a: None)["pushed"] == 6

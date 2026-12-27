@@ -52,3 +52,28 @@ def test_session_flow(fake):
     assert c.post("/eval/ab", json=tie).status_code == 200
     plan = c.get("/eval/session/plan").json()
     assert [i["done"] for i in plan["items"]] == [True, True]
+
+
+def test_a_stop_in_the_middle_of_a_save_keeps_the_ratings(fake, tmp_path, monkeypatch):
+    er._append("2026-01-01.json", {"clip_id": "a", "rating": 4})
+    real = Path.write_text
+
+    def dies(self, text, *a, **kw):  # half the file reaches the disk
+        real(self, text[: len(text) // 2], *a, **kw)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m, pytest.raises(KeyboardInterrupt):
+        m.setattr(Path, "write_text", dies)
+        er._append("2026-01-01.json", {"clip_id": "b", "rating": 5})
+    er._append("2026-01-01.json", {"clip_id": "c", "rating": 3})
+    got = json.loads((tmp_path / "results" / "2026-01-01.json").read_text("utf-8"))["ratings"]
+    assert [r["clip_id"] for r in got] == ["a", "c"]
+
+
+def test_ratings_sent_together_are_all_kept(fake, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda i: er._append("2026-01-02.json", {"clip_id": str(i)}), range(40)))
+    got = json.loads((tmp_path / "results" / "2026-01-02.json").read_text("utf-8"))["ratings"]
+    assert len(got) == 40

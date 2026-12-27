@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import csv
 import json
-import os
 import re
 import time
 import unicodedata
@@ -21,6 +20,7 @@ from pathlib import Path, PurePath
 import numpy as np
 
 from saics.groups import MASHUP, TOKEN, VERSION_MARKERS, clean_stem, parse_name
+from saics.io import write_atomic as _write_atomic
 
 STAMP = re.compile(r"\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]")
 # Like groups.FILLER but never eats title words ("song", "from ...", "but ..."): it builds a search
@@ -256,19 +256,6 @@ class Lrclib:
     def get(self, record_id: int) -> dict | None:
         out = self._get(f"/api/get/{int(record_id)}")
         return out if isinstance(out, dict) else None
-
-
-def _write_atomic(path: Path, text: str) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    for attempt in range(8):  # Windows: antivirus/indexer can hold the target for a moment
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError:
-            if attempt == 7:
-                raise
-            time.sleep(0.05 * (attempt + 1))
 
 
 def read_overrides(path: Path) -> dict[str, int | str]:
