@@ -227,7 +227,7 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   /** A planner message with each track id swapped for the song's name (the screen shows it). */
   private fun readable(msg: String): String =
-    Regex("[0-9a-f]{16,}").replace(msg) { m -> byTrack[m.value]?.title ?: "A song" }
+    Regex("phone-[0-9a-f]+|[0-9a-f]{16,}").replace(msg) { m -> byTrack[m.value]?.title ?: "A song" }
 
   private inline fun <T> named(block: () -> T): T =
     try { block() } catch (e: IllegalArgumentException) { throw IllegalArgumentException(readable(e.message ?: "Can't plan that"), e) }

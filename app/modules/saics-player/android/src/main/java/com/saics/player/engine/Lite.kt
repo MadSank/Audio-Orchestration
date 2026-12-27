@@ -638,7 +638,7 @@ object Lite {
     return nBars
   }
 
-  class Result(val beats: DoubleArray, val downbeats: IntArray, val sections: List<Bundle.Section>, val jumps: List<Bundle.Jump>, val outroBar: Int)
+  class Result(val beats: DoubleArray, val downbeats: IntArray, val sections: List<Bundle.Section>, val jumps: List<Bundle.Jump>, val outroBar: Int, val walk: Portals.Walk? = null)
 
   /** Bundle fields from audio and a beat list (lite.analyse). */
   fun analyse(y22: FloatArray, duration: Double, beats: DoubleArray, rawDown: IntArray): Result {
@@ -671,7 +671,26 @@ object Lite {
     val energy = DoubleArray(n) { (barRms[it] / (ref + 1e-9)).coerceIn(0.0, 1.0) }
     val barT = DoubleArray(n + 1) { i -> if (i < downbeats.size) beats[downbeats[i]] else duration }
     val jumps = findJumps(bars, ssm, sections, downbeats, barT, energy, f.chroma, duration)
-    return Result(beats, downbeats, sections, jumps, outroBar(sections, n))
+    return Result(beats, downbeats, sections, jumps, outroBar(sections, n), walk(beats, downbeats, f.chroma, bars, energy, barT, sections))
+  }
+
+  /** What portals to other songs compare (portals.load_song). */
+  private fun walk(
+    beats: DoubleArray, downbeats: IntArray, chroma: Array<DoubleArray>, bars: Array<DoubleArray>, energy: DoubleArray,
+    barT: DoubleArray, sections: List<Bundle.Section>,
+  ): Portals.Walk {
+    val barChroma = Array(bars.size) { i ->
+      val c = DoubleArray(12)
+      for (t in downbeats[i] until downbeats[i + 1]) for (k in 0 until 12) c[k] += chroma[t][k]
+      val norm = sqrt(c.sumOf { it * it }) + 1e-9
+      FloatArray(12) { (c[it] / norm).toFloat() }
+    }
+    val gaps = (1 until downbeats.size).map { downbeats[it] - downbeats[it - 1] }.sorted()
+    val (bpm, stable) = Portals.tempo(beats)
+    return Portals.Walk(
+      bpm, Portals.camelot(chroma), gaps.getOrElse(gaps.size / 2) { 4 }, stable, barT,
+      Array(bars.size) { i -> FloatArray(bars[i].size) { bars[i][it].toFloat() } }, barChroma, energy, sections,
+    )
   }
 
   /** As a `saics.analysis/9` bundle, with only the fields [Bundle.parse] reads. */

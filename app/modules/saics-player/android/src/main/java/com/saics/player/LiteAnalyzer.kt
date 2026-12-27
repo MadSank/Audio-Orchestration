@@ -17,11 +17,13 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.MediaStore
+import com.saics.player.engine.Bundle
 import com.saics.player.engine.Decoder
 import com.saics.player.engine.ENGINE_RATE
 import com.saics.player.engine.Lite
 import com.saics.player.engine.LiteIndex
 import com.saics.player.engine.LiteRoom
+import com.saics.player.engine.Portals
 import com.saics.player.engine.save
 import org.json.JSONObject
 import java.io.File
@@ -34,7 +36,7 @@ import java.nio.ByteOrder
  * keeps its bundles in the app's own storage: the audio and `.saics/` are never touched. A song
  * that later arrives with a laptop bundle uses that one instead.
  */
-class LiteAnalyzer(private val context: Context, private val onChanged: () -> Unit) {
+class LiteAnalyzer(private val context: Context, private val onPortals: () -> Unit, private val onChanged: () -> Unit) {
   private val dir = File(context.filesDir, "lite").apply { mkdirs() }
   private val main = Handler(Looper.getMainLooper())
   private val thread = HandlerThread("saics-lite", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
@@ -145,7 +147,49 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         work.post { analyse(t, name) }
       }
     }
+    mine = merged.filter { it.trackId.startsWith(ID) }.associate { it.trackId to it.path }
+    // Behind the songs waiting, so once they are all read; and now and then on the way in a big folder.
+    val build = Runnable { buildPortals() }
+    if (mine.size >= built + PORTALS_EVERY) work.postAtFrontOfQueue(build) else work.post(build)
     return merged
+  }
+
+  // ── portals between the songs read here ────────────────────────────────────
+
+  @Volatile private var mine: Map<String, String> = emptyMap() // track id -> path
+  @Volatile private var built = 0 // how many songs the last portals were for
+  private val portalsFile = File(dir, "portals.json")
+  private val jukeboxFile = File(dir, "jukebox.json")
+  private val madeOf = File(dir, "portals.songs") // the songs they were made of
+
+  /** The portals and Jukebox index made here, or null. The PC's come first: see PlaybackService.usePortals. */
+  fun portals(): Uri? = portalsFile.takeIf { it.exists() }?.let { Uri.fromFile(it) }
+  fun jukeboxIndex(): Uri? = jukeboxFile.takeIf { it.exists() }?.let { Uri.fromFile(it) }
+
+  /** On the reading thread. Skipped when the songs are the ones it was last made of. */
+  private fun buildPortals() {
+    val songs = mine
+    built = songs.size
+    val key = songs.keys.sorted().joinToString("\n")
+    if (songs.isEmpty() || (portalsFile.exists() && runCatching { madeOf.readText() }.getOrNull() == key)) return
+    try {
+      val t0 = SystemClock.elapsedRealtime()
+      val ready = songs.mapNotNull { (id, path) ->
+        val walk = runCatching { Portals.Walk.parse(File(dir, "$id.walk").readBytes()) }.getOrNull() ?: return@mapNotNull null
+        val bundle = runCatching { Bundle.parse(File(dir, "$id.json").readText()) }.getOrNull() ?: return@mapNotNull null
+        Portals.Song(id, path, walk) to bundle
+      }
+      val list = ready.map { it.first }
+      jukeboxFile.save(Portals.jukebox(list, ready.map { it.second.jumps }, ready.map { it.second.outroBar }))
+      portalsFile.save(Portals.graph(list))
+      madeOf.save(key)
+      log("portals between ${list.size} songs in ${(SystemClock.elapsedRealtime() - t0) / 1000.0} s")
+      main.post(onPortals)
+    } catch (e: Exception) {
+      log("portals failed: $e")
+    } catch (e: OutOfMemoryError) {
+      log("portals: out of memory; tries again when the songs change")
+    }
   }
 
   private fun analyse(t: Track, name: String) {
@@ -214,7 +258,8 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         val (beats, raw) = Lite.beatsFromLogits(bl, dl)
         val result = Lite.analyse(y22, duration, beats, raw)
         val lufs = Lite.integratedLufs(frames, { pcm.left(it) }, { pcm.right(it) })
-        val id = "phone-" + Integer.toHexString(name.hashCode())
+        val id = ID + Integer.toHexString(name.hashCode())
+        result.walk?.let { File(dir, "$id.walk").save(it.toBytes()) }
         File(dir, "$id.json").save(Lite.toJson(result, lufs, duration))
         val bpm = JSONObject(Lite.toJson(result, lufs, duration)).getJSONObject("tempo").getDouble("bpm")
         index.put(name, JSONObject().put("bundle", "$id.json").put("id", id).put("gain_db", -14.0 - lufs).put("bpm", bpm))
@@ -274,6 +319,8 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
   }
 
   companion object {
+    private const val ID = "phone-"
+    private const val PORTALS_EVERY = 25 // songs read before the portals are made again
     private const val MEDIA_URI = "content://media/"
     private const val MODEL = "beat_small.onnx"
     private const val MODEL_THREADS = 2
