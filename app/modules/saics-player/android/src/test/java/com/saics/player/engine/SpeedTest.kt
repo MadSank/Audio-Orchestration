@@ -57,4 +57,33 @@ class SpeedTest {
     assertEquals(null, Speed.ofRing("sound:99"))
     assertEquals("Normal has no ring: the file's own ring is it", null, Speed.ofRing("sound:0"))
   }
+
+  @Test fun aFileAlreadySlowedIsNotSlowedAgain() {
+    for (v in listOf("slowed", "slowed+reverb", "slowed+reverb+lyrics", "Slowed+Reverb")) for (c in listOf("Slowed", "Slowed + reverb", "Lo-fi")) {
+      assertEquals("$c on $v", 1f, Speed.rateFor(at(c), 140.0, v), 0f)
+    }
+    for (v in listOf("nightcore", "sped up", "reverb+sped up")) for (c in listOf("Sped up", "Nightcore")) {
+      assertEquals("$c on $v", 1f, Speed.rateFor(at(c), 90.0, v), 0f)
+    }
+    assertEquals("the other way still works", Speed.rateFor(1, 140.0), Speed.rateFor(1, 140.0, "nightcore"), 0f)
+    assertEquals(Speed.rateFor(1, 140.0), Speed.rateFor(1, 140.0, "original"), 0f)
+  }
+
+  @Test fun aFileThatHasTheSoundDoesNotGetItTwice() {
+    for ((c, v) in listOf("Slowed + reverb" to "slowed+reverb", "Bass boost" to "bass boosted+remix", "8D" to "8d+cover", "Lo-fi" to "slowed+reverb+lofi")) {
+      assertEquals("$c on $v", -1, Speed.soundFor(at(c), v))
+      assertEquals("$c on a plain file", Speed.ALL[at(c)].sound, Speed.soundFor(at(c), "original"))
+    }
+    assertEquals("slowed but dry: the reverb is still added", 0, Speed.soundFor(at("Slowed + reverb"), "slowed"))
+    assertEquals(-1, Speed.soundFor(0, "original"))
+  }
+
+  @Test fun nextThreeTimesGoesHomeOnceASoundHasSettled() {
+    assertEquals("still looking: on to the next", 6, Speed.step(5, 3_000))
+    assertEquals("settled: back to Normal", 0, Speed.step(5, 10_000))
+    assertEquals("from Normal it always steps on", 1, Speed.step(0, 60_000))
+    assertEquals("past the last one", 0, Speed.step(Speed.ALL.size - 1, 1_000))
+  }
+
+  private fun at(name: String) = Speed.ALL.indexOfFirst { it.name == name }
 }

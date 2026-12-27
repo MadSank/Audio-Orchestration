@@ -66,12 +66,13 @@ class KWeight(sr: Double) {
 
 /**
  * Keeps a sound as loud as the song it is made from (hard rule 10). One gain per sound won't do: Bass boost
- * adds 0 to 7 dB depending on the song. It starts at [startDb], the average over the library, and follows
- * the song's own difference, quickly at first and then over [SLOW_S] seconds, too slow to hear as pumping.
+ * adds 0 to 7 dB depending on the song. So each song's own gain is measured before it plays ([SoundGain]) and
+ * taken up at the seam ([song]); from there it follows the music over [SLOW_S] seconds. [averageDb], the
+ * average over the library, stands in for a song not measured yet.
  */
-class Level(private val sr: Double, startDb: Double) {
+class Level(private val sr: Double, private val averageDb: Double) {
   private val ears = Array(4) { KWeight(sr) }
-  private val start = 10.0.pow(startDb / 20)
+  private var start = 10.0.pow(averageDb / 20)
   private var song = 0.0
   private var made = 0.0
   private var heard = 0.0 // frames of music so far
@@ -95,7 +96,7 @@ class Level(private val sr: Double, startDb: Double) {
     if (++tick >= 64) {
       tick = 0
       if (made > 0 && song > 0) {
-        val sure = min(1.0, heard / (SURE_S * sr)) // the first moments say little
+        val sure = min(1.0, heard / (SLOW_S * sr)) // the first moments say little
         target = start * (sqrt(song / made) / start).pow(sure).coerceIn(1 / FAR, FAR)
       }
     }
@@ -103,21 +104,32 @@ class Level(private val sr: Double, startDb: Double) {
     return now
   }
 
-  fun reset() {
-    for (f in ears) f.reset()
+  /** Another song begins: nothing heard of the last one counts. [db]: its measured gain, NaN if not known. */
+  fun song(db: Float) {
     song = 0.0
     made = 0.0
     heard = 0.0
-    target = start
-    now = start
     tick = 0
+    know(db)
+  }
+
+  /** The playing song's gain is known now. */
+  fun know(db: Float) {
+    start = 10.0.pow((if (db.isNaN()) averageDb else db.toDouble()) / 20)
+    if (heard == 0.0) target = start
+  }
+
+  /** From nothing: the sound is only now switched on. */
+  fun reset(db: Float = Float.NaN) {
+    for (f in ears) f.reset()
+    song(db)
+    now = start
   }
 
   private companion object {
-    const val SLOW_S = 4.0
-    const val SURE_S = 0.12
+    const val SLOW_S = 0.4
     const val QUIET = 1e-7
-    const val FAR = 2.0 // at most 6 dB from the average: a passage a sound all but removes stays quiet
+    const val FAR = 2.0 // at most 6 dB from the song's own: a passage a sound all but removes stays quiet
   }
 }
 

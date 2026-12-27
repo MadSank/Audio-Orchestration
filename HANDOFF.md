@@ -203,7 +203,8 @@ needs are repeated below. Last updated 2026-12-25.
    it in line is open.
    Since 2026-12-27 seven more sounds follow them (`Sounds.kt`, listed in `Speed.ALL`): Slowed + reverb, Bass boost,
    8D, Lo-fi, Underwater (all matching `versions.py`, `SoundsTest`), Concert hall and Old radio. Every song has them
-   as rings on the Versions record; on the helmet they are Next x3. Each keeps itself as loud as the song (`Level`).
+   as rings on the Versions record; on the helmet they are Next x3 (after 10 s on one: back to Normal). Each song's gain is
+   measured before it plays (`SoundGain`, `Level`); a file already slowed, sped up or with the sound doesn't get it twice.
    The website doesn't have them yet. Changing the singer's voice was tried and dropped by the owner (2026-12-27): don't re-offer.
 
 ### Open threads

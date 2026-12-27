@@ -97,6 +97,8 @@ class Renderer(val slots: Array<Slot>) {
   private val soundLevel = Array(sounds.size) { i -> Level(ENGINE_RATE.toDouble(), Speed.ALL.first { it.sound == i }.levelDb) }
   private val soundWet = FloatArray(sounds.size) // how much of each is heard; what's left of 1 is the song
   private var soundsHeard = false
+  private var levelFor: Pcm? = null // the song the levels are set for, and what was known of it
+  private var levelDb: FloatArray? = null
   private val vinylL = Vinyl(ENGINE_RATE.toDouble(), 0x5A1C5L)
   private val vinylR = Vinyl(ENGINE_RATE.toDouble(), 0x7E57L)
 
@@ -135,6 +137,13 @@ class Renderer(val slots: Array<Slot>) {
       }
       // The sound: 200 ms from the song to it, back, or from one to another (each keeps its own share).
       if (soundsHeard || soundNow >= 0) {
+        val song = if (cur >= 0) slots[cur].pcm else null
+        val db = song?.soundDb
+        if (db != null && (song !== levelFor || db !== levelDb)) { // another song, or it has just been measured
+          for (k in sounds.indices) if (song !== levelFor) soundLevel[k].song(db[k]) else soundLevel[k].know(db[k])
+          levelFor = song
+          levelDb = db
+        }
         var dry = 1f
         var wl = 0f
         var wr = 0f
@@ -146,7 +155,7 @@ class Renderer(val slots: Array<Slot>) {
             if (had > 0f) {
               soundWet[k] = 0f
               sounds[k].reset()
-              soundLevel[k].reset()
+              soundLevel[k].reset(db?.get(k) ?: Float.NaN)
             }
             continue
           }

@@ -337,7 +337,7 @@ class PlaybackService : MediaLibraryService() {
       HelmetMap.Action.STATION -> cycleStation()
       HelmetMap.Action.NEXT -> next(hardCut = false)
       HelmetMap.Action.CUT -> next(hardCut = true)
-      HelmetMap.Action.SPEED -> cycleSpeed()
+      HelmetMap.Action.SPEED -> stepSound()
       HelmetMap.Action.PREVIOUS -> previous()
       HelmetMap.Action.FOREVER -> toggleForever()
       HelmetMap.Action.SHUFFLE -> if (station == JUKEBOX) jukeboxFromTop(undo = false) else toggleShuffle()
@@ -754,16 +754,21 @@ class PlaybackService : MediaLibraryService() {
   /** Speed and the sounds: one of Speed.ALL (Normal, Slowed, ... Old radio) for every song from now on. Not saved: a ride starts at Normal. */
   var speedIndex = 0
     private set
+  private var speedSince = 0L
 
   fun setSpeed(i: Int) {
     if (i !in Speed.ALL.indices) return
     speedIndex = i
+    speedSince = SystemClock.elapsedRealtime()
     player.engine.speedChoice = i // the engine sets each song's rate from its tempo
     feedback.confirm("step", Speed.ALL[i].name)
     emitState()
   }
 
   fun cycleSpeed() = setSpeed(Speed.next(speedIndex))
+
+  /** Next x3: with the screen off, ten more triple presses to get back to Normal would be too many. */
+  private fun stepSound() = setSpeed(Speed.step(speedIndex, SystemClock.elapsedRealtime() - speedSince))
 
 
   /** Shuffle on: the two-stage shuffle and the portal walk. Off: library order, each song whole. */

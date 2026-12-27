@@ -31,6 +31,14 @@ class Pcm(val capacity: Int, private val expected: Int = capacity) {
   @Volatile var error: String? = null // why it failed, for the log
   @Volatile var cancelled = false
 
+  /** The gain (dB) that makes each [Sound] as loud as this song ([SoundGain]); NaN until measured. */
+  @Volatile var soundDb: FloatArray = UNKNOWN
+    private set
+
+  fun keepSoundDb(sound: Int, db: Float) {
+    soundDb = soundDb.copyOf().also { it[sound] = db }
+  }
+
   fun left(frame: Int): Float = buf.get(frame * 2) * SCALE
   fun right(frame: Int): Float = buf.get(frame * 2 + 1) * SCALE
 
@@ -49,6 +57,7 @@ class Pcm(val capacity: Int, private val expected: Int = capacity) {
 
   companion object {
     private const val SCALE = 1f / 32768f
+    private val UNKNOWN = FloatArray(Speed.ALL.count { it.sound >= 0 }) { Float.NaN }
 
     /**
      * The longest song that plays. Twenty minutes is about 215 MB; with the next songs and the reading

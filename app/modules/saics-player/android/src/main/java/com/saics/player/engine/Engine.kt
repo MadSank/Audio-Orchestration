@@ -46,6 +46,7 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   /** [full]: the analysis as read; [bundle]: the same without the jumps the listener stopped. */
   private class Loaded(val song: Song, val pcm: Pcm, val bundle: Bundle?, val full: Bundle?) {
+    var asked = 0 // the sounds being or already measured, one bit each
     var barFrames: IntArray? = null // bar starts (frames); last entry = end of audio
     private var provisional = true
     var walk: ForeverWalk? = null
@@ -91,6 +92,10 @@ class Engine(private val context: Context, private val listener: Listener) {
   // One thread per song being decoded, so a requested version never waits behind a preload.
   private val decoder = Executors.newCachedThreadPool {
     Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); it.run() }, "saics-decode")
+  }
+  // One at a time: [SoundGain] is pure sums, and the songs it measures are not playing yet, bar one.
+  private val measurer = Executors.newSingleThreadExecutor {
+    Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); it.run() }, "saics-measure")
   }
   @Volatile private var running = true
   // The Jukebox's beam search takes seconds on a big library: never on the scheduler or main thread.
@@ -634,6 +639,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     LockSupport.unpark(audioThread)
     schedThread.interrupt()
     decoder.shutdownNow()
+    measurer.shutdownNow()
     loaded.forEach { it?.pcm?.cancelled = true }
   }
 
@@ -749,9 +755,10 @@ class Engine(private val context: Context, private val listener: Listener) {
     if (cur.song.id != rateTrack || speedChoice != rateChoice) { // Speed is set per song, from its tempo
       rateTrack = cur.song.id
       rateChoice = speedChoice
-      setRate(Speed.rateFor(rateChoice, cur.bundle?.bpm ?: 0.0))
-      renderer.sound = Speed.ALL[rateChoice].sound
+      setRate(Speed.rateFor(rateChoice, cur.bundle?.bpm ?: 0.0, cur.song.version))
+      renderer.sound = Speed.soundFor(rateChoice, cur.song.version)
     }
+    if (rateChoice != 0) for (l in loaded) if (l != null) measureSound(l)
     if (endingDone && (cs != endingSlot || renderer.frame >= cur.pcm.frames - ENGINE_RATE / 20)) {
       val done = cs == endingSlot
       if (done) { // stop at once (the service pauses too); Play then goes on to what follows, as at any song end
@@ -1214,6 +1221,18 @@ class Engine(private val context: Context, private val listener: Listener) {
     if (l != null) initWalk(l)
   }
 
+  /** The chosen sound's gain on a loaded song, once per sound and off this thread ([SoundGain]). */
+  private fun measureSound(l: Loaded) {
+    val k = Speed.soundFor(rateChoice, l.song.version)
+    if (k < 0 || !l.pcm.complete || l.asked and (1 shl k) != 0) return
+    l.asked = l.asked or (1 shl k)
+    val rate = Speed.rateFor(rateChoice, l.bundle?.bpm ?: 0.0, l.song.version).toDouble()
+    val gain = gainOf(l.song)
+    measurer.execute { SoundGain.measure(l.pcm, gain, k, rate).let { if (!it.isNaN()) l.pcm.keepSoundDb(k, it) } }
+  }
+
+  private fun gainOf(song: Song) = Math.pow(10.0, song.gainDb.coerceIn(-30.0, MAX_BOOST_DB) / 20).toFloat()
+
   private fun slotOf(s: Song): Int? = loaded.indexOfFirst { it?.song?.id == s.id }.takeIf { it >= 0 }
 
   private fun ready(s: Int): Boolean {
@@ -1242,7 +1261,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     val bundle = song.bundleUri?.let { readText(it) }?.let { Bundle.parse(it) }
     loaded[free] = Loaded(song, pcm, bundle?.let { jumpBans.filter(song.id, it) }, bundle)
     slots[free].pcm = pcm
-    slots[free].gain = Math.pow(10.0, song.gainDb.coerceIn(-30.0, MAX_BOOST_DB) / 20).toFloat()
+    slots[free].gain = gainOf(song)
     decoder.execute(job)
     return free
   }
