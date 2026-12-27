@@ -58,3 +58,10 @@ export function mainVersion<V extends { version: string; id: string }>(g: { vers
  *  always be planned again: after a refused plan too, and with nothing pinned. */
 export const canStart = (s: { playing: boolean; error: string | null; asked: number }): boolean =>
   s.playing || (!s.error && s.asked > 0);
+
+/** The pins (slot, file) the plan's rows don't show: refused ones, and during a ride those waiting for Re-plan. Slots up
+ *  to `after` have played (app/src/slots.ts has the same). */
+export const unshownPins = (
+  pins: Map<number, string>, rows: { slot: number; track: string; pinned: boolean }[], idOf: (file: string) => string | undefined, after: number,
+): [number, string][] =>
+  [...pins].filter(([slot, file]) => slot > after && !rows.some((r) => r.pinned && r.slot === slot && r.track === idOf(file)));

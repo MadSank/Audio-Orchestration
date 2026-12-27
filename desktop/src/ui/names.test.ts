@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { canStart, mainVersion, matchesSearch, speedLabel } from "./names";
+import { canStart, mainVersion, matchesSearch, speedLabel, unshownPins } from "./names";
 
 const group = {
   name: "Silvr Kidd - Breeze",
@@ -48,4 +48,15 @@ test("Re-plan stays on during a ride, after a refused plan and with nothing pinn
   expect(canStart({ playing: false, error: null, asked: 1 })).toBe(true);
   expect(canStart({ playing: false, error: null, asked: 0 })).toBe(false);
   expect(canStart({ playing: false, error: "Slot 3 is taken", asked: 1 })).toBe(false);
+});
+
+test("the plan's pins that its rows don't show are listed, so a refused or waiting one can be taken off", () => {
+  const ids: Record<string, string> = { a: "1", b: "2", c: "3" };
+  const idOf = (f: string) => ids[f];
+  const rows = [{ slot: 1, track: "1", pinned: true }, { slot: 2, track: "9", pinned: false }, { slot: 3, track: "2", pinned: true }];
+  const pins = new Map([[1, "a"], [3, "b"], [5, "c"]]);
+  expect(unshownPins(pins, rows, idOf, 0)).toEqual([[5, "c"]]);
+  expect(unshownPins(pins, [], idOf, 0)).toEqual([[1, "a"], [3, "b"], [5, "c"]]); // refused from the start
+  expect(unshownPins(pins, [], idOf, 3)).toEqual([[5, "c"]]); // slots already played don't count
+  expect(unshownPins(new Map([[4, "gone"]]), rows, idOf, 0)).toEqual([[4, "gone"]]); // its file left the folder
 });
