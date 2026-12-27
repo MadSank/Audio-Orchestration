@@ -90,8 +90,12 @@ export function App() {
       online: lookUp ? (file, s) => lookLyrics(file, s, (url, headers) => fetch(url, { headers })) : null,
       first: () => player.currentFile,
       stopped: () => run.current !== me,
-      onSong: () => {
+      onSong: (e) => {
         setProgress(local.progress());
+        if (e.lyrics) {
+          forgetLyrics(e.id); // it may be the one playing, looked at before its lyrics were found
+          setLyricsVersion((v) => v + 1);
+        }
         if (++sinceRefresh >= 12) void refresh(); // new portals between songs
       },
     });

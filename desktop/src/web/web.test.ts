@@ -54,6 +54,18 @@ describe("a plain folder analysed in the browser", () => {
     expect(local.progress()).toEqual({ done: 0, total: 2 });
   });
 
+  it("works for this visit when the browser won't store anything (full, or a private window)", async () => {
+    const no = async () => { throw new DOMException("full", "QuotaExceededError"); };
+    const store = { all: no, get: no, put: no } as unknown as MemoryStore;
+    const local = new LocalSource(folder({ "a.mp3": 10, "b.mp3": 20 }), store);
+    await local.scan();
+    await runQueue({
+      local, store, online: null, onSong: () => {},
+      analyse: async (bytes): Promise<AnalyseResult> => ({ ok: true, bundle: BUNDLE(96), bpm: 120, jumps: 1, walk: walk(bytes.byteLength) }),
+    });
+    expect(local.progress()).toEqual({ done: 2, total: 2 });
+  });
+
   it("answers .saics/ from the store once a song is analysed, and builds portals and the Jukebox index", async () => {
     const store = new MemoryStore();
     const local = new LocalSource(folder({ "a.mp3": 10, "b.mp3": 20 }), store);
