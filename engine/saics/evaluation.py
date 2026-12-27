@@ -11,6 +11,8 @@ Clip files get random ids; the variant is stored only in the manifest, so rating
 eval page are blind. `saics eval report` joins ratings (eval/results/*.json) with metrics.
 """
 
+import csv
+import io
 import json
 import secrets
 import sys
@@ -21,7 +23,7 @@ import numpy as np
 import soundfile as sf
 
 from saics import seams
-from saics.io import decode
+from saics.io import decode, write_atomic
 from saics.render import portal_join, render_segments
 
 OUT_SR = 44100
@@ -581,8 +583,6 @@ def report_full(full_dir: Path, results_dir: Path) -> str:
 def write_jump_feedback(folder: Path, eval_dir: Path, rater: str = "owner", log=print) -> int:
     """Seam ratings from round 2 onward (15 s context, real jumps) ->
     `<folder>/.saics/jump_feedback.csv` (5 -> keep, <= 2 -> ban)."""
-    import csv as _csv
-
     man = {}
     for sub in ("round2", "round2b", "round4", "round7", "round9", "round10", "round11"):
         p = Path(eval_dir) / sub / "manifest.json"
@@ -599,13 +599,19 @@ def write_jump_feedback(folder: Path, eval_dir: Path, rater: str = "owner", log=
         if action:
             rv = c["reveal"]
             rows.append([action, c["song"], rv["from_s"], rv["to_s"], rv["label"], r["rating"]])
-    out = Path(folder) / ".saics" / "jump_feedback.csv"
-    with out.open("w", encoding="utf-8", newline="") as f:
-        f.write(
-            "# action,file,from_s,to_s,label,rating (saics eval feedback; keep=always, ban=never)\n"
-        )
-        _csv.writer(f).writerows(rows)
-    log(f"{len(rows)} jump feedback rows -> {out}")
+    head = "# action,file,from_s,to_s,label,rating (saics eval feedback; keep=always, ban=never)"
+    return _write_verdicts(Path(folder) / ".saics" / "jump_feedback.csv", head, rows, log)
+
+
+def _write_verdicts(out: Path, head: str, rows: list, log) -> int:
+    """The verdicts in one step. None found (another folder, ratings moved): the list stays."""
+    if not rows and out.exists():
+        log(f"no ratings found (run it from the project's folder?): {out.name} left as it was")
+        return 0
+    f = io.StringIO()
+    csv.writer(f, lineterminator="\n").writerows(rows)
+    write_atomic(out, f"{head}\n{f.getvalue()}")
+    log(f"{len(rows)} {out.stem.replace('_', ' ')} rows -> {out}")
     return len(rows)
 
 
@@ -1001,8 +1007,6 @@ def report_round3b(eval_dir: Path, rater: str = "owner") -> str:
 
 def write_portal_feedback(folder: Path, eval_dir: Path, rater: str = "owner", log=print) -> int:
     """Round 3 ratings -> `.saics/portal_feedback.csv` (5 -> keep, <= 2 -> ban)."""
-    import csv as _csv
-
     p = Path(eval_dir) / "round3" / "manifest.json"
     if not p.exists():
         return 0
@@ -1018,12 +1022,8 @@ def write_portal_feedback(folder: Path, eval_dir: Path, rater: str = "owner", lo
             rows.append(
                 [action, rv["from_file"], rv["from_s"], rv["to_file"], rv["to_s"], r["rating"]]
             )
-    out = Path(folder) / ".saics" / "portal_feedback.csv"
-    with out.open("w", encoding="utf-8", newline="") as f:
-        f.write("# action,from file,from_s,to file,to_s,rating (saics eval feedback)\n")
-        _csv.writer(f).writerows(rows)
-    log(f"{len(rows)} portal feedback rows -> {out}")
-    return len(rows)
+    head = "# action,from file,from_s,to file,to_s,rating (saics eval feedback)"
+    return _write_verdicts(Path(folder) / ".saics" / "portal_feedback.csv", head, rows, log)
 
 
 # ── round 4: loop points for songs that had none (owner, 2026-11-17) ────────────
