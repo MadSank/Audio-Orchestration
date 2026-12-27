@@ -40,7 +40,7 @@ class OnlineFiles(private val dir: File) {
     val have = asked[id].orEmpty()
     if (what in have) return
     asked[id] = have + what
-    indexFile.writeText(JSONObject(asked as Map<*, *>).toString())
+    indexFile.save(JSONObject(asked as Map<*, *>).toString())
   }
 
   private companion object {

@@ -21,6 +21,8 @@ import com.saics.player.engine.Decoder
 import com.saics.player.engine.ENGINE_RATE
 import com.saics.player.engine.Lite
 import com.saics.player.engine.LiteIndex
+import com.saics.player.engine.LiteRoom
+import com.saics.player.engine.save
 import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
@@ -124,15 +126,19 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     val folder = base.filterNot { it.uri.startsWith(MEDIA_URI) }
     val names = folder.map { nameOf(it) }.toHashSet()
     val all = folder + downloads().filter { nameOf(it) !in names }
-    val merged = all.map { t ->
-      val e = if (t.trackId.isEmpty()) index[nameOf(t)] else null
+    val keys = LiteIndex.keys(all.map { it.path })
+    for ((i, t) in all.withIndex()) { // whose beats these were can't be told any more
+      if (keys[i] != nameOf(t) && index[nameOf(t)] != null) work.post { index.put(nameOf(t), null) }
+    }
+    val merged = all.mapIndexed { i, t ->
+      val e = if (t.trackId.isEmpty()) index[keys[i]] else null
       if (e == null || !e.has("bundle")) t else t.copy(
         gainDb = e.getDouble("gain_db"), bundle = Uri.fromFile(File(dir, e.getString("bundle"))).toString(),
         trackId = e.getString("id"), bpm = e.getDouble("bpm"),
       )
     }
-    for (t in merged) {
-      val name = nameOf(t)
+    for ((i, t) in merged.withIndex()) {
+      val name = keys[i]
       if (t.trackId.isEmpty() && index.canTry(name) && queued.add(name)) {
         pending++
         synchronized(waiting) { waiting.add(name) }
@@ -159,9 +165,13 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         }
       }
       // Before the memory check: such a file would wait for room it can never have.
-      if (known != null && known > MAX_MS) {
-        index.put(name, JSONObject().put("skipped", "length ${known / 1000} s"))
-        log("$name: skipped, ${known / 1000} s")
+      val seconds = (known ?: MAX_MS) / 1000.0
+      val rt = Runtime.getRuntime()
+      val room = LiteRoom.of(seconds, rt.maxMemory(), rt.totalMemory() - rt.freeMemory())
+      if (room == LiteRoom.NEVER || (known != null && known > MAX_MS)) {
+        val long = known?.let { "${it / 1000} s" } ?: "unknown"
+        index.put(name, JSONObject().put("skipped", "length $long"))
+        log("$name: skipped, $long ($room)")
         stage = ""
         current = null
         pending--
@@ -170,12 +180,10 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
       }
       // The whole song decoded, then as floats: about 12 bytes a frame on the heap the music shares.
       // Without that much free, wait: an out-of-memory crash takes the music down with it.
-      val need = (known ?: MAX_MS) / 1000.0 * ENGINE_RATE * BYTES_PER_FRAME
-      val rt = Runtime.getRuntime()
-      if (rt.maxMemory() - (rt.totalMemory() - rt.freeMemory()) < need * 1.3) {
+      if (room != LiteRoom.FITS) {
         index.undo(name, before)
         closeModel() // it may be a long wait
-        log("$name: waiting for memory (needs ${(need / 1e6).toInt()} MB)")
+        log("$name: waiting for memory (needs ${(LiteRoom.bytes(seconds) / 1e6).toInt()} MB)")
         stage = ""
         current = null
         work.postDelayed({ analyse(t, name) }, MEMORY_RETRY_MS)
@@ -187,7 +195,8 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
       decoding = pcm
       job()
       decoding = null
-      if (pcm.failed) throw IllegalStateException(pcm.error ?: "no audio came out")
+      // Android can take the decoder away in the middle: half a song's beats would be kept for good.
+      if (pcm.failed || (pcm.error != null && !index.lastTry(name))) throw IllegalStateException(pcm.error ?: "no audio came out")
       stage = "listening"
       val frames = pcm.frames
       val duration = frames.toDouble() / ENGINE_RATE
@@ -206,7 +215,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         val result = Lite.analyse(y22, duration, beats, raw)
         val lufs = Lite.integratedLufs(frames, { pcm.left(it) }, { pcm.right(it) })
         val id = "phone-" + Integer.toHexString(name.hashCode())
-        File(dir, "$id.json").writeText(Lite.toJson(result, lufs, duration))
+        File(dir, "$id.json").save(Lite.toJson(result, lufs, duration))
         val bpm = JSONObject(Lite.toJson(result, lufs, duration)).getJSONObject("tempo").getDouble("bpm")
         index.put(name, JSONObject().put("bundle", "$id.json").put("id", id).put("gain_db", -14.0 - lufs).put("bpm", bpm))
         log(
@@ -268,7 +277,6 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     private const val MEDIA_URI = "content://media/"
     private const val MODEL = "beat_small.onnx"
     private const val MODEL_THREADS = 2
-    private const val BYTES_PER_FRAME = 12.0
     private const val MEMORY_RETRY_MS = 60_000L
     private const val SETTLE_MS = 5000L
     private const val MIN_MS = 45_000L // ringtones and clips

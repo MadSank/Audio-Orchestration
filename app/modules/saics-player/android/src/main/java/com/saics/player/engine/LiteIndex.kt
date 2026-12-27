@@ -24,7 +24,7 @@ class LiteIndex(private val file: File) {
       if (entry == null) index.remove(name) else index.put(name, entry)
       index.toString()
     }
-    file.writeText(text) // outside the lock: only the reading thread writes
+    file.save(text) // outside the lock: only the reading thread writes
   }
 
   /** Counts a try before it starts (a native crash ends the app before any catch can run); returns what stood there. */
@@ -47,6 +47,9 @@ class LiteIndex(private val file: File) {
     return !e.has("bundle") && !e.has("skipped") && tries(e) < MAX_ATTEMPTS
   }
 
+  /** The try that has begun is the last: half a song is better than none now. */
+  fun lastTry(name: String): Boolean = tries(get(name)) >= MAX_ATTEMPTS
+
   /** The songs that couldn't be read, and why. */
   @Synchronized fun unreadable(): Map<String, String> {
     val out = HashMap<String, String>()
@@ -60,7 +63,15 @@ class LiteIndex(private val file: File) {
   /** A failure from before tries were kept with it counts as one. */
   private fun tries(e: JSONObject?): Int = e?.optInt("attempts", if (e.has("failed")) 1 else 0) ?: 0
 
-  private companion object {
-    const val MAX_ATTEMPTS = 2
+  companion object {
+    private const val MAX_ATTEMPTS = 2
+
+    /** What each file goes by here: its name, so that moving a song out of Download keeps its place. Songs that
+     *  share a name (every album's "01 Intro.mp3") go by their whole path: one must not get the other's beats. */
+    fun keys(paths: List<String>): List<String> {
+      val names = paths.map { it.substringAfterLast('/') }
+      val count = names.groupingBy { it }.eachCount()
+      return paths.indices.map { if (count[names[it]] == 1) names[it] else paths[it] }
+    }
   }
 }

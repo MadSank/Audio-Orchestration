@@ -131,7 +131,7 @@ object Decoder {
       pcm.complete = true
     } catch (e: Exception) {
       pcm.failed = pcm.frames == 0
-      if (pcm.failed) pcm.error = "decoder: $e"
+      pcm.error = "decoder: $e" // also when it was cut off in the middle
       pcm.complete = true
     } finally {
       try {

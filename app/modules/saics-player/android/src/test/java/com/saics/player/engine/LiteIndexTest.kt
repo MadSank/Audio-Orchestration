@@ -72,4 +72,33 @@ class LiteIndexTest {
     assertNull(wrong.get())
     assertEquals(400, i.unreadable().size)
   }
+
+  @Test fun twoSongsWithOneFileNameAreKeptApart() {
+    val paths = listOf("Album A/01 Intro.mp3", "Album B/01 Intro.mp3", "Album B/02 Song.mp3")
+    assertEquals(listOf("Album A/01 Intro.mp3", "Album B/01 Intro.mp3", "02 Song.mp3"), LiteIndex.keys(paths))
+  }
+
+  @Test fun aSongMovedOutOfDownloadKeepsItsName() {
+    assertEquals(LiteIndex.keys(listOf("Download/a.mp3")), LiteIndex.keys(listOf("Songs/a.mp3")))
+  }
+
+  @Test fun theSecondTryIsTheLastOne() {
+    val f = file()
+    val i = LiteIndex(f)
+    i.begin("a.mp3")
+    assertFalse(i.lastTry("a.mp3"))
+    i.failed("a.mp3", "cut off")
+    i.begin("a.mp3")
+    assertTrue(i.lastTry("a.mp3"))
+  }
+
+  @Test fun aSaveCutOffLeavesTheListAsItWas() {
+    val f = file()
+    LiteIndex(f).put("a.mp3", JSONObject().put("bundle", "x.json"))
+    File(f.path + ".tmp").writeText("{\"a.mp3\":{\"bun") // the app was closed in the middle of a save
+    assertTrue(LiteIndex(f)["a.mp3"]!!.has("bundle"))
+    LiteIndex(f).put("b.mp3", JSONObject().put("bundle", "y.json"))
+    assertEquals(2, LiteIndex(f).size)
+    assertFalse(File(f.path + ".tmp").exists())
+  }
 }
