@@ -204,7 +204,7 @@ needs are repeated below. Last updated 2026-12-25.
    Since 2026-12-27 seven more sounds follow them (`Sounds.kt`, listed in `Speed.ALL`): Slowed + reverb, Bass boost,
    8D, Lo-fi, Underwater (all matching `versions.py`, `SoundsTest`), Concert hall and Old radio. Every song has them
    as rings on the Versions record; on the helmet they are Next x3. Each keeps itself as loud as the song (`Level`).
-   The website doesn't have them yet. Voice change: only test clips so far (`eval/results/voice-try/`), unrated.
+   The website doesn't have them yet. Changing the singer's voice was tried and dropped by the owner (2026-12-27): don't re-offer.
 
 ### Open threads
 
