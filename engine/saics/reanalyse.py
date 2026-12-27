@@ -7,9 +7,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import numpy as np
-
 from saics import analysis as A
+from saics.io import savez_atomic, write_atomic
 from saics.schema import TrackBundle
 
 
@@ -48,8 +47,8 @@ def reanalyse(folder: Path, ids: list, out: Path, clean_beats: bool = True, log=
             if bundle.track.id != tid:
                 log(f"  {rel}: the audio changed since it was analysed; skipped")
                 continue
-            (out / "tracks" / f"{tid}.json").write_text(bundle.dump(), encoding="utf-8")
-            np.savez_compressed(out / "features" / f"{tid}.npz", **feats)
+            savez_atomic(out / "features" / f"{tid}.npz", **feats)
+            write_atomic(out / "tracks" / f"{tid}.json", bundle.dump())
             done.append(tid)
             before = len(old.get("jumps", []))
             log(f"  [{i + 1}/{len(ids)}] {rel}: {len(bundle.jumps)} jumps (was {before})")

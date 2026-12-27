@@ -42,6 +42,19 @@ def write_atomic(path: Path, text: str) -> None:
     path = Path(path)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
+    _put_in_place(tmp, path)
+
+
+def savez_atomic(path: Path, **arrays) -> None:
+    """np.savez_compressed, saved in one step as `write_atomic` does."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("wb") as f:  # an open file: given a name, numpy would add .npz to it
+        np.savez_compressed(f, **arrays)
+    _put_in_place(tmp, path)
+
+
+def _put_in_place(tmp: Path, path: Path) -> None:
     with tmp.open("rb+") as f:
         os.fsync(f.fileno())  # on the disk before it takes the old one's place
     for attempt in range(8):  # Windows: antivirus/indexer can hold the target for a moment

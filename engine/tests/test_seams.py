@@ -1,6 +1,7 @@
 """Volume and timing of cross-song seams, on synthetic signals with known answers."""
 
 import numpy as np
+import pytest
 
 from saics import seams
 from saics.mixwalk import MixWalk, TrackInfo, move_trim_db, walk_path
@@ -212,3 +213,55 @@ def test_the_early_shift_moves_the_seam_in_both_songs(monkeypatch):
     # 29 ms before each song's bar: A stops at 3971, B starts at 2971 of its own samples.
     assert out[0, 3970] == 3970
     assert out[0, 3971] == 100000 + 2971
+
+
+def _measured_folder(tmp_path):
+    import json
+
+    import soundfile as sf
+
+    beats = [0.5 * i for i in range(1, 33)]
+    sf.write(tmp_path / "a.wav", _clicks(beats, 18 * SR), SR)
+    sd = tmp_path / ".saics"
+    (sd / "tracks").mkdir(parents=True)
+    (sd / "library.json").write_text(json.dumps({"tracks": [{"id": "x", "file": "a.wav"}]}))
+
+    def bundle(b, down):
+        (sd / "tracks" / "x.json").write_text(
+            json.dumps({"beats": b, "downbeats": down, "loudness": {"gain_db": 0.0}})
+        )
+
+    bundle(beats, list(range(0, 32, 4)))
+    return sd / "seams" / "x.npz", beats, bundle
+
+
+def test_a_measurement_cut_off_by_a_crash_is_made_again(tmp_path):
+    out, beats, _ = _measured_folder(tmp_path)
+    assert seams.measure_folder(tmp_path, workers=1, log=lambda s: None) == 1
+    whole = out.read_bytes()
+    assert seams.measure_folder(tmp_path, workers=1, log=lambda s: None) == 0  # done: left alone
+    out.write_bytes(whole[: len(whole) // 2])
+    assert seams.measure_folder(tmp_path, workers=1, log=lambda s: None) == 1
+    assert len(np.load(out)["beats_fine"]) == len(beats)
+    assert [p.name for p in out.parent.iterdir()] == ["x.npz"]  # nothing half-made left behind
+
+
+def test_a_song_analysed_again_with_other_beats_is_measured_again(tmp_path):
+    out, beats, bundle = _measured_folder(tmp_path)
+    seams.measure_folder(tmp_path, workers=1, log=lambda s: None)
+    bundle(beats, list(range(2, 32, 4)) + [31])  # other bars
+    assert seams.measure_folder(tmp_path, workers=1, log=lambda s: None) == 1
+    assert len(np.load(out)["level_out"]) == 9
+    bundle([b + 0.25 for b in beats], list(range(2, 32, 4)) + [31])  # as many beats, elsewhere
+    assert seams.measure_folder(tmp_path, workers=1, log=lambda s: None) == 1
+
+
+def test_arrays_are_saved_in_one_step(tmp_path, monkeypatch):
+    from saics import io
+
+    p = tmp_path / "x.npz"
+    io.savez_atomic(p, a=np.arange(3))
+    monkeypatch.setattr(io.os, "replace", lambda *a: (_ for _ in ()).throw(OSError("stopped")))
+    with pytest.raises(OSError):
+        io.savez_atomic(p, a=np.arange(9))
+    assert len(np.load(p)["a"]) == 3  # the old one is whole

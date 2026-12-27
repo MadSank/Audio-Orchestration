@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from saics.io import AUDIO_EXTS, decode, hidden, probe, write_atomic
+from saics.io import AUDIO_EXTS, decode, hidden, probe, savez_atomic, write_atomic
 from saics.jumps import MIN_JUMP_BARS, BarInfo, find_jumps, outro_bar
 from saics.schema import (
     SCHEMA,
@@ -548,7 +548,7 @@ def analyze(folder: Path, triage_report: Path | None = None, workers: int = 3, l
                 b = TrackBundle.model_validate_json(js)  # validate on write
                 feat_dir = out_dir / "features"
                 feat_dir.mkdir(exist_ok=True)
-                np.savez_compressed(feat_dir / f"{b.track.id}.npz", **feats)
+                savez_atomic(feat_dir / f"{b.track.id}.npz", **feats)
                 # Last: a song counts as done once its bundle is there.
                 write_atomic(tracks_dir / f"{b.track.id}.json", js)
                 entries.append(LibraryTrack(id=b.track.id, file=rel, size=st.st_size,

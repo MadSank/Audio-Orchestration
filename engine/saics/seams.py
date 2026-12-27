@@ -154,13 +154,13 @@ def seam_trim_db(level_out, exit_bar: int, level_in, land_bar: int) -> float:
 
 
 def _measure(job: tuple) -> str:
-    from saics.io import decode
+    from saics.io import decode, savez_atomic
 
     src, out, gain_db, beats, down = job
     beats, down = np.asarray(beats, float), np.asarray(down, int)
     y = decode(Path(src), sr=SR, mono=True)
     lo, li = seam_levels(y, SR, beats[down], gain_db)
-    np.savez_compressed(
+    savez_atomic(
         out,
         level_out=lo.astype(np.float32),
         level_in=li.astype(np.float32),
@@ -170,8 +170,32 @@ def _measure(job: tuple) -> str:
     return Path(src).name
 
 
+def _measured(out: Path, bundle: dict) -> bool:
+    """Whether `out` is a whole measurement of the song as it is analysed now. One that isn't is
+    removed (`saics portals` would stop on it, or read it against the wrong bars)."""
+    if not out.exists():
+        return False
+    beats = np.asarray(bundle["beats"], float)
+    try:
+        with np.load(out) as z:
+            fine, levels = z["beats_fine"], [len(z["level_out"]), len(z["level_in"])]
+            ok = (
+                len(z["env"]) > 0
+                and levels == [len(bundle["downbeats"])] * 2
+                and len(fine) == len(beats)
+                # a beat snaps to an onset at most WINDOW_S away (and the frame after it)
+                and bool(np.all(np.abs(fine - beats) <= WINDOW_S + 0.01))
+            )
+    except Exception:  # noqa: BLE001 - cut off while it was written: numpy raises many kinds
+        ok = False
+    if not ok:
+        out.unlink()
+    return ok
+
+
 def measure_folder(folder: Path, workers: int = 4, log=print) -> int:
-    """Fill `.saics/seams/` for every analysed song that lacks it. Returns how many were new."""
+    """Fill `.saics/seams/` for every analysed song that lacks it, or has been analysed again
+    since. Returns how many were new."""
     folder = Path(folder).resolve()
     sd = folder / ".saics"
     (sd / "seams").mkdir(exist_ok=True)
@@ -179,10 +203,10 @@ def measure_folder(folder: Path, workers: int = 4, log=print) -> int:
     jobs = []
     for t in lib["tracks"]:
         bp, out = sd / "tracks" / f"{t['id']}.json", sd / "seams" / f"{t['id']}.npz"
-        if t.get("class", "music") != "music" or not bp.exists() or out.exists():
+        if t.get("class", "music") != "music" or not bp.exists():
             continue
         d = json.loads(bp.read_text(encoding="utf-8"))
-        if d["downbeats"]:
+        if d["downbeats"] and not _measured(out, d):
             jobs.append((str(folder / t["file"]), str(out), d["loudness"]["gain_db"], d["beats"],
                          d["downbeats"]))  # fmt: skip
     log(f"seams: measuring {len(jobs)} songs")
