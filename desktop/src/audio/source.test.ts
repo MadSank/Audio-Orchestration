@@ -31,6 +31,11 @@ describe("FolderSource.listAudio", () => {
     const root = dir("Music", { ".saics": { "x.mp3": "file" }, _set_aside: { "y.mp3": "file" }, "notes.txt": "file", "d.MP3": "file" });
     expect(await new FolderSource(root).listAudio()).toEqual(["d.MP3"]);
   });
+
+  it("leaves out deleted songs (.trashed-…) but keeps a title that starts with dots", async () => {
+    const root = dir("Music", { ".trashed-1767225600-a.mp3": "file", "._b.mp3": "file", "...Baby.mp3": "file" });
+    expect(await new FolderSource(root).listAudio()).toEqual(["...Baby.mp3"]);
+  });
 });
 
 describe("FilesSource", () => {

@@ -28,6 +28,12 @@ EXPECTED_CODECS = {
     ".flac": {"flac"},
 }
 
+
+def hidden(name: str) -> bool:
+    """A file or folder that isn't music: ".trashed-…" (a song deleted on Android), a Mac's "._"
+    twins, .saics. A title may itself begin with dots ("...Baby One More Time")."""
+    return name.startswith(".") and not name.startswith("..")
+
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
