@@ -134,4 +134,16 @@ class VinylParityTest {
       im[k] = si
     }
   }
+
+  /** Switched off during a pop and on again: the rest of that pop came out up to 80 times too loud. */
+  @Test fun nothingOfAPopIsLeftAfterAReset() {
+    var loudest = 0.0
+    for (seed in 1L..400L) {
+      val v = Vinyl(44100.0, seed)
+      repeat(4000) { v.process(0.0) }
+      v.reset()
+      repeat(400) { loudest = maxOf(loudest, Math.abs(v.process(0.0))) }
+    }
+    assertTrue("loudest $loudest", loudest < 0.2)
+  }
 }
