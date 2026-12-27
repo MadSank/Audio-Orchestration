@@ -11,7 +11,7 @@ The owner set the loop before sleeping: finish open work, hunt for bugs, fix the
 - Phone, reading songs by itself: `LiteAnalyzer.kt`, `LiteIndex.kt`, `OnlineFiles.kt`, `Decoder.kt`
 - Phone, buttons and calls: `PlaybackService.kt`, `HelmetButtons.kt`, `Feedback.kt`, `Focus.kt`, `SpeakerRule.kt`, `HelmetTour.kt`, `Overrides.kt`
 - Website: `player.ts`, `web/`, `analysis/client.ts`, `App.tsx`, `Plan.tsx`, `Turntable.tsx`, `road.ts`, `foreverWalk.ts`, `runRules.ts`
-- Phone: `SaicsPlayerModule.kt` (the folder scan), `SaicsPlayer.kt`, `Renderer.kt`, `Speed.kt`, `SoundGain.kt`, `MixWalk.kt`, `Fit.kt` and the small engine files
+- Phone: `SaicsPlayerModule.kt` (the folder scan), `SaicsPlayer.kt`, `Renderer.kt`, `Speed.kt`, `SoundGain.kt`, `MixWalk.kt`, `Jukebox.kt`, `Fit.kt` and the small engine files
 - Phone screens: versions, last ride, groups, lyrics, the seek line, Artist vs Artist (nothing found)
 - PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`
 
@@ -37,6 +37,7 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   - A station whose first song wouldn't open never started. The "Couldn't play" message came back on every bar.
 - Website, plain folders: lyrics found while a song was playing only showed the next time; full or blocked browser storage stopped the listening.
 - Deleted songs came back: Android's Files app keeps a deleted song for 30 days as ".trashed-…mp3", and the phone's scan and the PC's analysis took it for a song. Now skipped, and a title like "...Baby One More Time" still counts (the website used to miss it). Not checked on a phone or the emulator.
+- Jukebox (phone and website): when a planned song wouldn't open, the new plan could be refused, because a song you had asked to include, or a pinned one since hidden, was still asked for. The old plan stayed, and the ride stuck at that song. Now it plans without it.
 
 ## On its own branch: `phone-portals` (not on v6)
 The phone finds portals between songs it read itself. It works in tests (9 new, 310 in all), but isn't good enough: on the owner's library 71% of them leave in the middle of a sung line, against 0% for the PC's.

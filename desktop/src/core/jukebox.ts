@@ -473,8 +473,12 @@ export class JukeboxWalk {
     this.blind = null;
     const p = this.plan;
     if (!p) return;
-    if (p.slots.some((s) => s.slot > this.slot && s.track === id)) {
-      this.replan(new Map([...pinsOf(p)].filter(([, t]) => t !== id)));
+    if (!p.slots.some((s) => s.slot > this.slot && s.track === id)) return;
+    const out = this.excluded(); // the planner refuses a pin it's told to leave out
+    try {
+      this.replan(new Map([...pinsOf(p)].filter(([, t]) => !out.has(t))));
+    } catch {
+      this.plan = null; // no order works any more: on without a plan, rather than stuck at this song
     }
   }
 

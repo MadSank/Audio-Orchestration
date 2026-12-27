@@ -550,7 +550,14 @@ class JukeboxWalk(
     bad.add(id)
     blind = null
     val p = plan ?: return
-    if (p.slots.any { it.slot > slot && it.track == id }) replan(p.pins.filterValues { it != id })
+    if (p.slots.none { it.slot > slot && it.track == id }) return
+    val out = excluded() // the planner refuses a pin or an include it's told to leave out
+    asks = asks.copy(includes = asks.includes.filter { it.track !in out })
+    try {
+      replan(p.pins.filterValues { it !in out })
+    } catch (e: IllegalArgumentException) {
+      plan = null // no order works any more: on without a plan, rather than stuck at this song
+    }
   }
 
   companion object {

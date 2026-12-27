@@ -324,6 +324,30 @@ class JukeboxTest {
     assertEquals("B", w.plan!!.trackAt(3))
   }
 
+  /** The planner refuses a song it's told to leave out: asking for it again kept the broken plan, and the ride stopped there. */
+  @Test fun unplayableIncludedSongIsReplaced() {
+    val g = graph(*"AXYSB".mapIndexed { k, c -> track("$c", bpm = 120.0 + k) }.toTypedArray()).also { tracks = it.tracks }
+    val asks = JukeboxAsks(includes = listOf(JukeboxAsks.Include("S", 2, 2)))
+    val w = walk(g, planAsks(g, mapOf(1 to "A", 4 to "B"), asks))
+    w.asks = asks
+    w.go("A")
+    assertEquals("S", w.target().first)
+    w.markBad("S")
+    assertTrue(w.target().first in setOf("X", "Y"))
+    assertEquals("B", w.plan!!.trackAt(4))
+  }
+
+  /** A pinned song hidden mid-ride (Not again) is left out too, not a reason to keep the broken plan. */
+  @Test fun unplayableSongIsReplacedWhenAPinHasLeftThePool() {
+    val g = graph(*"AXYZB".mapIndexed { k, c -> track("$c", bpm = 120.0 + k) }.toTypedArray()).also { tracks = it.tracks }
+    val w = walk(g, plan(g, mapOf(1 to "A", 4 to "B")))
+    w.go("A")
+    val planned = w.target().first
+    w.pool = setOf("A", "X", "Y", "Z")
+    w.markBad(planned)
+    assertTrue(w.target().first !in setOf(planned, "B"))
+  }
+
   // ── review fixes ─────────────────────────────────────────────────────────
 
   @Test fun startIgnoresTheSongStillPlaying() { // C1: Start while another station's song is loaded
