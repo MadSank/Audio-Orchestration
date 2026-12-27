@@ -23,6 +23,12 @@ describe("a PC folder's library.json", () => {
     expect(lib.tracks.map((t) => t.id)).toEqual(["x1"]);
   });
 
+  it("a group fix typed by hand, with a capital and back slashes, counts as on the phone", async () => {
+    const lib = await loadLibrary(folder({ ".saics/groups_overrides.csv": "Merge,x\\a.mp3,x\\b.mp3\n" }, ["x/a.mp3", "x/b.mp3"]));
+    expect(lib.tracks[0].group).not.toBe("");
+    expect(lib.tracks[0].group).toBe(lib.tracks[1].group);
+  });
+
   it("replays a merge made on the phone between songs the PC never saw", async () => {
     const lib = await loadLibrary(folder({ ".saics/groups_overrides.csv": "merge,a.mp3,b.mp3\n" }, ["a.mp3", "b.mp3", "c.mp3"]));
     expect(lib.tracks.map((t) => t.group)).toEqual(["split:b.mp3", "split:b.mp3", ""]);

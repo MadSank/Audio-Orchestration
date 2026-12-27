@@ -38,6 +38,11 @@ export function includeAnywhere(list: Include[], uri: string, from: number): Inc
   return [...list.map((x) => (shared(x) ? { ...x, from, to } : x)), { uri, from, to }];
 }
 
+/** Whether Start (or, during a ride, Re-plan) can be pressed. A ride can always be planned again: after a
+ * refused plan too, and with nothing pinned, for a blind ride's rerolls. [asked]: songs pinned or included. */
+export const canStart = (s: { playing: boolean; error: string | null; asked: number }): boolean =>
+  s.playing || (!s.error && s.asked > 0);
+
 type Row = { slot: number; trackId: string; pinned: boolean };
 
 /** More than half of the slots that could have changed kept their song. */

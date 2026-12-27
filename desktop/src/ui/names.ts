@@ -37,9 +37,24 @@ export function artistLine(name: string, artist: string): string {
   return artist && !norm(name).startsWith(norm(artist).slice(0, 10)) ? artist : "";
 }
 
-/** The song search (cubby wall, crate): the group's name, or any version's title or file name. */
-export function matchesSearch(group: { name: string; versions: { title: string; file: string }[] }, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  return group.name.toLowerCase().includes(needle) || group.versions.some((v) => v.title.toLowerCase().includes(needle) || v.file.toLowerCase().includes(needle));
+/** For searching: lower case, with accents and punctuation out, so "ecole" finds "École" (as Crate.tsx on the phone). */
+const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** The song search (crate, Plan): every word, in any order, in the group's name or a version's title, file or label. */
+export function matchesSearch(group: { name: string; versions: { title: string; file: string; version?: string }[] }, query: string): boolean {
+  const words = fold(query).split(" ").filter(Boolean);
+  if (!words.length) return true;
+  const text = fold([group.name, ...group.versions.flatMap((v) => [v.title, v.version ?? "", v.file])].join(" "));
+  return words.every((w) => text.includes(w));
 }
+
+/** The version a song's row stands for: the original, or one that has been read when the original hasn't. */
+export function mainVersion<V extends { version: string; id: string }>(g: { versions: V[] }): V {
+  const original = (v: V) => v.version === "original";
+  return g.versions.find((v) => original(v) && v.id) ?? g.versions.find((v) => v.id) ?? g.versions.find(original) ?? g.versions[0];
+}
+
+/** Whether the Jukebox's Start (or, during a ride, Re-plan) can be pressed (app/src/slots.ts has the same). A ride can
+ *  always be planned again: after a refused plan too, and with nothing pinned. */
+export const canStart = (s: { playing: boolean; error: string | null; asked: number }): boolean =>
+  s.playing || (!s.error && s.asked > 0);

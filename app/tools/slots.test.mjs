@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { includeAnywhere, placePin, tooAlike } from "../src/slots.ts";
+import { canStart, includeAnywhere, placePin, tooAlike } from "../src/slots.ts";
 
 const pins = [{ uri: "a", slot: 1 }, { uri: "killa", slot: 3 }, { uri: "b", slot: 7 }];
 
@@ -61,4 +61,15 @@ test("Reroll all draws again when most slots kept their song", () => {
   assert.equal(tooAlike(plan("abcdefgh"), plan("badcefgh")), false);
   assert.equal(tooAlike(plan("abcd", [1, 3]), plan("axcd", [1, 3])), false); // pins can't move, so they don't count
   assert.equal(tooAlike(plan("ab", [1, 2]), plan("ab", [1, 2])), false); // nothing could change
+});
+
+test("Re-plan stays on during a ride: after a refused plan, and with nothing pinned (a blind ride's reroll)", () => {
+  assert.equal(canStart({ playing: true, error: "Slot 3 is taken", asked: 2 }), true);
+  assert.equal(canStart({ playing: true, error: null, asked: 0 }), true);
+});
+
+test("Start needs a plan that works", () => {
+  assert.equal(canStart({ playing: false, error: null, asked: 1 }), true);
+  assert.equal(canStart({ playing: false, error: null, asked: 0 }), false);
+  assert.equal(canStart({ playing: false, error: "Slot 3 is taken", asked: 1 }), false);
 });

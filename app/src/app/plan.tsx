@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { JUKEBOX, type JukeboxInclude, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
-import { includeAnywhere, placePin, tooAlike } from "../slots";
+import { canStart, includeAnywhere, placePin, tooAlike } from "../slots";
 import { keyColor, Mono, Narrow, Head, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font, target } from "../theme/tokens";
@@ -62,7 +62,11 @@ export default function Plan() {
 
   // Re-plan on every change.
   useEffect(() => {
-    if (!pins || playing) return;
+    if (!pins) return;
+    if (playing) { // a refused Re-plan's reason goes once the plan is changed
+      setError(null);
+      return;
+    }
     if (!pins.length && !includes.length) {
       setRows([]);
       setError(null);
@@ -357,7 +361,7 @@ export default function Plan() {
           <View style={s.bar}>
             <Word label="Back" onPress={() => router.back()} />
             {!playing ? <Word label="Go in blind" onPress={() => start(true)} /> : null}
-            <Word label={playing ? "Re-plan" : "Start"} on disabled={!!error || (!pins?.length && !includes.length)} onPress={() => start(false)} />
+            <Word label={playing ? "Re-plan" : "Start"} on disabled={!canStart({ playing, error, asked: (pins?.length ?? 0) + includes.length })} onPress={() => start(false)} />
           </View>
         </View>
       ) : null}

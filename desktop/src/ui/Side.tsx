@@ -6,7 +6,7 @@ import { Keys } from "./Keys";
 import { LENGTH_TOOLS, LengthPanel } from "./Length";
 import { hiddenSongs } from "../core/hidden";
 import { mostPlayed } from "../core/plays";
-import { displayName, versionLabel } from "./names";
+import { displayName, mainVersion, matchesSearch, versionLabel } from "./names";
 import { Plan } from "./Plan";
 import { Versus } from "./Versus";
 
@@ -80,11 +80,7 @@ function Crate({ player, tracks, current, experiments }: { player: Player; track
   const [recent, setRecent] = useState<"just" | "most" | "hidden" | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const groups = useMemo(() => groupTracks(tracks), [tracks]);
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return groups;
-    return groups.filter((g) => g.name.toLowerCase().includes(needle) || g.versions.some((v) => v.title.toLowerCase().includes(needle)));
-  }, [groups, q]);
+  const shown = useMemo(() => groups.filter((g) => matchesSearch(g, q)), [groups, q]);
   return (
     <>
       <p className="mono">{groups.length} SONGS · {tracks.length} VERSIONS</p>
@@ -118,7 +114,7 @@ function Crate({ player, tracks, current, experiments }: { player: Player; track
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search songs" aria-label="Search songs" />
       </label>
       {shown.map((g) => {
-        const main = g.versions.find((v) => v.version === "original") ?? g.versions[0];
+        const main = mainVersion(g);
         const analysed = g.versions.some((v) => v.id);
         const playingHere = g.versions.some((v) => v === current);
         const n = g.versions.length;

@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { JukeboxSlot } from "../core/jukebox";
 import type { PortalGraph } from "../core/mixWalk";
-import { groupTracks, type SongGroup, type Track } from "../audio/library";
+import { groupTracks, type Track } from "../audio/library";
 import type { Player } from "../audio/player";
-import { displayName } from "./names";
-
-const main = (g: SongGroup) => g.versions.find((v) => v.version === "original" && v.id) ?? g.versions.find((v) => v.id) ?? g.versions[0];
-const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+import { canStart, displayName, mainVersion, matchesSearch } from "./names";
 
 /** Planned Jukebox: pin songs to their turn in the queue; the songs between are chosen to flow. */
 export function Plan({ player, tracks, graph, onClose }: { player: Player; tracks: Track[]; graph: PortalGraph | null; onClose: () => void }) {
@@ -48,14 +45,7 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
   const fileOf = (id: string) => byId.get(id)?.file;
   const slotOf = (file: string) => [...pins].find(([, f]) => f === file)?.[0];
 
-  const found = useMemo(() => {
-    const words = fold(q).split(" ").filter(Boolean);
-    if (!words.length) return [];
-    return groups.filter((g) => {
-      const text = fold([g.name, ...g.versions.flatMap((v) => [v.title, v.version, v.file])].join(" "));
-      return words.every((w) => text.includes(w));
-    }).slice(0, 14);
-  }, [groups, q]);
+  const found = useMemo(() => (q.trim() ? groups.filter((g) => matchesSearch(g, q)).slice(0, 14) : []), [groups, q]);
 
   function move(file: string, by: number) {
     setPins((p) => {
@@ -119,7 +109,7 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a song" aria-label="Find a song to pin" />
           </label>
           {found.map((g) => {
-            const m = main(g);
+            const m = mainVersion(g);
             const gt = graph?.get(m.id);
             return (
               <button key={g.id} className="row plan-found" onClick={() => add(m.file)}>
@@ -178,7 +168,7 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
           {shown.length ? <p className="mono">{portals} PORTAL{portals === 1 ? "" : "S"} · {cuts} CUT{cuts === 1 ? "" : "S"}</p> : null}
           <div className="plan-bar">
             <button className="word" onClick={() => setAdding(true)}>Pin a song</button>
-            <button className="word on" disabled={busy || !!error || !pins.size} onClick={() => void start(false)}>{live ? "Re-plan" : "Start"}</button>
+            <button className="word on" disabled={busy || !canStart({ playing: !!live, error, asked: pins.size })} onClick={() => void start(false)}>{live ? "Re-plan" : "Start"}</button>
           </div>
           <div className="plan-bar">
             <button className="word" onClick={onClose}>Back</button>
