@@ -13,7 +13,7 @@ The owner set the loop before sleeping: finish open work, hunt for bugs, fix the
 - Website: `player.ts`, `web/`, `analysis/client.ts`, `App.tsx`, `Plan.tsx`, `Turntable.tsx`, `road.ts`, `foreverWalk.ts`, `runRules.ts`
 - Phone: `SaicsPlayerModule.kt` (the folder scan), `SaicsPlayer.kt`, `Renderer.kt`, `Speed.kt`, `SoundGain.kt`, `MixWalk.kt`, `Jukebox.kt`, `Engine.kt`, `Pcm.kt`, `ForeverWalk.kt`, `RunRules.kt`, `Butter.kt`, `Vinyl.kt`, `Sounds.kt`, `LiveCard.kt`, `UnwoundView.kt`, `UnwoundStage.kt`, `Fit.kt` and the small engine files
 - Phone screens: versions, last ride, groups, lyrics, the seek line, Artist vs Artist (nothing found)
-- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`, `triage.py`, `groups.py`, `cli.py`, every phone screen, the website's panels and folder reading, the PC's `portals.py`, `mixwalk.py`, `jukebox.py`
+- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`, `triage.py`, `groups.py`, `cli.py`, every phone screen, the website's panels and folder reading, the PC's `portals.py`, `mixwalk.py`, `jukebox.py`, `jumps.py` (nothing found in these four)
 
 ## Found and fixed
 Each one with a test that failed first. All 457 engine tests pass afterwards (83 skipped).
