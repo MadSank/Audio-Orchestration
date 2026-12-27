@@ -36,17 +36,20 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   - Picking a song while an earlier pick was still opening could end with the earlier one playing.
   - A station whose first song wouldn't open never started. The "Couldn't play" message came back on every bar.
 - Website, plain folders: lyrics found while a song was playing only showed the next time; full or blocked browser storage stopped the listening.
-- Deleted songs came back: Android's Files app keeps a deleted song for 30 days as ".trashed-…mp3", and the phone's scan and the PC's analysis took it for a song. Now skipped, and a title like "...Baby One More Time" still counts (the website used to miss it). Not checked on a phone or the emulator.
+- Deleted songs came back: Android's Files app keeps a deleted song for 30 days as ".trashed-…mp3", and the phone's scan and the PC's analysis took it for a song. Now skipped (seen on the emulator), and a title like "...Baby One More Time" still counts (the website used to miss it).
 - Jukebox (phone and website): when a planned song wouldn't open, the new plan could be refused, because a song you had asked to include, or a pinned one since hidden, was still asked for. The old plan stayed, and the ride stuck at that song. Now it plans without it.
-- Phone, Next and Previous onto a song that had failed to open: the press waited for that song (2 to 15 minutes, or the whole session) and held up everything else, so the music stopped when the playing song ended. Both now pass such songs, and hidden ones. In a station that mixes, Next onto a song that fails picks another instead of doing nothing. The picking is tested; the change in `Engine.kt` itself compiles but hasn't been run on a phone or the emulator.
+- Phone, Next and Previous onto a song that had failed to open: the press waited for that song (2 to 15 minutes, or the whole session) and held up everything else, so the music stopped when the playing song ended. Both now pass such songs, and hidden ones. In a station that mixes, Next onto a song that fails picks another instead of doing nothing. Seen working on the emulator: a broken file failed after 0.1 s and the ride went on.
 - Phone, Vinyl: about 1 switch-on in 200 gave a click up to 37 times louder than a normal crackle pop (measured over 12,000), because a pop cut short by switching Vinyl off was finished far too loud at the next switch-on. Old radio shares the crackle, so it had the same fault. The sound itself is unchanged: its reference test passes as before.
 
 - Previous in a mix (phone and website): right after a song started, the phone went to its neighbour in a hidden list (a song you may never have heard) or just restarted the song; the website always restarted it. Now both go back through the songs really played. Found on the emulator. In order (Shuffle off) nothing changes, and the Jukebox keeps its own rule.
 
-## On its own branch: `phone-portals` (not on v6)
-The phone finds portals between songs it read itself. It works in tests (9 new, 310 in all), but isn't good enough: on the owner's library 71% of them leave in the middle of a sung line, against 0% for the PC's.
-**The live website uses the same rule for folders without the PC's analysis**, so its portals there have the same fault.
-Next: a small network that hears where the singing is, trained on the PC's analysis. Being prepared.
+## On its own branch: `phone-portals` (not on v6, waiting for the owner)
+The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
+- A small network (546 KB) now hears where somebody sings, on the phone and in the browser. It was trained on the PC's own analysis of the library. On songs it had never heard, 8% of its portals leave mid-line.
+- The price: fewer portals. 173 of 507 songs have a way out, against 387 with the old rule and 275 on the PC. The rest leave by a cut.
+- Tried on the emulator with 12 songs: it reads them in 14 to 42 s each, made 18 portals and played one. It hears the same amount of singing as on the PC (11 of 12 songs within 0.01, one 0.08 off).
+- **Nobody has listened to these portals.** Numbers and limits: `eval/device_portals_report.md` on the branch.
+- The network was trained on the owner's own music collection. That is worth a thought before it goes into a public app.
 
 ## Waiting for the owner
 
