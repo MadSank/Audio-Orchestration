@@ -171,6 +171,9 @@ class Renderer(val slots: Array<Slot>) {
         dry = maxOf(0f, dry)
         l = l * dry + wl
         r = r * dry + wr
+      } else if (levelFor != null) { // no sound: let go of the song, it is most of the app's memory
+        levelFor = null
+        levelDb = null
       }
       // Vinyl (versions.py chain) with a 200 ms dry/wet crossfade.
       if (wet != vinylTarget) {

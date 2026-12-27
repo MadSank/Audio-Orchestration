@@ -94,4 +94,18 @@ class SoundGainTest {
     val gone = song(6, 0.1, 0.1, 0.1, 0.1).apply { cancelled = true }
     assertTrue(SoundGain.measure(gone, 1f, 1, 1.0).isNaN())
   }
+
+  /** A song is about 10 MB a minute: once the sound is off, the renderer must let go of it. */
+  @Test fun aSoundSwitchedOffKeepsNoSongInMemory() {
+    val slots = Array(4) { Slot() }
+    slots[0].pcm = thin
+    val r = Renderer(slots).apply { playing = true; pending.set(Instruction(-1, -1, 0, 0, 0)); sound = 1 }
+    val block = FloatArray(1024)
+    val held = Renderer::class.java.getDeclaredField("levelFor").apply { isAccessible = true }
+    repeat(40) { r.render(block, 512) }
+    assertEquals(thin, held.get(r))
+    r.sound = -1
+    repeat(40) { r.render(block, 512) }
+    assertEquals(null, held.get(r))
+  }
 }
