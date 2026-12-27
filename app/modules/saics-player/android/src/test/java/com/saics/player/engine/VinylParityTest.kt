@@ -135,7 +135,7 @@ class VinylParityTest {
     }
   }
 
-  /** Switched off during a pop and on again: the rest of that pop came out up to 80 times too loud. */
+  /** Switched off during a pop and on again: the rest of that pop came out up to 37 times too loud. */
   @Test fun nothingOfAPopIsLeftAfterAReset() {
     var loudest = 0.0
     for (seed in 1L..400L) {

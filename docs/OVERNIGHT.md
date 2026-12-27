@@ -41,6 +41,8 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Phone, Next and Previous onto a song that had failed to open: the press waited for that song (2 to 15 minutes, or the whole session) and held up everything else, so the music stopped when the playing song ended. Both now pass such songs, and hidden ones. In a station that mixes, Next onto a song that fails picks another instead of doing nothing. The picking is tested; the change in `Engine.kt` itself compiles but hasn't been run on a phone or the emulator.
 - Phone, Vinyl: about 1 switch-on in 200 gave a click up to 37 times louder than a normal crackle pop (measured over 12,000), because a pop cut short by switching Vinyl off was finished far too loud at the next switch-on. Old radio shares the crackle, so it had the same fault. The sound itself is unchanged: its reference test passes as before.
 
+- Previous in a mix (phone and website): right after a song started, the phone went to its neighbour in a hidden list (a song you may never have heard) or just restarted the song; the website always restarted it. Now both go back through the songs really played. Found on the emulator. In order (Shuffle off) nothing changes, and the Jukebox keeps its own rule.
+
 ## On its own branch: `phone-portals` (not on v6)
 The phone finds portals between songs it read itself. It works in tests (9 new, 310 in all), but isn't good enough: on the owner's library 71% of them leave in the middle of a sung line, against 0% for the PC's.
 **The live website uses the same rule for folders without the PC's analysis**, so its portals there have the same fault.
