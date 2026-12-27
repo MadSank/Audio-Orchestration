@@ -690,6 +690,30 @@ Time-synced lyrics on Now Playing (phone and PC). **Never in Ride mode.** Lyrics
 
 ---
 
+## Live sounds: refined (2026-12-27, not built)
+
+**First version and why it changes:** each sound's volume follows the music live over 4 s (`Level` in `Sounds.kt`) and is
+not told when the song changes, so it carries the old song's correction into the new one. That breaks the 1-2 LU rule.
+**Stronger version:** measure one gain per song and sound on the phone, from the decoded song before it plays; switch to
+it at the seam, and follow gently from there. No bundle change.
+
+Measured on 7 clips of 30 s, joined in pairs; worst 2 s window, in dB off the plain song:
+
+| Sound | Now | One gain per song | Gain + 4 s follow |
+|---|---|---|---|
+| Bass boost | 4.6 | 1.6 | 1.3 |
+| Underwater | 7.4 | 4.4 | 5.8 |
+| Old radio | 6.0 | 3.9 | 3.2 |
+
+Tests to write first:
+- [ ] A change from a bassy song to a thin one, sound on: within 2 dB from the first second (Underwater and Old radio
+      miss this even with the new gain; the owner decides by ear whether to soften or drop them).
+- [ ] A gain not measured yet falls back to the sound's fixed level, never to the last song's.
+- [ ] A file already labelled slowed, sped up or nightcore doesn't get the same change of speed again (80 of 507 files
+      carry an effect; in 19 songs Forever can move from a plain file to one of them).
+- [ ] Helmet: a short way back to Normal. Today it is up to 10 triple presses. Proposed: Next x3 after 10 s or more on
+      one sound goes to Normal; pressed again sooner, it steps on. Needs the owner's OK.
+
 ## Riding and safety rules
 - The ride experience must be fully usable with only the three Cardo buttons and voice. Nothing important may require the screen.
 - Every mode change has audio confirmation (earcon, optional TTS).
