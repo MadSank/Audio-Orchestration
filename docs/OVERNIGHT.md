@@ -10,6 +10,8 @@ The owner set the loop before sleeping: finish open work, hunt for bugs, fix the
 - PC lyrics and covers: `lyrics.py`, `lyrics_heard.py`, `lyrics_by_ear.py`, `lyrics_extras.py`, `covers.py`
 - Phone, reading songs by itself: `LiteAnalyzer.kt`, `LiteIndex.kt`, `OnlineFiles.kt`, `Decoder.kt`
 - Phone, buttons and calls: `PlaybackService.kt`, `HelmetButtons.kt`, `Feedback.kt`, `Focus.kt`, `SpeakerRule.kt`, `HelmetTour.kt`, `Overrides.kt`
+- Website: `player.ts`, `web/`, `analysis/client.ts`, `App.tsx`, `Plan.tsx`, `Turntable.tsx`, `road.ts`, `foreverWalk.ts`, `runRules.ts`
+- Phone screens: versions, last ride, groups, lyrics, the seek line, Artist vs Artist (nothing found)
 - PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`
 
 ## Found and fixed
@@ -28,6 +30,16 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   Seen fixed on the emulator: the ring skips it, the Plan screen says why, the music carries on.
 - PC, crashes: a blue screen in the middle of a save could leave a song file that looked done and stopped every later `saics analyze`; could lose a whole day of ratings; or could move a music file without a record to undo it. Everything is now written beside the old file and swapped in. All engine tests pass.
 - PC, `sync-phone`: a new or emptied phone was told "unchanged" and got nothing.
+- Website, player (all 238 website tests pass; 5 new ones play songs on a pretend audio device; not listened to in a browser):
+  - When the next song couldn't be opened just as one ended, the music stopped for good. Now it picks another.
+  - Picking a song while an earlier pick was still opening could end with the earlier one playing.
+  - A station whose first song wouldn't open never started. The "Couldn't play" message came back on every bar.
+- Website, plain folders: lyrics found while a song was playing only showed the next time; full or blocked browser storage stopped the listening.
+
+## On its own branch: `phone-portals` (not on v6)
+The phone finds portals between songs it read itself. It works in tests (9 new, 310 in all), but isn't good enough: on the owner's library 71% of them leave in the middle of a sung line, against 0% for the PC's.
+**The live website uses the same rule for folders without the PC's analysis**, so its portals there have the same fault.
+Next: a small network that hears where the singing is, trained on the PC's analysis. Being prepared.
 
 ## Waiting for the owner
 
