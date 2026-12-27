@@ -242,3 +242,13 @@ def test_long_class_apply_and_undo(tmp_path, monkeypatch):
     assert main(["triage", str(lib), "--undo"]) == 0
     assert (lib / "sub" / "Hour Loop.mp3").exists()
     assert not (lib / "_set_aside" / "long" / "sub" / "Hour Loop.mp3").exists()
+
+
+def test_deleted_and_hidden_files_are_not_songs(tmp_path):
+    """Android renames a deleted song to .trashed-…; a Mac leaves "._" twins. A title may start with dots."""
+    from saics.triage import iter_files
+
+    for n in (".trashed-1767225600-a.mp3", "._b.mp3", ".hidden/c.mp3", "...Baby.mp3", "d.mp3"):
+        (tmp_path / n).parent.mkdir(exist_ok=True)
+        (tmp_path / n).write_bytes(b"x")
+    assert [p.name for p in iter_files(tmp_path)] == ["...Baby.mp3", "d.mp3"]

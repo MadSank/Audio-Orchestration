@@ -45,7 +45,7 @@ class Vinyl(private val sr: Double, seed: Long) {
 
   fun reset() {
     bp.reset(); hissBp.reset(); lp.reset()
-    popLen.fill(0)
+    popLen.fill(0); popLeft.fill(0)
     line.fill(0.0)
     phase = 0.0
   }

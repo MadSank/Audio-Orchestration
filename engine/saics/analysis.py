@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from saics.io import AUDIO_EXTS, decode, probe, write_atomic
+from saics.io import AUDIO_EXTS, decode, hidden, probe, write_atomic
 from saics.jumps import MIN_JUMP_BARS, BarInfo, find_jumps, outro_bar
 from saics.schema import (
     SCHEMA,
@@ -489,7 +489,8 @@ def analyze(folder: Path, triage_report: Path | None = None, workers: int = 3, l
         if (
             not p.is_file()
             or p.suffix.lower() not in AUDIO_EXTS
-            or rel.startswith(("_set_aside/", ".saics/"))
+            or rel.startswith("_set_aside/")
+            or any(hidden(part) for part in rel.split("/"))
         ):
             continue
         meta = dict(tri.get(rel, {"class": "music"}))

@@ -467,8 +467,7 @@ class Engine(private val context: Context, private val listener: Listener) {
       if (other == null) event("error", "No other song to play")
       return@post
     }
-    queue.getOrNull(index + 1)?.let { intent = Intent(if (hard) Kind.HARD_NEXT else Kind.NEXT, it) }
-      ?: queue.firstOrNull()?.let { index = -1; intent = Intent(Kind.NEXT, it) }
+    nextInQueue()?.let { intent = Intent(if (hard) Kind.HARD_NEXT else Kind.NEXT, it) } ?: event("error", "No other song to play")
   }
 
   private fun jukeSkip(jw: JukeboxWalk, l: Loaded, hard: Boolean) {
@@ -504,8 +503,9 @@ class Engine(private val context: Context, private val listener: Listener) {
       lastKey = Long.MIN_VALUE // refresh the card (passes, next hand-off)
       return@post
     }
-    intent = if (sec < 5.0 && index > 0) {
-      index -= 1 // the song before, not an earlier turn of the same song (a queue may repeat one)
+    val before = if (sec < 5.0) UpNext.before(queue, index) { canPlay(it) } else -1
+    intent = if (before >= 0) {
+      index = before // the song before, not an earlier turn of the same song (a queue may repeat one)
       Intent(Kind.PREVIOUS, queue[index])
     } else current?.let { Intent(Kind.RESTART, it) }
   }
@@ -1016,7 +1016,11 @@ class Engine(private val context: Context, private val listener: Listener) {
     val it = intent ?: return
     val cs = renderer.slot
     val target = it.target ?: run { intent = null; return }
-    val s = slotOf(target) ?: load(target) ?: return
+    val s = slotOf(target) ?: load(target) ?: run {
+      // Out just now (a ban began after it was chosen): waiting for it would hold up everything, the song's end too.
+      if (intent === it && target.id in bad) unplayable(target)
+      return
+    }
     if (it.issuedAt >= 0) {
       if (renderer.executed > it.issuedAt && renderer.slot == s) {
         intent = null // done
@@ -1112,18 +1116,14 @@ class Engine(private val context: Context, private val listener: Listener) {
         val at = Versus.placeOf(queue, maxOf(index, 0)) { q -> q.id == song.id } // its next turn
         val next = (1..queue.size).map { k -> queue[(maxOf(at, 0) + k) % queue.size] }.firstOrNull { q -> q.id !in bad }
         if (next != null) intent = Intent(it.kind, next)
-      }
+      } else if (it.kind == Kind.MOVE) next(false) // Next was pressed: the walk picks again, without this song
     }
   }
 
   /** The next song in the queue that can play. Runs every tick: no list is built. */
-  private fun nextInQueue(): Song? {
-    for (k in 1..queue.size) {
-      val s = queue[(index + k) % queue.size]
-      if (s.id !in bad && !isHidden(s)) return s
-    }
-    return null
-  }
+  private fun nextInQueue(): Song? = queue.getOrNull(UpNext.after(queue, index) { canPlay(it) })
+
+  private fun canPlay(s: Song) = s.id !in bad && !isHidden(s)
 
   private fun nextBarFrame(cur: Loaded?, now: Int): Int {
     val b = cur?.bars() ?: return now + 2048

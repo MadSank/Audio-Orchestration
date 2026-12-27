@@ -49,7 +49,8 @@ export class LocalSource implements Source {
       const size = await this.base.size(file);
       return { file, size, id: songId(file, size) };
     }));
-    for (const e of await this.store.all()) this.remember(e);
+    // Storage blocked (a private window): nothing is known yet, but the songs still play.
+    for (const e of await this.store.all().catch(() => [])) this.remember(e);
     return this.files;
   }
 

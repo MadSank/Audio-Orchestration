@@ -128,6 +128,9 @@ export class Player {
   private bad = new Map<string, number>(); // file -> until (ms)
   private jumps = 0;
   private loading = false;
+  private asked = 0; // the latest song asked for: an earlier one that opens later is dropped
+  private coming = 0; // songs being opened to follow this one
+  private stuck = { tries: 0, at: 0 }; // the song is over and nothing followed: when to look again
   private timer = 0;
   // Saved for the stations; the Jukebox keeps its own, off at the start of every ride.
   private foreverSetting = new ForeverSetting(localStorage.getItem("saics.forever") !== "false");
@@ -551,12 +554,22 @@ export class Player {
       if (!this.pending && this.position() > L.buffer.duration - 1.5) this.songEnd();
       return;
     }
+    if (this.overdue(L)) return void this.decide(L.barT.length - 1);
     const bar = barAt(L.barT, this.position());
     if (bar !== this.lastBar) {
       this.lastBar = bar;
       if (!this.pending) this.decide(bar + 1);
       this.emit();
     }
+  }
+
+  /** The song has ended and the one to follow couldn't be opened: choose again, less and less often. */
+  private overdue(L: Loaded): boolean {
+    if (this.pending || this.coming || this.loading || this.stopping || this.position() < L.buffer.duration + 0.3) return false;
+    const now = this.ctx.currentTime;
+    if (now < this.stuck.at) return false;
+    this.stuck = { tries: this.stuck.tries + 1, at: now + Math.min(30, 0.5 * 2 ** this.stuck.tries) };
+    return true;
   }
 
   private decide(boundary: number): void {
@@ -671,7 +684,7 @@ export class Player {
   }
 
   private preloadNext(): void {
-    const next = this.queue[(this.index + 1) % Math.max(1, this.queue.length)];
+    const next = this.nextInQueue();
     if (next && !this.mixOn) void this.load(next).catch(() => {});
   }
 
@@ -684,11 +697,12 @@ export class Player {
     }
     const next = this.nextInQueue();
     if (!next) return;
-    void this.load(next).then((N) => {
+    this.coming++;
+    void this.load(next).finally(() => this.coming--).then((N) => {
       if (this.live?.loaded !== L || this.pending) return;
       this.index = placeOf(this.queue, this.index + 1, next);
       this.seam(N, Math.max(this.ctx.currentTime + 0.05, this.when(L.buffer.duration)), 0, 0, { why: "start" });
-    });
+    }, () => {}); // said by load; the next look at the clock chooses again
   }
 
   private nextInQueue(): Track | null {
@@ -708,14 +722,20 @@ export class Player {
       return;
     }
     const target = this.byId.get(m.to);
-    if (!target) return;
+    if (!target) {
+      this.walker?.markBad(m.to); // not in this folder: the walk must not choose it again
+      return;
+    }
     const n = L.barT.length - 1;
     const atEnd = m.at >= n;
     let N: Loaded;
+    this.coming++;
     try {
       N = await this.load(target);
     } catch {
       return;
+    } finally {
+      this.coming--;
     }
     if (this.live?.loaded !== L || this.pending) return;
     if (this.ending && !now && m.at >= 0) return; // End on time took over while this song loaded; a Next still goes
@@ -749,6 +769,7 @@ export class Player {
     }
     if (songChanged) {
       this.jumps = 0;
+      this.stuck = { tries: 0, at: 0 };
       this.letGoOfEnding(); // another song: End on time was for the one before
       if (prev && this.entered) this.walker?.left();
       this.songStartMs = performance.now();
@@ -782,18 +803,23 @@ export class Player {
 
   // ── what the owner does ────────────────────────────────────────────────────
 
-  private async startNow(t: Track, why: Seg["why"] = "start"): Promise<void> {
+  private async startNow(t: Track, why: Seg["why"] = "start", orNext = false): Promise<void> {
+    const turn = ++this.asked;
     this.loading = true;
     this.emit();
     try {
       const N = await this.load(t);
+      if (turn !== this.asked) return; // another song was asked for meanwhile
       this.wantPlaying = true;
       if (this.ctx.state !== "running") await this.ctx.resume();
+      if (turn !== this.asked) return;
       this.seam(N, this.ctx.currentTime + 0.06, 0, this.live ? SWITCH_S : 0, { why });
     } catch {
-      /* reported by load */
+      // Reported by load. A station whose first song won't open starts with the next one.
+      const nxt = orNext && turn === this.asked ? this.nextInQueue() : null;
+      if (nxt) return void (await this.startNow(nxt, why, true));
     } finally {
-      this.loading = false;
+      if (turn === this.asked) this.loading = false;
       this.emit();
     }
   }
@@ -981,7 +1007,7 @@ playNext(t: Track): boolean {
     this.mixOn = this.shuffle || this.stationIndex === ARC || this.stationIndex === LIKE; // the Tempo arc and More like this always walk
     this.leaveJukebox();
     if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
-    void this.startNow(queue[0]);
+    void this.startNow(queue[0], "start", !picked);
   }
 
   /** Shuffled: one version per song in random order (Late Night: any slowed one). In order: the crate's order. */

@@ -28,7 +28,7 @@ import numpy as np
 
 from saics.groups import audio_signature, build_groups, parse_name, read_overrides
 from saics.groups import similarity_matrix as audio_matrix
-from saics.io import AUDIO_EXTS, chromaprint, decode, probe
+from saics.io import AUDIO_EXTS, chromaprint, decode, hidden, probe
 
 SR = 22050
 MIN_SONG_S = 45.0
@@ -80,7 +80,8 @@ def iter_files(folder: Path):
     for p in sorted(folder.rglob("*")):
         if not p.is_file() or p.name.lower() in SKIP_FILES:
             continue
-        if any(part in SKIP_DIRS for part in p.relative_to(folder).parts):
+        parts = p.relative_to(folder).parts
+        if any(part in SKIP_DIRS or hidden(part) for part in parts):
             continue
         yield p
 

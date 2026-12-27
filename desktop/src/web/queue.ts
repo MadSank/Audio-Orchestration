@@ -34,6 +34,8 @@ export async function runQueue(d: QueueDeps): Promise<void> {
   const scanned = new Map(d.local.songs().map((f) => [f.file, f]));
   const fresh = (f: string, e: SongEntry | undefined) =>
     !!e && (e.bundle !== undefined || e.skipped !== undefined) && e.size === scanned.get(f)?.size;
+  // Storage full or blocked: the song still counts for this visit (LocalSource has it), only not for the next.
+  const keep = (e: SongEntry) => d.store.put(e).catch(() => undefined);
   const files = [...scanned.keys()];
   const todo = files.filter((f) => !fresh(f, d.local.entry(f)) || (d.online && needsOnline(d.local.entry(f))));
   const failed = new Set<string>();
@@ -50,12 +52,12 @@ export async function runQueue(d: QueueDeps): Promise<void> {
       e = { file, size: meta.size, id: meta.id, tries };
       if (tries > 2) {
         e.skipped = "couldn't analyse";
-        await d.store.put(e);
+        await keep(e);
         d.local.remember(e);
         d.onSong(e);
         continue;
       }
-      await d.store.put(e);
+      await keep(e);
       try {
         const r = await d.analyse(await d.local.bytes(file));
         if (r.ok) Object.assign(e, { bundle: r.bundle, walk: r.walk });
@@ -76,7 +78,7 @@ export async function runQueue(d: QueueDeps): Promise<void> {
       // A failed lookup (undefined) is tried again on a later visit.
       if (found !== undefined) e = { ...e, lyrics: found };
     }
-    await d.store.put(e!);
+    await keep(e!);
     d.local.remember(e!);
     d.onSong(e!);
   }

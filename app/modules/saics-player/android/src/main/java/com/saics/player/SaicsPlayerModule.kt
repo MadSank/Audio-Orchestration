@@ -12,13 +12,13 @@ import android.view.KeyEvent
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.saics.player.engine.MusicFiles
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONObject
 
 private const val PICK_FOLDER = 4711
-private val AUDIO_EXT = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav", "mpeg", "mp4")
 
 /** JS bridge: folder access, library scan, playback controls, settings, Button test events. */
 class SaicsPlayerModule : Module() {
@@ -181,7 +181,6 @@ class SaicsPlayerModule : Module() {
             val mime = c.getString(2) ?: ""
             val path = if (rel.isEmpty()) name else "$rel/$name"
             if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-              if (name == "_set_aside") continue
               if (name == ".saics") {
                 saicsDoc = id
                 val kids = children(tree, id)
@@ -190,8 +189,8 @@ class SaicsPlayerModule : Module() {
                 walkSaics(tree, id, { libraryJson = it; saicsRoot = rel }) { bundles = it }
                 continue
               }
-              walk(id, path)
-            } else if (name.substringAfterLast('.', "").lowercase() in AUDIO_EXT) {
+              if (MusicFiles.folder(name)) walk(id, path)
+            } else if (MusicFiles.song(name)) {
               files.add(path to DocumentsContract.buildDocumentUriUsingTree(tree, id))
             }
           }
