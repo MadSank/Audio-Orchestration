@@ -57,9 +57,12 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - PC, crashes: a seam measurement or a song's features cut off by a blue screen stayed broken and stopped every later `saics portals`; a song analysed again kept measurements of its old beats; `reanalyse.py` wrote song files in place. All saved in one step now, and broken or outdated measurements are made again. The library is fine: all 507 match.
 - Phone, Crate and Groups, found by trying them on the emulator and seen fixed there (03:20 to 03:45, 0 crashes):
   - Crate: Just played, Most played and Hidden sat above the list and didn't scroll. They now scroll with it. By key and By tempo put songs that aren't read yet last.
-  - Groups: the first tap after a search only closed the keyboard, and a search without a match showed nothing. Back now stops a merge instead of leaving the screen (this one wasn't confirmed: the first Back only closed the keyboard).
+  - Groups: the first tap after a search only closed the keyboard, and a search without a match showed nothing. Back now stops a merge instead of leaving the screen (seen working at 04:25).
 - PC, your keep/ban lists: `saics eval feedback` run from another folder, or with the ratings moved, emptied the list of jumps you rated. Now it leaves the list alone and says so. Your lists are intact: 176 jumps, 23 portals.
 - PC, Gemini judge: a line cut off by a crash stopped every later run, a half-made audio copy could be judged, and a reply of an odd shape stopped the run. Fixed; the result files on disk are all fine. Not run against Gemini itself.
+- Phone, largest "Font size" setting (tried on the emulator at 04:22): the Groups search box was cut in half and the first lines of Plan the Jukebox ran off the edge. Fixed in the code with a test, but **not built or seen on a screen yet**: the 03:38 builds don't have it.
+  - Still open: a wrong `saics://` link shows a plain developer page ("Unmatched Route", with a Sitemap link). It should go to the home screen.
+- Read, nothing found: `render.py`, `schema.py`, `portal_check.py`, `taste.py`, the app's build plugins, `play-check.mjs`.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).

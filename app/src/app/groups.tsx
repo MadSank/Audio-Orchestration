@@ -63,7 +63,7 @@ export default function Groups() {
           {merging ? `Pick the song that “${displayName(merging.name).title}” belongs to.` : `Versions of one song live together. ${counted(groups.length, "song")}, ${counted(tracks.length, "version")}; no audio is touched.`}
         </Narrow>
         {!canWrite ? <Mono c={color.ember} numberOfLines={2} style={{ marginTop: 4 }}>Read-only folder: tap Change folder on the Under your thumb page to save changes.</Mono> : null}
-        <TextInput value={q} onChangeText={setQ} placeholder="Find a song" placeholderTextColor={color.paperDim} style={s.input} accessibilityLabel="Find a song" />
+        <TextInput maxFontSizeMultiplier={1.4} value={q} onChangeText={setQ} placeholder="Find a song" placeholderTextColor={color.paperDim} style={s.input} accessibilityLabel="Find a song" />
       </View>
       <FlatList
         data={shown}
@@ -116,6 +116,6 @@ function Group({ group, open, merging, onPress, onMerge, onSplit, onLoopable }: 
 
 const s = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  input: { height: 44, paddingHorizontal: 0, color: color.paper, fontFamily: font.narrow, fontSize: 17 },
+  input: { minHeight: 48, paddingVertical: 0, paddingHorizontal: 0, color: color.paper, fontFamily: font.narrow, fontSize: 17 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 48 },
 });

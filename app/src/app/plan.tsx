@@ -234,7 +234,7 @@ export default function Plan() {
     <SafeAreaView style={{ flex: 1, backgroundColor: color.night }} edges={["top", "bottom"]}>
       <View style={{ paddingHorizontal: 24, paddingTop: 14, paddingBottom: 6 }}>
         <Head accessibilityRole="header" size={44 * k}>Plan the{"\n"}Jukebox</Head>
-        <Mono style={{ marginTop: 6 }}>
+        <Mono numberOfLines={2} style={{ marginTop: 6 }}>
           {playing ? `NOW IN SLOT ${nowSlot} · ` : ""}PINNED SONGS KEEP THEIR TURN · SKIPS COUNT
         </Mono>
         <View style={s.line}>
@@ -249,7 +249,7 @@ export default function Plan() {
       {adding ? (
         <View style={{ flex: 1, paddingHorizontal: 24 }}>
           <View style={s.searchRow}>
-            <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Find a song" accessibilityLabel="Find a song" placeholderTextColor={color.unread}
+            <TextInput maxFontSizeMultiplier={1.4} autoFocus value={q} onChangeText={setQ} placeholder="Find a song" accessibilityLabel="Find a song" placeholderTextColor={color.unread}
               style={s.search} />
             {/* up here: at the bottom the keyboard covers it */}
             <Word label={pick ? "Other songs" : "Cancel"} onPress={() => (pick ? setPick(null) : closeSearch())} />
@@ -313,10 +313,10 @@ export default function Plan() {
                     {ranging === x.uri ? (
                       <View style={s.line}>
                         <Narrow>Somewhere from slot</Narrow>
-                        <TextInput autoFocus value={fromText} onChangeText={(t) => setFromText(t.replace(/[^0-9]/g, "").slice(0, 3))}
+                        <TextInput maxFontSizeMultiplier={1.4} autoFocus value={fromText} onChangeText={(t) => setFromText(t.replace(/[^0-9]/g, "").slice(0, 3))}
                           keyboardType="number-pad" selectTextOnFocus accessibilityLabel="First slot" style={s.rangeInput} />
                         <Narrow>to</Narrow>
-                        <TextInput value={toText} onChangeText={(t) => setToText(t.replace(/[^0-9]/g, "").slice(0, 3))}
+                        <TextInput maxFontSizeMultiplier={1.4} value={toText} onChangeText={(t) => setToText(t.replace(/[^0-9]/g, "").slice(0, 3))}
                           keyboardType="number-pad" returnKeyType="done" selectTextOnFocus onSubmitEditing={() => typeRange(x.uri)}
                           accessibilityLabel="Last slot" style={s.rangeInput} />
                         <Word label="OK" onPress={() => typeRange(x.uri)} />
@@ -341,7 +341,7 @@ export default function Plan() {
             <View style={[s.row, item.slot === nowSlot && { opacity: 0.55 }]}>
               {pinnedNow(item) && item.uri && item.slot > nowSlot ? (
                 editing === item.uri ? (
-                  <TextInput autoFocus value={slotText} onChangeText={(t) => setSlotText(t.replace(/[^0-9]/g, "").slice(0, 3))}
+                  <TextInput maxFontSizeMultiplier={1.4} autoFocus value={slotText} onChangeText={(t) => setSlotText(t.replace(/[^0-9]/g, "").slice(0, 3))}
                     keyboardType="number-pad" returnKeyType="done" selectTextOnFocus
                     onSubmitEditing={() => typeSlot(item.uri!)} onBlur={() => typeSlot(item.uri!)}
                     accessibilityLabel="Slot number" style={[s.slot, s.slotInput]} />
@@ -410,7 +410,7 @@ export default function Plan() {
 }
 
 const s = StyleSheet.create({
-  line: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
+  line: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, marginTop: 6 },
   step: { minWidth: target.min, alignItems: "center" },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 8 },
   overKeyboard: { paddingBottom: 380 }, // the last results scroll clear of the keyboard

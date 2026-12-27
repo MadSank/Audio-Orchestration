@@ -62,13 +62,13 @@ export default function Versus() {
       <Narrow style={{ marginTop: 4 }}>Two artists, their songs taking turns.</Narrow>
 
       <View style={s.row}>
-        <TextInput value={a} onChangeText={setA} onFocus={() => setWhich("a")} placeholder="First artist"
+        <TextInput maxFontSizeMultiplier={1.4} value={a} onChangeText={setA} onFocus={() => setWhich("a")} placeholder="First artist"
           placeholderTextColor={color.paperDim} style={[s.input, which === "a" && s.on]} accessibilityLabel="First artist" />
         <Mono>{a.trim() ? counted(countA, "song") : ""}</Mono>
       </View>
       <Head size={22} c={color.ember}>vs</Head>
       <View style={s.row}>
-        <TextInput value={b} onChangeText={setB} onFocus={() => setWhich("b")} placeholder="Second artist"
+        <TextInput maxFontSizeMultiplier={1.4} value={b} onChangeText={setB} onFocus={() => setWhich("b")} placeholder="Second artist"
           placeholderTextColor={color.paperDim} style={[s.input, which === "b" && s.on]} accessibilityLabel="Second artist" />
         <Mono>{b.trim() ? counted(countB, "song") : ""}</Mono>
       </View>
@@ -96,7 +96,7 @@ export default function Versus() {
 }
 
 const s = StyleSheet.create({
-  input: { flex: 1, height: 48, paddingHorizontal: 0, color: color.paper, fontFamily: font.narrow, fontSize: 20 },
+  input: { flex: 1, minHeight: 48, paddingVertical: 0, paddingHorizontal: 0, color: color.paper, fontFamily: font.narrow, fontSize: 20 },
   on: { color: color.ember },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 48 },
 });
