@@ -13,7 +13,7 @@ The owner set the loop before sleeping: finish open work, hunt for bugs, fix the
 - Website: `player.ts`, `web/`, `analysis/client.ts`, `App.tsx`, `Plan.tsx`, `Turntable.tsx`, `road.ts`, `foreverWalk.ts`, `runRules.ts`
 - Phone: `SaicsPlayerModule.kt` (the folder scan), `SaicsPlayer.kt`, `Renderer.kt`, `Speed.kt`, `SoundGain.kt`, `MixWalk.kt`, `Jukebox.kt`, `Engine.kt`, `Pcm.kt`, `ForeverWalk.kt`, `RunRules.kt`, `Butter.kt`, `Vinyl.kt`, `Sounds.kt`, `LiveCard.kt`, `UnwoundView.kt`, `UnwoundStage.kt`, `Fit.kt` and the small engine files
 - Phone screens: versions, last ride, groups, lyrics, the seek line, Artist vs Artist (nothing found)
-- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`, `triage.py`, `groups.py`, `cli.py`, every phone screen, the website's panels and folder reading
+- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`, `triage.py`, `groups.py`, `cli.py`, every phone screen, the website's panels and folder reading, the PC's `portals.py`, `mixwalk.py`, `jukebox.py`
 
 ## Found and fixed
 Each one with a test that failed first. All 457 engine tests pass afterwards (83 skipped).
@@ -45,7 +45,7 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - PC, setting files aside: a run cut off halfway refused to carry on; and a duplicate was moved even when the better copy had been deleted since the report. Both fixed.
 - PC, song lists (`--only`, the eval set) saved by PowerShell or Excel lost their first song. Same fault as the lyrics overrides.
 - PC, version labels: "Slowly" counted as slowed, "8 Days" as 8D, "Lyrical" as a lyric video. One song in the library has the wrong label "slowed" because of this; the next `saics triage` and `analyze` put it right.
-- Plan the Jukebox, phone and website: a refused Re-plan during a ride left the button off for good, and in a blind ride Reroll said "Press Re-plan" with that button off. It now stays on during a ride.
+- Plan the Jukebox, phone and website: during a ride, a refused Re-plan left the button off for good (on the phone, until the ride ended or the screen was reopened), and unpinning the last song turned it off too, so that change could not be used. It now stays on during a ride.
 - Website: the Crate search finds accents typed plainly and words in any order, as on the phone; "Like this" works when only another version of the song has been read; group fixes typed by hand with capitals or back slashes count.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)

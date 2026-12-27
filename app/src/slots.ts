@@ -39,7 +39,7 @@ export function includeAnywhere(list: Include[], uri: string, from: number): Inc
 }
 
 /** Whether Start (or, during a ride, Re-plan) can be pressed. A ride can always be planned again: after a
- * refused plan too, and with nothing pinned, for a blind ride's rerolls. [asked]: songs pinned or included. */
+ * refused plan too, and once its last pinned song is unpinned. [asked]: songs pinned or included. */
 export const canStart = (s: { playing: boolean; error: string | null; asked: number }): boolean =>
   s.playing || (!s.error && s.asked > 0);
 

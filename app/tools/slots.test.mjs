@@ -63,7 +63,7 @@ test("Reroll all draws again when most slots kept their song", () => {
   assert.equal(tooAlike(plan("ab", [1, 2]), plan("ab", [1, 2])), false); // nothing could change
 });
 
-test("Re-plan stays on during a ride: after a refused plan, and with nothing pinned (a blind ride's reroll)", () => {
+test("Re-plan stays on during a ride: after a refused plan, and once the last song is unpinned", () => {
   assert.equal(canStart({ playing: true, error: "Slot 3 is taken", asked: 2 }), true);
   assert.equal(canStart({ playing: true, error: null, asked: 0 }), true);
 });
