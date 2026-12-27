@@ -21,7 +21,7 @@ export function displayName(raw: string): { title: string; artist: string } {
 
 /** "slowed+reverb" -> "Slowed + reverb" (design: version labels start with a capital). */
 export function versionLabel(v: string): string {
-  const s = v.replace(/\+/g, " + ");
+  const s = v.replace(/\s*\+\s*/g, " + ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

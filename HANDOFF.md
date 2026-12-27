@@ -201,6 +201,10 @@ needs are repeated below. Last updated 2026-12-25.
 6. **Phone Speed:** Slowed, Sped up and Nightcore scale with each song's tempo, and only
    the names are shown, not the numbers. The website still uses fixed amounts; bringing
    it in line is open.
+   Since 2026-12-27 seven more sounds follow them (`Sounds.kt`, listed in `Speed.ALL`): Slowed + reverb, Bass boost,
+   8D, Lo-fi, Underwater (all matching `versions.py`, `SoundsTest`), Concert hall and Old radio. Every song has them
+   as rings on the Versions record; on the helmet they are Next x3. Each keeps itself as loud as the song (`Level`).
+   The website doesn't have them yet. Voice change: only test clips so far (`eval/results/voice-try/`), unrated.
 
 ### Open threads
 
