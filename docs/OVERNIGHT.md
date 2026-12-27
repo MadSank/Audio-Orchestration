@@ -47,6 +47,12 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - PC, version labels: "Slowly" counted as slowed, "8 Days" as 8D, "Lyrical" as a lyric video. One song in the library has the wrong label "slowed" because of this; the next `saics triage` and `analyze` put it right.
 - Plan the Jukebox, phone and website: during a ride, a refused Re-plan left the button off for good (on the phone, until the ride ended or the screen was reopened), and unpinning the last song turned it off too, so that change could not be used. It now stays on during a ride.
 - Website: the Crate search finds accents typed plainly and words in any order, as on the phone; "Like this" works when only another version of the song has been read; group fixes typed by hand with capitals or back slashes count.
+- Plan the Jukebox, found by trying it on the emulator (02:20 to 02:50):
+  - Phone: a song could be refused with "can't be pinned" although nothing was wrong with it, because the plan was checked against the station chosen last, not the Jukebox's own songs. Fixed; planning also works while another song plays.
+  - Phone and website: a pin that was refused, or was waiting for Re-plan, wasn't shown, so it couldn't be taken off. Now it is listed with a ×.
+  - Phone: the keyboard covered Cancel and the last search results, and a search without a match showed nothing. The phone's Back now closes the search, not the whole plan.
+  - A song unpinned during a ride still said "pinned" until Re-plan. Now it says "unpinned".
+  - Seen working: pinning, starting, pinning and unpinning during a ride, Re-plan with nothing pinned (the fix from 01:44). On the website only the refused plan was tried in a browser; the changes during a ride weren't.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -58,11 +64,12 @@ The phone finds portals between songs it read itself, for people without the PC.
 
 ## Waiting for the owner
 - Review tonight's work on `v6`, then decide about pushing. The live website still has the faults listed above.
-- Install the new phone build (made 01:49 from `v6`, all fixes up to then) when the phone is plugged in. The newest fixes, from 01:44 on, were tested by the test suites only, not on an emulator.
-- Store bundle rebuilt at 01:50, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (113 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
+- Install the new phone build (made 02:51 from `v6`, all fixes in it) when the phone is plugged in.
+- Store bundle rebuilt at 02:52, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (113 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
-- Checks at 01:50: 478 engine tests (83 skipped), 59 app tests, 250 website tests (1 skipped), all passing; the 314 phone player tests passed earlier tonight and that code hasn't changed since.
+- Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
+- Checks at 02:52: 478 engine tests (83 skipped, not rerun since 01:50, that code hasn't changed), 314 phone player tests, 61 app tests, 251 website tests (1 skipped), all passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 
 ## Canon, seen from the user's side
 - 00:05: `canon resources` couldn't reach its database (Docker is stopped), so no claim was possible. The error said so clearly. Asked the Canon session.
