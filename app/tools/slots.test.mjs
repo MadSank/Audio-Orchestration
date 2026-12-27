@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { canStart, includeAnywhere, placePin, tooAlike } from "../src/slots.ts";
+import { canStart, includeAnywhere, placePin, tooAlike, unshown } from "../src/slots.ts";
 
 const pins = [{ uri: "a", slot: 1 }, { uri: "killa", slot: 3 }, { uri: "b", slot: 7 }];
 
@@ -72,4 +72,14 @@ test("Start needs a plan that works", () => {
   assert.equal(canStart({ playing: false, error: null, asked: 1 }), true);
   assert.equal(canStart({ playing: false, error: null, asked: 0 }), false);
   assert.equal(canStart({ playing: false, error: "Slot 3 is taken", asked: 1 }), false);
+});
+
+test("a pin the plan doesn't show is listed, so a refused one can be taken off", () => {
+  const ids = { a: "1", b: "2", c: "3" };
+  const rows = [{ slot: 1, trackId: "1", pinned: true }, { slot: 2, trackId: "9", pinned: false }, { slot: 3, trackId: "2", pinned: true }];
+  const mine = [{ uri: "a", slot: 1 }, { uri: "b", slot: 3 }, { uri: "c", slot: 5 }];
+  assert.deepEqual(unshown(mine, rows, (u) => ids[u], 0).map((p) => p.uri), ["c"]);
+  assert.deepEqual(unshown(mine, [], (u) => ids[u], 0).map((p) => p.uri), ["a", "b", "c"]); // refused from the start
+  assert.deepEqual(unshown([{ uri: "b", slot: 4 }], rows, (u) => ids[u], 0).map((p) => p.slot), [4]); // moved
+  assert.deepEqual(unshown(mine, [], (u) => ids[u], 3).map((p) => p.uri), ["c"]); // slots already played don't count
 });

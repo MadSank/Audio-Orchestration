@@ -221,7 +221,7 @@ class Engine(private val context: Context, private val listener: Listener) {
     log("jukebox index: ${jukeIndex?.tracks?.size ?: 0} songs")
   }
 
-  private fun outsidePool(g: PortalGraph): Set<String> = pool?.let { p -> g.tracks.keys.filterTo(HashSet()) { it !in p } } ?: emptySet()
+  private fun outsidePool(g: PortalGraph, songs: Set<String>? = pool): Set<String> = songs?.let { p -> g.tracks.keys.filterTo(HashSet()) { it !in p } } ?: emptySet()
 
   /** The Jukebox walks the PC's portals: without one among these songs it would play a single song round and round. */
   fun canJukebox(ids: Set<String>): Boolean = graphLoading || graph?.covers(ids) == true
@@ -233,16 +233,17 @@ class Engine(private val context: Context, private val listener: Listener) {
   private inline fun <T> named(block: () -> T): T =
     try { block() } catch (e: IllegalArgumentException) { throw IllegalArgumentException(readable(e.message ?: "Can't plan that"), e) }
 
-  /** A plan for the Plan screen: any thread but the main one (it takes seconds). Throws IllegalArgumentException for bad pins. */
-  fun planJukebox(pins: Map<Int, String>, completions: Int, asks: JukeboxAsks = JukeboxAsks.NONE): JukeboxPlan {
+  /** A plan for the Plan screen, among [songs]: the Jukebox's own, whatever station is playing. Any thread but the
+   *  main one (it takes seconds). Throws IllegalArgumentException for bad pins. */
+  fun planJukebox(songs: Set<String>, pins: Map<Int, String>, completions: Int, asks: JukeboxAsks = JukeboxAsks.NONE): JukeboxPlan {
     val g = graph ?: throw IllegalArgumentException(NO_JUKEBOX)
-    return named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).plan(pins, completions, asks = asks) }
+    return named { JukeboxPlanner(g, jukeIndex, outsidePool(g, songs)).plan(pins, completions, asks = asks) }
   }
 
   /** The pins' checks alone, for refusing a bad Start before anything changes (cheap). */
-  fun validateJukebox(pins: Map<Int, String>, asks: JukeboxAsks = JukeboxAsks.NONE) {
+  fun validateJukebox(songs: Set<String>, pins: Map<Int, String>, asks: JukeboxAsks = JukeboxAsks.NONE) {
     val g = graph ?: throw IllegalArgumentException(NO_JUKEBOX)
-    named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).validate(pins, asks) }
+    named { JukeboxPlanner(g, jukeIndex, outsidePool(g, songs)).validate(pins, asks) }
   }
 
   /**

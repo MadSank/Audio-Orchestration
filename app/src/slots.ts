@@ -43,6 +43,11 @@ export function includeAnywhere(list: Include[], uri: string, from: number): Inc
 export const canStart = (s: { playing: boolean; error: string | null; asked: number }): boolean =>
   s.playing || (!s.error && s.asked > 0);
 
+/** The pins [rows] don't show: refused ones, and during a ride those waiting for Re-plan. Slots up to [after] have
+ * played. [idOf]: a song's analysis id (two copies of a song share one). */
+export const unshown = (pins: Pin[], rows: Row[], idOf: (uri: string) => string | undefined, after: number): Pin[] =>
+  pins.filter((p) => p.slot > after && !rows.some((r) => r.pinned && r.slot === p.slot && r.trackId === idOf(p.uri)));
+
 type Row = { slot: number; trackId: string; pinned: boolean };
 
 /** More than half of the slots that could have changed kept their song. */

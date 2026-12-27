@@ -1,11 +1,11 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { BackHandler, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { JUKEBOX, type JukeboxInclude, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
-import { canStart, includeAnywhere, placePin, tooAlike } from "../slots";
+import { canStart, includeAnywhere, placePin, tooAlike, unshown } from "../slots";
 import { keyColor, Mono, Narrow, Head, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font, target } from "../theme/tokens";
@@ -105,6 +105,31 @@ export default function Plan() {
   // While it plays, the live plan (from the slot playing); edits apply with Re-plan.
   const shown: JukeboxRow[] = playing ? state!.jukebox!.plan ?? [] : rows;
 
+  // Pins the list can't show (refused, or waiting for Re-plan), so that they can be seen and taken off.
+  const waiting = playing || error ? unshown(pins ?? [], shown, (u) => versionOf.get(u)?.trackId, nowSlot) : [];
+  const later = () => { if (playing) setNote("Press Re-plan to hear the change."); };
+
+  // The phone's Back closes the search, not the whole plan.
+  useEffect(() => {
+    if (!adding) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeSearch();
+      return true;
+    });
+    return () => sub.remove();
+  }, [adding]);
+
+  function closeSearch() {
+    setPick(null);
+    setAdding(false);
+    setQ("");
+  }
+
+  function unpin(uri: string) {
+    setPins((p) => (p ?? []).filter((x) => x.uri !== uri));
+    later();
+  }
+
   const found = useMemo(() => {
     const words = fold(q).split(" ").filter(Boolean);
     if (!words.length) return [];
@@ -115,6 +140,7 @@ export default function Plan() {
   }, [groups, q]);
 
   function move(uri: string, by: number) {
+    later();
     setPins((p) => {
       if (!p) return p;
       const others = new Set(p.filter((x) => x.uri !== uri).map((x) => x.slot));
@@ -139,18 +165,16 @@ export default function Plan() {
       const last = Math.max(nowSlot, ...list.map((x) => x.slot));
       return [...list, { uri, slot: last > 0 ? last + 2 : 1 }];
     });
-    setQ("");
-    setAdding(false);
-    setPick(null);
+    closeSearch();
+    later();
   }
 
   /** A song to play somewhere in the slots still open, in any order with the other included ones. */
   function include(uri: string) {
     const from = Math.max(1, nowSlot + 1);
     setIncludes((l) => includeAnywhere(l, uri, from));
-    setQ("");
-    setAdding(false);
-    setPick(null);
+    closeSearch();
+    later();
   }
 
   function typeRange(uri: string) {
@@ -223,11 +247,16 @@ export default function Plan() {
 
       {adding ? (
         <View style={{ flex: 1, paddingHorizontal: 24 }}>
-          <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Find a song" accessibilityLabel="Find a song" placeholderTextColor={color.unread}
-            style={s.search} />
+          <View style={s.searchRow}>
+            <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Find a song" accessibilityLabel="Find a song" placeholderTextColor={color.unread}
+              style={s.search} />
+            {/* up here: at the bottom the keyboard covers it */}
+            <Word label={pick ? "Other songs" : "Cancel"} onPress={() => (pick ? setPick(null) : closeSearch())} />
+          </View>
           {pick ? (
             <FlatList
               data={playable(pick)}
+              contentContainerStyle={s.overKeyboard}
               keyExtractor={(v) => v.uri}
               keyboardShouldPersistTaps="handled"
               ListHeaderComponent={<Mono style={{ marginBottom: 4 }}>Which version of {displayName(pick.name).title}?</Mono>}
@@ -241,6 +270,8 @@ export default function Plan() {
           ) : (
             <FlatList
               data={found}
+              contentContainerStyle={s.overKeyboard}
+              ListEmptyComponent={q.trim() ? <Narrow>{`No song that can be planned matches “${q.trim()}”.`}</Narrow> : undefined}
               keyExtractor={(g) => g.id}
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
@@ -251,7 +282,6 @@ export default function Plan() {
               )}
             />
           )}
-          <Word label={pick ? "Other songs" : "Cancel"} onPress={() => (pick ? setPick(null) : (setAdding(false), setQ("")))} />
         </View>
       ) : (
         <FlatList
@@ -260,12 +290,21 @@ export default function Plan() {
           keyExtractor={(r) => `${r.slot}`}
           contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 8, paddingBottom: editing ? 900 : 8 }}
           onScrollToIndexFailed={() => {}}
-          ListEmptyComponent={<Narrow>{pins?.length ? "Planning…" : "Pin a song to a slot. The songs between are chosen so each one flows into the next."}</Narrow>}
+          ListEmptyComponent={error ? undefined : <Narrow>{pins?.length || includes.length ? "Planning…" : "Pin a song to a slot. The songs between are chosen so each one flows into the next."}</Narrow>}
           keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={error || note || includes.length || Object.keys(avoid).length ? (
+          ListHeaderComponent={error || note || waiting.length || includes.length || Object.keys(avoid).length ? (
             <View style={{ marginBottom: 8 }}>
               {error ? <Narrow c={color.ember}>{error}</Narrow> : null}
               {note ? <Narrow c={color.paperDim}>{note}</Narrow> : null}
+              {waiting.map((x) => (
+                <View key={`pin ${x.uri}`} style={s.inc}>
+                  <View style={{ flex: 1 }}>
+                    <Head size={17} numberOfLines={1}>{displayName(versionOf.get(x.uri)?.title ?? x.uri).title}</Head>
+                    <Mono c={color.ember}>{`PINNED · SLOT ${x.slot}${playing ? " · AFTER RE-PLAN" : ""}`}</Mono>
+                  </View>
+                  <Word label="×" size={22} onPress={() => unpin(x.uri)} accessibilityLabel="Unpin" style={s.step} />
+                </View>
+              ))}
               {includes.map((x) => (
                 <View key={x.uri} style={s.inc}>
                   <View style={{ flex: 1 }}>
@@ -338,7 +377,7 @@ export default function Plan() {
                 <View style={s.moves}>
                   <Word label="‹" size={24} onPress={() => move(item.uri!, -1)} accessibilityLabel="Earlier" style={s.step} />
                   <Word label="›" size={24} onPress={() => move(item.uri!, 1)} accessibilityLabel="Later" style={s.step} />
-                  <Word label="×" size={22} onPress={() => setPins((p) => (p ?? []).filter((x) => x.uri !== item.uri))} accessibilityLabel="Unpin" style={s.step} />
+                  <Word label="×" size={22} onPress={() => unpin(item.uri!)} accessibilityLabel="Unpin" style={s.step} />
                 </View>
               ) : null}
             </View>
@@ -372,7 +411,9 @@ export default function Plan() {
 const s = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
   step: { minWidth: target.min, alignItems: "center" },
-  search: { fontFamily: font.narrow, fontSize: 20, color: color.paper, borderBottomWidth: 1, borderColor: color.groove, paddingVertical: 8, marginBottom: 8 },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 8 },
+  overKeyboard: { paddingBottom: 380 }, // the last results scroll clear of the keyboard
+  search: { flex: 1, fontFamily: font.narrow, fontSize: 20, color: color.paper, borderBottomWidth: 1, borderColor: color.groove, paddingVertical: 8 },
   found: { minHeight: 64, justifyContent: "center", paddingVertical: 6 },
   row: { flexDirection: "row", alignItems: "center", minHeight: 76, paddingVertical: 6, gap: 12 },
   slot: { width: 44, textAlign: "right" },

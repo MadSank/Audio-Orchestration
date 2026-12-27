@@ -908,12 +908,14 @@ class PlaybackService : MediaLibraryService() {
   fun planJukebox(
     pins: Map<Int, String>, completions: Int, includes: List<Triple<String, Int, Int>> = emptyList(), avoid: Map<Int, Set<String>> = emptyMap(), seed: Int = 0,
   ): List<Map<String, Any?>> =
-    player.engine.planJukebox(trackPins(pins), completions, trackAsks(includes, avoid, seed)).slots.map { player.engine.jukeboxRow(it) }
+    player.engine.planJukebox(jukeboxSongs(), trackPins(pins), completions, trackAsks(includes, avoid, seed)).slots.map { player.engine.jukeboxRow(it) }
 
   /** The Jukebox's songs: analysed, and never the lofi pick-only ones. */
   private fun jukeboxPool() = library.filter { it.trackId.isNotEmpty() && "lofi vhs" !in it.file.lowercase() }
 
-  private fun canJukebox() = player.engine.canJukebox(jukeboxPool().map { it.trackId }.toSet())
+  private fun jukeboxSongs() = jukeboxPool().map { it.trackId }.toSet()
+
+  private fun canJukebox() = player.engine.canJukebox(jukeboxSongs())
 
   /** Start the Jukebox with these pins (none: Blind); while it plays, re-plan after the song playing. */
   fun startJukebox(
@@ -924,7 +926,7 @@ class PlaybackService : MediaLibraryService() {
     require(canJukebox()) { Engine.NO_JUKEBOX } // before anything changes
     val tp = trackPins(pins)
     val asks = trackAsks(includes, avoid, seed)
-    if (tp.isNotEmpty() || asks.includes.isNotEmpty()) player.engine.validateJukebox(tp, asks) // refuse bad pins before anything changes
+    if (tp.isNotEmpty() || asks.includes.isNotEmpty()) player.engine.validateJukebox(jukeboxSongs(), tp, asks) // refuse bad pins before anything changes
     upNext = null
     // Playing or paused, the ride carries on: re-plan after the song in hand (with any new completions).
     val replan = station == JUKEBOX && player.engine.current != null
