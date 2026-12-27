@@ -12,6 +12,7 @@ import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLe
 import { perSide, sides, versusBlocked, versusQueue } from "../core/versus";
 import { arcBpm, arcPool } from "../core/arc";
 import { notAgain, readHidden, saveHidden, songKey } from "../core/hidden";
+import { Trail } from "../core/trail";
 import { heard, readHeard, type Heard } from "../core/history";
 import { insertNext } from "../core/upNext";
 import { likeThis } from "../core/likeThis";
@@ -113,6 +114,7 @@ export class Player {
   private songStartMs = 0;
   private plans: Plans | null = null;
   private mixOn = false;
+  private trail = new Trail<Track>((t) => songKey(t));
   private entered = false;
   private stationIndex = -1;
   private queue: Track[] = [];
@@ -777,6 +779,7 @@ export class Player {
       L.walk?.newVisit();
       const i = placeOf(this.queue, this.index, L.track); // its next turn: a queue may hold a song twice
       this.upNextArrived(L.track.file); // Play next: a pick has come
+      this.trail.arrived(L.track);
       if (i >= 0) this.index = i;
       if (prev && (seg.why === "move" || seg.why === "skip")) {
         this.emit({ type: "portal", kind: seg.move?.kind ?? "cut", title: L.track.title, pair: seg.move?.kind === "portal" ? seg.move.pair : "" });
@@ -1191,7 +1194,10 @@ playNext(t: Track): boolean {
       this.lastBar = -2;
       return;
     }
-    if (this.position() < 5 && this.index > 0 && !this.mixOn) {
+    if (this.position() < 5 && this.mixOn) {
+      const t = this.trail.back((x) => !this.isBad(x.file) && !this.notAgainSongs.has(songKey(x)));
+      if (t) return void this.startNow(t, "skip");
+    } else if (this.position() < 5 && this.index > 0) {
       this.index--; // the song before, not an earlier turn of the same song
       void this.startNow(this.queue[this.index], "skip");
       return;

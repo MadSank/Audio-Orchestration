@@ -107,6 +107,7 @@ class Engine(private val context: Context, private val listener: Listener) {
   private var queue: List<Song> = emptyList()
   private var library: List<Song> = emptyList()
   @Volatile private var index = 0
+  private val trail = Trail<Song> { it.group.ifEmpty { it.id } }
   /** The queue's place now (a queue may hold a song twice: Artist vs Artist), for the session and the saved queue. */
   val place get() = index
   /** Shuffle off: Next goes to the next song in the station's order, Forever or not. */
@@ -486,7 +487,7 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   /** Previous. In the Jukebox: [juke] ONE_MORE plays this song once more (no seek); FROM_TOP
    *  takes it to its start, keeping the passes played (FROM_TOP_UNDO also takes back the pass a
-   *  first tap just added). Elsewhere: restart, or the song before within 5 s. */
+   *  first tap just added). Elsewhere: restart, or within 5 s the song before (in a mix: the one heard before). */
   fun previous(juke: JukePrev = JukePrev.ONE_MORE) = post {
     val s = renderer.slot
     val sec = if (s >= 0) renderer.frame.toDouble() / ENGINE_RATE else 0.0
@@ -503,7 +504,12 @@ class Engine(private val context: Context, private val listener: Listener) {
       lastKey = Long.MIN_VALUE // refresh the card (passes, next hand-off)
       return@post
     }
-    val before = if (sec < 5.0) UpNext.before(queue, index) { canPlay(it) } else -1
+    if (sec < 5.0 && mixActive) trail.back { canPlay(it) }?.let {
+      renderer.pending.get()?.let { p -> if (p.tag == TAG_JUMP) renderer.pending.compareAndSet(p, null) }
+      intent = Intent(Kind.PREVIOUS, it)
+      return@post
+    }
+    val before = if (sec < 5.0 && !mixActive) UpNext.before(queue, index) { canPlay(it) } else -1
     intent = if (before >= 0) {
       index = before // the song before, not an earlier turn of the same song (a queue may repeat one)
       Intent(Kind.PREVIOUS, queue[index])
@@ -1157,6 +1163,7 @@ class Engine(private val context: Context, private val listener: Listener) {
         event("portal", "cut|${l.song.title}") // a skip: the same two hands, without the beat match
       }
       skipTo = null
+      trail.arrived(l.song)
       l.walk?.newVisit() // back in a song it played before: every jump is new again
       index = Versus.placeOf(queue, maxOf(index, 0)) { it.id == l.song.id }.let { if (it >= 0) it else index }
       log("playing ${l.song.title} [${l.song.version}] bundle=${l.bundle != null} decoded=${l.pcm.complete}")

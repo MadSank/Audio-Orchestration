@@ -97,6 +97,29 @@ describe("the player", () => {
     expect(p.currentFile).toBe("b");
   });
 
+  it("goes back to the song really played before, in a mix that doesn't follow the queue", async () => {
+    saved.set("saics.shuffle", "true"); // Next picks any other song
+    const p = new Player();
+    p.setLibrary(folder(["a", "b", "c", "d", "e", "f", "g", "h"]));
+    p.startStation(0);
+    await run(p, 1);
+    const heard = [p.currentFile];
+    for (let i = 0; i < 4; i++) {
+      p.next(false);
+      await run(p, 3);
+      heard.push(p.currentFile);
+    }
+    expect(heard.every((f, i) => f !== heard[i - 1])).toBe(true);
+    for (const f of heard.slice(0, -1).reverse()) {
+      p.previous();
+      await run(p, 2);
+      expect(p.currentFile).toBe(f);
+    }
+    p.previous(); // nothing before the first song: from the top
+    await run(p, 1);
+    expect(p.currentFile).toBe(heard[0]);
+  });
+
   it("leaves the song playing when the one picked by hand can't be opened", async () => {
     const p = new Player();
     p.setLibrary(folder(["a", "b", "c"], ["b"]));
