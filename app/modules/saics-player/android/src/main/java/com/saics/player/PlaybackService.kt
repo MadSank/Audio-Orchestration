@@ -194,6 +194,7 @@ class PlaybackService : MediaLibraryService() {
     player.engine.setVinylComp(VINYL_COMP_DB)
     prefs.getString("portals", null)?.let { player.engine.setPortals(Uri.parse(it)) }
     prefs.getString("jukeboxIndex", null)?.let { player.engine.setJukeboxIndex(Uri.parse(it)) }
+    if (station == JUKEBOX && !prefs.contains("portals")) station = 0 // a folder without the PC's analysis since
     if (station == JUKEBOX) resumeJukebox() else resumeStation()
     player.addListener(object : Player.Listener {
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -436,6 +437,7 @@ class PlaybackService : MediaLibraryService() {
 
   fun cycleStation() {
     val off = buildSet {
+      if (!canJukebox()) add(JUKEBOX) // no portals: the PC hasn't analysed these songs
       if (versusPool().isEmpty()) add(VERSUS)
       if (!experiments || arcRange() == null) add(ARC) // Tempo arc: an experiment, and it needs analysed tempos
       if (!experiments || likeSeedHere() == null) add(LIKE) // More like this: an experiment, from an analysed song playing
@@ -908,12 +910,18 @@ class PlaybackService : MediaLibraryService() {
   ): List<Map<String, Any?>> =
     player.engine.planJukebox(trackPins(pins), completions, trackAsks(includes, avoid, seed)).slots.map { player.engine.jukeboxRow(it) }
 
+  /** The Jukebox's songs: analysed, and never the lofi pick-only ones. */
+  private fun jukeboxPool() = library.filter { it.trackId.isNotEmpty() && "lofi vhs" !in it.file.lowercase() }
+
+  private fun canJukebox() = player.engine.canJukebox(jukeboxPool().map { it.trackId }.toSet())
+
   /** Start the Jukebox with these pins (none: Blind); while it plays, re-plan after the song playing. */
   fun startJukebox(
     pins: Map<Int, String>, completions: Int, announce: Boolean,
     includes: List<Triple<String, Int, Int>> = jukeboxIncludes, avoid: Map<Int, Set<String>> = jukeboxAvoid,
     seed: Int = kotlin.random.Random.nextInt(1, Int.MAX_VALUE),
   ) {
+    require(canJukebox()) { Engine.NO_JUKEBOX } // before anything changes
     val tp = trackPins(pins)
     val asks = trackAsks(includes, avoid, seed)
     if (tp.isNotEmpty() || asks.includes.isNotEmpty()) player.engine.validateJukebox(tp, asks) // refuse bad pins before anything changes
@@ -940,11 +948,7 @@ class PlaybackService : MediaLibraryService() {
     foreverSetting.enterJukebox() // a new ride: the saved Forever doesn't hold its songs
     player.engine.setForever(forever)
     prefs.edit().putInt("jukeboxSlot", 1).apply()
-    val pool = library.filter { it.trackId.isNotEmpty() && "lofi vhs" !in it.file.lowercase() }
-    if (pool.isEmpty()) {
-      feedback.confirm("error", "No songs. Pick your music folder in the app.")
-      return
-    }
+    val pool = jukeboxPool()
     player.engine.setMix(true, pool.map { it.trackId }.toSet())
     // Planning can outlast the on-screen grace window: carry it to the moment playback starts.
     val fromScreen = SystemClock.elapsedRealtime() < uiPlayUntil
@@ -990,10 +994,13 @@ class PlaybackService : MediaLibraryService() {
 
   /** Builds the station's queue (two-stage shuffle: one version per song group) and plays. */
   fun startStation(index: Int, announce: Boolean, picked: Track? = null) {
-    upNext = null
-    nextTitle.forget()
     if (index == RARE) rareOrder = null // a new draw
     if (index == JUKEBOX) {
+      if (!canJukebox()) {
+        feedback.confirm("error", if (library.isEmpty()) "No songs. Pick your music folder in the app." else Engine.NO_JUKEBOX)
+        return
+      }
+      nextTitle.forget()
       try {
         startJukebox(jukeboxPins, jukeboxCompletions, announce)
       } catch (e: IllegalArgumentException) { // a pinned song has gone: Blind
@@ -1008,6 +1015,8 @@ class PlaybackService : MediaLibraryService() {
       feedback.confirm("error", if (index == VERSUS) "Pick two artists in the app." else "No songs. Pick your music folder in the app.")
       return
     }
+    upNext = null
+    nextTitle.forget()
     player.engine.setJukebox(false)
     player.engine.setVersus(if (index == VERSUS) versusSides else null)
     foreverSetting.leaveJukebox()
@@ -1131,7 +1140,7 @@ class PlaybackService : MediaLibraryService() {
     val tid = library.firstOrNull { it.uri == uri }?.trackId?.takeIf { it.isNotEmpty() }
     val tp = try { trackPins(jukeboxPins) } catch (e: IllegalArgumentException) { emptyMap() }
     val asks = try { trackAsks(jukeboxIncludes, jukeboxAvoid, jukeboxSeed) } catch (e: IllegalArgumentException) { JukeboxAsks.NONE }
-    val pool = library.filter { it.trackId.isNotEmpty() && "lofi vhs" !in it.file.lowercase() }
+    val pool = jukeboxPool()
     player.engine.setMix(true, pool.map { it.trackId }.toSet())
     player.engine.setJukebox(true, tp, jukeboxCompletions, from = tid?.let { slot to it }, asks = asks)
   }

@@ -21,6 +21,9 @@ class PortalGraph(val tracks: Map<String, Track>) {
     val key get() = group.ifEmpty { id }
   }
 
+  /** Whether a walk can start among these songs (track ids). */
+  fun covers(ids: Set<String>): Boolean = ids.any { tracks[it]?.walkable == true }
+
   companion object {
     const val SCHEMA = "saics.portals/2"
 

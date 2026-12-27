@@ -151,6 +151,7 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   // Mix Web (P4a).
   @Volatile private var graph: PortalGraph? = null
+  @Volatile private var graphLoading = false
   private var mix: MixWalk? = null
   // Planned Jukebox: on while its station plays (null otherwise); the walk the engine asks then.
   @Volatile private var jukeIndex: JukeboxIndex? = null
@@ -195,8 +196,13 @@ class Engine(private val context: Context, private val listener: Listener) {
   }
 
   /** `.saics/portals.json`; null or unreadable: no portals, plain playback and Forever only. */
-  fun setPortals(uri: Uri?) = post {
-    graph = uri?.let { readText(it) }?.let { PortalGraph.parse(it) }
+  fun setPortals(uri: Uri?) {
+    graphLoading = uri != null
+    post { loadPortals(uri) }
+  }
+
+  private fun loadPortals(uri: Uri?) {
+    graph = try { uri?.let { readText(it) }?.let { PortalGraph.parse(it) } } finally { graphLoading = false }
     mix = graph?.let { g ->
       MixWalk(g).also { w ->
         w.forever = forever
@@ -216,6 +222,9 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   private fun outsidePool(g: PortalGraph): Set<String> = pool?.let { p -> g.tracks.keys.filterTo(HashSet()) { it !in p } } ?: emptySet()
 
+  /** The Jukebox walks the PC's portals: without one among these songs it would play a single song round and round. */
+  fun canJukebox(ids: Set<String>): Boolean = graphLoading || graph?.covers(ids) == true
+
   /** A planner message with each track id swapped for the song's name (the screen shows it). */
   private fun readable(msg: String): String =
     Regex("[0-9a-f]{16,}").replace(msg) { m -> byTrack[m.value]?.title ?: "A song" }
@@ -225,13 +234,13 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   /** A plan for the Plan screen: any thread but the main one (it takes seconds). Throws IllegalArgumentException for bad pins. */
   fun planJukebox(pins: Map<Int, String>, completions: Int, asks: JukeboxAsks = JukeboxAsks.NONE): JukeboxPlan {
-    val g = graph ?: throw IllegalArgumentException("No portals yet: run the PC analysis and rescan the folder")
+    val g = graph ?: throw IllegalArgumentException(NO_JUKEBOX)
     return named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).plan(pins, completions, asks = asks) }
   }
 
   /** The pins' checks alone, for refusing a bad Start before anything changes (cheap). */
   fun validateJukebox(pins: Map<Int, String>, asks: JukeboxAsks = JukeboxAsks.NONE) {
-    val g = graph ?: throw IllegalArgumentException("No portals yet: run the PC analysis and rescan the folder")
+    val g = graph ?: throw IllegalArgumentException(NO_JUKEBOX)
     named { JukeboxPlanner(g, jukeIndex, outsidePool(g)).validate(pins, asks) }
   }
 
@@ -1276,6 +1285,7 @@ class Engine(private val context: Context, private val listener: Listener) {
 
   companion object {
     private const val TAG = "SaicsEngine"
+    const val NO_JUKEBOX = "The Jukebox needs songs analysed on the PC. The other stations play these."
     const val SLOTS = 4
     const val BLOCK = 512
     const val TICK_MS = 10L

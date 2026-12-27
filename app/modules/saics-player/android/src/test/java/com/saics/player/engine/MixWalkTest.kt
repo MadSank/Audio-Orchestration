@@ -1,6 +1,7 @@
 package com.saics.player.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,6 +21,14 @@ class MixWalkTest {
     PortalGraph.Track(id, group, 120.0, "8A", kinds, bars, listOf(8, 0), breaks, portals)
 
   private fun graph(vararg t: PortalGraph.Track) = PortalGraph(t.associateBy { it.id })
+
+  /** A phone that read its songs by itself has no portals: its Jukebox played one song round and round. */
+  @Test fun theJukeboxNeedsASongThePortalsKnow() {
+    val g = graph(track("a"), track("b"))
+    assertTrue(g.covers(setOf("b", "phone-1")))
+    assertFalse(g.covers(setOf("phone-1", "phone-2")))
+    assertFalse(g.covers(emptySet()))
+  }
 
   private fun MixWalk.go(g: PortalGraph, id: String, jumps: List<Bundle.Jump> = emptyList(), came: Triple<String, Int, Int>? = null) =
     enter(g.tracks.getValue(id), barT, secs, jumps, null, true, 0, came)
