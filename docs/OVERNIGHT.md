@@ -8,6 +8,9 @@ The owner set the loop before sleeping: finish open work, hunt for bugs, fix the
 
 ## Covered
 - PC lyrics and covers: `lyrics.py`, `lyrics_heard.py`, `lyrics_by_ear.py`, `lyrics_extras.py`, `covers.py`
+- Phone, reading songs by itself: `LiteAnalyzer.kt`, `LiteIndex.kt`, `OnlineFiles.kt`, `Decoder.kt`
+- Phone, buttons and calls: `PlaybackService.kt`, `HelmetButtons.kt`, `Feedback.kt`, `Focus.kt`, `SpeakerRule.kt`, `HelmetTour.kt`, `Overrides.kt`
+- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`
 
 ## Found and fixed
 Each one with a test that failed first. All 457 engine tests pass afterwards (83 skipped).
@@ -16,6 +19,15 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Lyrics: re-timing a song could mark out-of-date translations as finished. Checked the real library: none of the 108 songs was hit.
 - Lyrics: "heard by SAICS" was lost when Hindi in Latin letters got its own script.
 - The graphics card job "47 songs with no lyrics" was my mistake: 43 have almost no singing, 4 are instrumental versions. Nothing to do, card not used.
+- Phone, songs read by itself (Play Store users; the owner's songs are read by the PC). All 301 phone tests pass:
+  - Two songs with one file name ("01 Intro.mp3" in two albums) shared one song's beats. Seen fixed on the emulator.
+  - A song too long for the phone's memory was tried again every minute for ever; now it is skipped.
+  - A song cut off while being read could be kept as if it were whole.
+  - Closing the app in the middle of saving could lose the list of songs already read.
+- Phone, Jukebox: without the PC's analysis it played one song round and round, and Next restarted that song. Reproduced on the emulator. Now the helmet's stations skip the Jukebox and the screen says why.
+  Seen fixed on the emulator: the ring skips it, the Plan screen says why, the music carries on.
+- PC, crashes: a blue screen in the middle of a save could leave a song file that looked done and stopped every later `saics analyze`; could lose a whole day of ratings; or could move a music file without a record to undo it. Everything is now written beside the old file and swapped in. All engine tests pass.
+- PC, `sync-phone`: a new or emptied phone was told "unchanged" and got nothing.
 
 ## Waiting for the owner
 
