@@ -13,7 +13,7 @@ The owner set the loop before sleeping: finish open work, hunt for bugs, fix the
 - Website: `player.ts`, `web/`, `analysis/client.ts`, `App.tsx`, `Plan.tsx`, `Turntable.tsx`, `road.ts`, `foreverWalk.ts`, `runRules.ts`
 - Phone: `SaicsPlayerModule.kt` (the folder scan), `SaicsPlayer.kt`, `Renderer.kt`, `Speed.kt`, `SoundGain.kt`, `MixWalk.kt`, `Jukebox.kt`, `Engine.kt`, `Pcm.kt`, `ForeverWalk.kt`, `RunRules.kt`, `Butter.kt`, `Vinyl.kt`, `Sounds.kt`, `LiveCard.kt`, `UnwoundView.kt`, `UnwoundStage.kt`, `Fit.kt` and the small engine files
 - Phone screens: versions, last ride, groups, lyrics, the seek line, Artist vs Artist (nothing found)
-- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`, `triage.py`, `groups.py`, `cli.py`, `structure.py`, `seams.py`, every phone screen, the website's panels and folder reading, the PC's `portals.py`, `mixwalk.py`, `jukebox.py`, `jumps.py` (nothing found in these four)
+- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`, `triage.py`, `groups.py`, `cli.py`, `structure.py`, `seams.py`, every phone screen, the website's panels and folder reading, the PC's `portals.py`, `mixwalk.py`, `jukebox.py`, `jumps.py` (nothing found in these four), the feedback lists in `evaluation.py` (its old rating rounds only skimmed), `gemini_judge.py`, `gemini_jumps.py`, `gemini_score.py`, `gemini_adaptive.py`, `lite.py` (nothing found in the last two)
 
 ## Found and fixed
 Each one with a test that failed first. All 457 engine tests pass afterwards (83 skipped).
@@ -52,8 +52,14 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   - Phone and website: a pin that was refused, or was waiting for Re-plan, wasn't shown, so it couldn't be taken off. Now it is listed with a ×.
   - Phone: the keyboard covered Cancel and the last search results, and a search without a match showed nothing. The phone's Back now closes the search, not the whole plan.
   - A song unpinned during a ride still said "pinned" until Re-plan. Now it says "unpinned".
-  - Seen working: pinning, starting, pinning and unpinning during a ride, Re-plan with nothing pinned (the fix from 01:44). On the website only the refused plan was tried in a browser; the changes during a ride weren't.
+  - Seen working: pinning, starting, pinning and unpinning during a ride, Re-plan with nothing pinned (the fix from 01:44). The website's plan was tried in a browser at 03:45: starting, pinning, unpinning and Re-plan during a ride, also with nothing pinned. All work. Next was pressed there too, but not watched long enough to see the song change (it waits for the end of the phrase).
+  - **My mistake:** the first part of that browser check wasn't muted as I thought. Up to 35 seconds of music may have played on the PC's speakers at about 03:44. After that the sound output was disconnected.
 - PC, crashes: a seam measurement or a song's features cut off by a blue screen stayed broken and stopped every later `saics portals`; a song analysed again kept measurements of its old beats; `reanalyse.py` wrote song files in place. All saved in one step now, and broken or outdated measurements are made again. The library is fine: all 507 match.
+- Phone, Crate and Groups, found by trying them on the emulator and seen fixed there (03:20 to 03:45, 0 crashes):
+  - Crate: Just played, Most played and Hidden sat above the list and didn't scroll. They now scroll with it. By key and By tempo put songs that aren't read yet last.
+  - Groups: the first tap after a search only closed the keyboard, and a search without a match showed nothing. Back now stops a merge instead of leaving the screen (this one wasn't confirmed: the first Back only closed the keyboard).
+- PC, your keep/ban lists: `saics eval feedback` run from another folder, or with the ratings moved, emptied the list of jumps you rated. Now it leaves the list alone and says so. Your lists are intact: 176 jumps, 23 portals.
+- PC, Gemini judge: a line cut off by a crash stopped every later run, a half-made audio copy could be judged, and a reply of an odd shape stopped the run. Fixed; the result files on disk are all fine. Not run against Gemini itself.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -65,12 +71,12 @@ The phone finds portals between songs it read itself, for people without the PC.
 
 ## Waiting for the owner
 - Review tonight's work on `v6`, then decide about pushing. The live website still has the faults listed above.
-- Install the new phone build (made 02:51 from `v6`, all fixes in it) when the phone is plugged in.
-- Store bundle rebuilt at 02:52, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (113 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
+- Install the new phone build (made 03:38 from `v6`, all fixes in it) when the phone is plugged in.
+- Store bundle rebuilt at 03:39, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (113 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
 - Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
-- Checks at 02:52: 481 engine tests (83 skipped, run at 02:55), 314 phone player tests, 61 app tests, 251 website tests (1 skipped), all passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
+- Checks: 489 engine tests (83 skipped) and 63 app tests at 03:37; 314 phone player tests and 251 website tests (1 skipped) at about 02:52, and neither the player nor the website has changed since. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 
 ## Canon, seen from the user's side
 - 00:05: `canon resources` couldn't reach its database (Docker is stopped), so no claim was possible. The error said so clearly. Asked the Canon session.
