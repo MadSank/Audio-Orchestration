@@ -48,6 +48,10 @@ export const canStart = (s: { playing: boolean; error: string | null; asked: num
 export const unshown = (pins: Pin[], rows: Row[], idOf: (uri: string) => string | undefined, after: number): Pin[] =>
   pins.filter((p) => p.slot > after && !rows.some((r) => r.pinned && r.slot === p.slot && r.trackId === idOf(p.uri)));
 
+/** Whether [row]'s song is pinned now: during a ride the rows keep the old plan until Re-plan. */
+export const stillPinned = (pins: Pin[], row: Row, idOf: (uri: string) => string | undefined): boolean =>
+  row.pinned && pins.some((p) => idOf(p.uri) === row.trackId);
+
 type Row = { slot: number; trackId: string; pinned: boolean };
 
 /** More than half of the slots that could have changed kept their song. */

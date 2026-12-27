@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { JUKEBOX, type JukeboxInclude, type JukeboxPin, type JukeboxRow, type Track } from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
-import { canStart, includeAnywhere, placePin, tooAlike, unshown } from "../slots";
+import { canStart, includeAnywhere, placePin, stillPinned, tooAlike, unshown } from "../slots";
 import { keyColor, Mono, Narrow, Head, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font, target } from "../theme/tokens";
@@ -107,6 +107,7 @@ export default function Plan() {
 
   // Pins the list can't show (refused, or waiting for Re-plan), so that they can be seen and taken off.
   const waiting = playing || error ? unshown(pins ?? [], shown, (u) => versionOf.get(u)?.trackId, nowSlot) : [];
+  const pinnedNow = (r: JukeboxRow) => stillPinned(pins ?? [], r, (u) => versionOf.get(u)?.trackId);
   const later = () => { if (playing) setNote("Press Re-plan to hear the change."); };
 
   // The phone's Back closes the search, not the whole plan.
@@ -338,7 +339,7 @@ export default function Plan() {
           ) : undefined}
           renderItem={({ item, index }) => (
             <View style={[s.row, item.slot === nowSlot && { opacity: 0.55 }]}>
-              {item.pinned && item.uri && item.slot > nowSlot ? (
+              {pinnedNow(item) && item.uri && item.slot > nowSlot ? (
                 editing === item.uri ? (
                   <TextInput autoFocus value={slotText} onChangeText={(t) => setSlotText(t.replace(/[^0-9]/g, "").slice(0, 3))}
                     keyboardType="number-pad" returnKeyType="done" selectTextOnFocus
@@ -362,7 +363,7 @@ export default function Plan() {
               <View style={{ flex: 1 }}>
                 <Head size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={1}>{displayName(item.title).title}</Head>
                 <Mono c={item.pinned ? color.ember : color.paperDim}>
-                  {item.slot === nowSlot ? "Playing, " : ""}{item.pinned ? "pinned" : item.included ? "included" : "bridge"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? `, ${versionLabel(versionOf.get(item.uri)!.version)}` : ""}, {Math.round(item.bpm)} bpm, <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
+                  {item.slot === nowSlot ? "Playing, " : ""}{item.pinned ? (item.slot <= nowSlot || pinnedNow(item) ? "pinned" : "unpinned") : item.included ? "included" : "bridge"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? `, ${versionLabel(versionOf.get(item.uri)!.version)}` : ""}, {Math.round(item.bpm)} bpm, <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
                 </Mono>
                 {item.handoff ? (
                   <Mono c={item.handoff === "portal" ? color.paper : color.unread} style={{ marginTop: 2 }}>
@@ -373,7 +374,7 @@ export default function Plan() {
               {!item.pinned && item.slot > nowSlot && item.trackId ? (
                 <Word label="↻" size={22} onPress={() => reroll(item)} accessibilityLabel={item.included ? "Play this song in another slot" : "Another song here"} style={s.step} />
               ) : null}
-              {item.pinned && item.uri && item.slot > nowSlot ? (
+              {pinnedNow(item) && item.uri && item.slot > nowSlot ? (
                 <View style={s.moves}>
                   <Word label="‹" size={24} onPress={() => move(item.uri!, -1)} accessibilityLabel="Earlier" style={s.step} />
                   <Word label="›" size={24} onPress={() => move(item.uri!, 1)} accessibilityLabel="Later" style={s.step} />
