@@ -9,11 +9,11 @@ import * as P from "./portals";
 /** The TS port against engine/saics/portals.py and structure.py (tests/make_portals_golden.py). */
 const g = JSON.parse(readFileSync(resolve(__dirname, "../../../engine/tests/golden/portals_web.json"), "utf-8"));
 
-function walkSong(d: { id: string; feats: number[][]; chroma: number[][]; energy: number[]; bar_t: number[]; sections: P.RawSection[] }): P.WalkSong {
+function walkSong(d: { id: string; feats: number[][]; chroma: number[][]; energy: number[]; bar_t: number[]; sections: P.RawSection[] }, sung?: number[]): P.WalkSong {
   return P.makeWalkSong({
     id: d.id, file: `${d.id}.mp3`, group: "", bpm: 120, camelot: "8B", meter: 4, stable: true,
     barT: d.bar_t, bars: d.feats.map((r) => Float64Array.from(r)), chroma: d.chroma.map((r) => Float64Array.from(r)),
-    energy: Float64Array.from(d.energy), sections: d.sections,
+    energy: Float64Array.from(d.energy), sections: d.sections, sung,
   });
 }
 
@@ -36,6 +36,15 @@ describe("portals between songs", () => {
       expect(c.context).toBeCloseTo(ctx, 5);
       expect(c.harmony).toBeCloseTo(harm, 5);
     });
+  });
+
+  it("puts no portal where somebody sings across the seam", () => {
+    const all = P.matchPair(a, b);
+    const { fromBar: out, toBar: into } = all[0];
+    const a2 = walkSong(g.a, a.bars.map((_, i) => (i === out ? 0.11 : 0.1)));
+    const b2 = walkSong(g.b, b.bars.map((_, i) => (i === into ? 0.9 : 0)));
+    expect(P.matchPair(a2, b2)).toEqual(all.filter((c) => c.fromBar !== out && c.toBar !== into));
+    expect(a2.entries).toEqual(a.entries); // where a plain cut lands stays
   });
 
   it("prunes per song and per target", () => {

@@ -640,8 +640,8 @@ object Lite {
 
   class Result(val beats: DoubleArray, val downbeats: IntArray, val sections: List<Bundle.Section>, val jumps: List<Bundle.Jump>, val outroBar: Int, val walk: Portals.Walk? = null)
 
-  /** Bundle fields from audio and a beat list (lite.analyse). */
-  fun analyse(y22: FloatArray, duration: Double, beats: DoubleArray, rawDown: IntArray): Result {
+  /** Bundle fields from audio and a beat list (lite.analyse). [voice]: [Singing.singing]; without it nothing counts as sung. */
+  fun analyse(y22: FloatArray, duration: Double, beats: DoubleArray, rawDown: IntArray, voice: DoubleArray = DoubleArray(0)): Result {
     if (beats.size < 8) return Result(beats, IntArray(0), emptyList(), emptyList(), 0)
     val f = beatFeatures(y22, beats)
     val downbeats = regularizeDownbeats(rawDown, beats.size, f.onset)
@@ -671,13 +671,13 @@ object Lite {
     val energy = DoubleArray(n) { (barRms[it] / (ref + 1e-9)).coerceIn(0.0, 1.0) }
     val barT = DoubleArray(n + 1) { i -> if (i < downbeats.size) beats[downbeats[i]] else duration }
     val jumps = findJumps(bars, ssm, sections, downbeats, barT, energy, f.chroma, duration)
-    return Result(beats, downbeats, sections, jumps, outroBar(sections, n), walk(beats, downbeats, f.chroma, bars, energy, barT, sections))
+    return Result(beats, downbeats, sections, jumps, outroBar(sections, n), walk(beats, downbeats, f.chroma, bars, energy, barT, sections, Singing.perBeat(voice, beats)))
   }
 
   /** What portals to other songs compare (portals.load_song). */
   private fun walk(
     beats: DoubleArray, downbeats: IntArray, chroma: Array<DoubleArray>, bars: Array<DoubleArray>, energy: DoubleArray,
-    barT: DoubleArray, sections: List<Bundle.Section>,
+    barT: DoubleArray, sections: List<Bundle.Section>, sung: DoubleArray,
   ): Portals.Walk {
     val barChroma = Array(bars.size) { i ->
       val c = DoubleArray(12)
@@ -690,6 +690,7 @@ object Lite {
     return Portals.Walk(
       bpm, Portals.camelot(chroma), gaps.getOrElse(gaps.size / 2) { 4 }, stable, barT,
       Array(bars.size) { i -> FloatArray(bars[i].size) { bars[i][it].toFloat() } }, barChroma, energy, sections,
+      FloatArray(bars.size) { i -> if (downbeats[i] > 0) sung[downbeats[i] - 1].toFloat() else 0f },
     )
   }
 

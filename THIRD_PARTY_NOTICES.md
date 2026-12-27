@@ -33,7 +33,7 @@ SAICS itself is all rights reserved (see `LICENSE`). It is built on these compon
 | pyloudnorm | MIT |
 | PyTorch, torchaudio (optional analysis extra) | BSD-3-Clause |
 | Beat This! (beat-this) and its `small0` / `final0` checkpoints (`beat_small.onnx`) | MIT |
-| Demucs (optional analysis extra) | MIT |
+| Demucs (optional analysis extra; also the teacher of SAICS's own `singing.onnx`) | MIT |
 
 ## Fonts
 

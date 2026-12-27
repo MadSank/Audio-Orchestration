@@ -15,7 +15,7 @@ import kotlin.math.sqrt
  * Portals between the songs this phone read itself, for a folder without the PC's analysis: the port
  * of engine/saics/portals.py that the website uses (desktop/src/analysis/portals.ts; keep the three in
  * step). The phone has no vocal stem, no break detector and no seam measurements, so the rules run
- * without them: no sung line blocks a seam and sections are never "verse".
+ * without them, and sections are never "verse". Where somebody sings it hears by itself ([Singing]).
  * Slow (seconds for a big library): never on the main, scheduler or audio thread.
  */
 object Portals {
@@ -30,7 +30,8 @@ object Portals {
   private const val PER_TARGET = 3
   private const val EXIT_SPACING = 4
   private const val NO_BACK_TAIL_S = 60.0
-  private const val FILE_VERSION = 0x53570001 // "SW", 1
+  private const val SING_MAX = 0.1f // singing.SING_MAX: likelier than this to be sung across the seam, and no portal there
+  private const val FILE_VERSION = 0x53570002 // "SW", 2
 
   private val PAIR_PREF = mapOf(
     "chorus,chorus" to 1.0, "break,intro" to 1.0, "break,break" to 1.0, "break,chorus" to 0.8, "verse,verse" to 0.7,
@@ -41,6 +42,7 @@ object Portals {
   class Walk(
     val bpm: Double, val camelot: String, val meter: Int, val stable: Boolean, val barT: DoubleArray,
     val bars: Array<FloatArray>, val chroma: Array<FloatArray>, val energy: DoubleArray, val sections: List<Bundle.Section>,
+    val sung: FloatArray, // how likely the beat before each bar is sung, 0 to 1
   ) {
     fun toBytes(): ByteArray {
       val out = ByteArrayOutputStream()
@@ -54,6 +56,7 @@ object Portals {
         writeInt(bars.firstOrNull()?.size ?: 0)
         barT.forEach { writeDouble(it) }
         energy.forEach { writeDouble(it) }
+        sung.forEach { writeFloat(it) }
         for (r in bars) r.forEach { writeFloat(it) }
         for (r in chroma) r.forEach { writeFloat(it) }
         writeInt(sections.size)
@@ -80,9 +83,10 @@ object Portals {
           require(n >= 0 && d >= 0 && n.toLong() * (d + 12) * 4 <= bytes.size)
           val barT = DoubleArray(n + 1) { readDouble() }
           val energy = DoubleArray(n) { readDouble() }
+          val sung = FloatArray(n) { readFloat() }
           val bars = Array(n) { FloatArray(d) { readFloat() } }
           val chroma = Array(n) { FloatArray(12) { readFloat() } }
-          Walk(bpm, camelot, meter, stable, barT, bars, chroma, energy, List(readInt()) { Bundle.Section(readInt(), readInt(), readInt()) })
+          Walk(bpm, camelot, meter, stable, barT, bars, chroma, energy, List(readInt()) { Bundle.Section(readInt(), readInt(), readInt()) }, sung)
         }
       } catch (e: Exception) {
         null
@@ -109,7 +113,7 @@ object Portals {
         }
       }
       val end = walk.barT.last()
-      val inner = phrase.filter { it >= CTX && it < n - CTX }
+      val inner = phrase.filter { it >= CTX && it < n - CTX && walk.sung[it] <= SING_MAX }
       exits = inner.filter { walk.barT[it] >= MIN_EXIT_S }.toIntArray()
       lands = inner.filter { end - walk.barT[it] >= MIN_LAND_LEFT_S }.toIntArray()
       val chorus = walk.sections.filterIndexed { i, s -> kinds[i] == "chorus" && end - walk.barT[s.startBar] >= MIN_LAND_LEFT_S }

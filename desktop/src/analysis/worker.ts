@@ -1,8 +1,9 @@
 /// <reference lib="webworker" />
 import * as ort from "onnxruntime-web";
-import { loadBeatModel } from "./model";
+import { loadBeatModel, loadSingModel } from "./model";
 import { analyseAudio, type AnalyseResult } from "./pipeline";
 import type { ModelRun } from "./lite";
+import type { SingRun } from "./singing";
 
 // The runtime's own files are served from this site (never a CDN), single-threaded so the page
 // needs no special headers.
@@ -12,26 +13,24 @@ ort.env.wasm.numThreads = 1;
 export interface Job { id: number; channels: Float32Array[] }
 export type Reply = { id: number; stage: string } | { id: number; result: AnalyseResult } | { id: number; error: string };
 
-let model: Promise<{ run: ModelRun }> | null = null;
-function beatModel() {
-  model ??= fetch(new URL("models/beat_small.onnx", self.location.origin + import.meta.env.BASE_URL))
-    .then((r) => {
-      if (!r.ok) throw new Error(`beat model: HTTP ${r.status}`);
-      return r.arrayBuffer();
-    })
-    .then((b) => loadBeatModel(b));
-  return model;
-}
+const get = async (name: string) => {
+  const r = await fetch(new URL(`models/${name}.onnx`, self.location.origin + import.meta.env.BASE_URL));
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+  return r.arrayBuffer();
+};
+let models: Promise<{ beat: ModelRun; sing: SingRun }> | null = null;
+const ready = () => (models ??= Promise.all([get("beat_small").then(loadBeatModel), get("singing").then(loadSingModel)])
+  .then(([b, s]) => ({ beat: b.run, sing: s.run })));
 
 self.onmessage = async (e: MessageEvent<Job>) => {
   const { id, channels } = e.data;
   const post = (m: Reply) => self.postMessage(m);
   try {
-    const { run } = await beatModel();
-    const result = await analyseAudio(channels, run, (stage) => post({ id, stage }));
+    const { beat, sing } = await ready();
+    const result = await analyseAudio(channels, beat, (stage) => post({ id, stage }), sing);
     post({ id, result });
   } catch (err) {
-    model = null;
+    models = null;
     post({ id, error: String(err) });
   }
 };

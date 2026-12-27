@@ -24,6 +24,7 @@ import com.saics.player.engine.Lite
 import com.saics.player.engine.LiteIndex
 import com.saics.player.engine.LiteRoom
 import com.saics.player.engine.Portals
+import com.saics.player.engine.Singing
 import com.saics.player.engine.save
 import org.json.JSONObject
 import java.io.File
@@ -253,10 +254,11 @@ class LiteAnalyzer(private val context: Context, private val onPortals: () -> Un
         val spect = Lite.logMel(y22)
         val t1 = SystemClock.elapsedRealtime()
         val (bl, dl) = withModel { run -> Lite.framesToLogits(spect, run) }
+        val voice = withVoice { run -> Singing.singing(spect, run) }
         val t2 = SystemClock.elapsedRealtime()
         stage = "beats"
         val (beats, raw) = Lite.beatsFromLogits(bl, dl)
-        val result = Lite.analyse(y22, duration, beats, raw)
+        val result = Lite.analyse(y22, duration, beats, raw, voice)
         val lufs = Lite.integratedLufs(frames, { pcm.left(it) }, { pcm.right(it) })
         val id = ID + Integer.toHexString(name.hashCode())
         result.walk?.let { File(dir, "$id.walk").save(it.toBytes()) }
@@ -283,32 +285,39 @@ class LiteAnalyzer(private val context: Context, private val onPortals: () -> Un
     if (pending <= 0) closeModel()
   }
 
-  // ── the beat model ─────────────────────────────────────────────────────────
+  // ── the beat model, and the one that hears singing ─────────────────────────
 
   private var session: OrtSession? = null
+  private var voiceSession: OrtSession? = null
 
   private fun <T> withModel(block: ((FloatArray, Int) -> Pair<FloatArray, FloatArray>) -> T): T {
-    val env = OrtEnvironment.getEnvironment()
-    val s = session ?: env.createSession(
-      context.assets.open(MODEL).use { it.readBytes() },
-      OrtSession.SessionOptions().apply {
-        setIntraOpNumThreads(MODEL_THREADS)
-        // Its cache kept 1.4 GB for as long as songs were being read, and Android closes apps that big.
-        setCPUArenaAllocator(false)
-        setMemoryPatternOptimization(false)
-      },
-    ).also { session = it }
-    return block { x, frames ->
-      val buf = ByteBuffer.allocateDirect(x.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-      buf.put(x).rewind()
-      OnnxTensor.createTensor(env, buf, longArrayOf(1, frames.toLong(), Lite.N_MELS.toLong())).use { input ->
-        s.run(mapOf("spect" to input)).use { out ->
-          @Suppress("UNCHECKED_CAST")
-          val beat = (out.get(0).value as Array<FloatArray>)[0]
-          @Suppress("UNCHECKED_CAST")
-          val down = (out.get(1).value as Array<FloatArray>)[0]
-          beat to down
-        }
+    val s = session ?: open(MODEL).also { session = it }
+    return block { x, frames -> ask(s, x, frames).let { it[0] to it[1] } }
+  }
+
+  private fun withVoice(block: ((FloatArray, Int) -> FloatArray) -> DoubleArray): DoubleArray {
+    val s = voiceSession ?: open(VOICE_MODEL).also { voiceSession = it }
+    return block { x, frames -> ask(s, x, frames)[0] }
+  }
+
+  private fun open(model: String): OrtSession = OrtEnvironment.getEnvironment().createSession(
+    context.assets.open(model).use { it.readBytes() },
+    OrtSession.SessionOptions().apply {
+      setIntraOpNumThreads(MODEL_THREADS)
+      // Its cache kept 1.4 GB for as long as songs were being read, and Android closes apps that big.
+      setCPUArenaAllocator(false)
+      setMemoryPatternOptimization(false)
+    },
+  )
+
+  /** The model's answers to [frames] mel frames, one row per output. */
+  private fun ask(s: OrtSession, x: FloatArray, frames: Int): List<FloatArray> {
+    val buf = ByteBuffer.allocateDirect(x.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    buf.put(x).rewind()
+    OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), buf, longArrayOf(1, frames.toLong(), Lite.N_MELS.toLong())).use { input ->
+      s.run(mapOf("spect" to input)).use { out ->
+        @Suppress("UNCHECKED_CAST")
+        return List(out.size()) { (out.get(it).value as Array<FloatArray>)[0] }
       }
     }
   }
@@ -316,6 +325,8 @@ class LiteAnalyzer(private val context: Context, private val onPortals: () -> Un
   private fun closeModel() {
     session?.close()
     session = null
+    voiceSession?.close()
+    voiceSession = null
   }
 
   companion object {
@@ -323,6 +334,7 @@ class LiteAnalyzer(private val context: Context, private val onPortals: () -> Un
     private const val PORTALS_EVERY = 25 // songs read before the portals are made again
     private const val MEDIA_URI = "content://media/"
     private const val MODEL = "beat_small.onnx"
+    private const val VOICE_MODEL = "singing.onnx"
     private const val MODEL_THREADS = 2
     private const val MEMORY_RETRY_MS = 60_000L
     private const val SETTLE_MS = 5000L

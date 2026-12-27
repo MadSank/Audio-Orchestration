@@ -38,6 +38,7 @@ export async function runQueue(d: QueueDeps): Promise<void> {
   const keep = (e: SongEntry) => d.store.put(e).catch(() => undefined);
   const files = [...scanned.keys()];
   const todo = files.filter((f) => !fresh(f, d.local.entry(f)) || (d.online && needsOnline(d.local.entry(f))));
+  const old = files.filter((f) => fresh(f, d.local.entry(f)) && unheard(d.local.entry(f)));
   const failed = new Set<string>();
   while (todo.length && !d.stopped?.()) {
     const want = d.first?.();
@@ -82,6 +83,19 @@ export async function runQueue(d: QueueDeps): Promise<void> {
     d.local.remember(e!);
     d.onSong(e!);
   }
+  // Songs read before the browser could hear singing: read once more, last. They play as they are until then.
+  for (const file of old) {
+    if (d.stopped?.()) return;
+    const r = await d.local.bytes(file).then(d.analyse).catch(() => null);
+    const e = d.local.entry(file);
+    if (!r?.ok || !e || d.stopped?.()) continue;
+    const next = { ...e, bundle: r.bundle, walk: r.walk };
+    await keep(next);
+    d.local.remember(next);
+    d.onSong(next);
+  }
 }
+
+const unheard = (e: SongEntry | undefined) => !!e?.bundle && !!e.walk && !e.walk.sung;
 
 const needsOnline = (e: SongEntry | undefined) => !!e?.bundle && e.lyrics === undefined;

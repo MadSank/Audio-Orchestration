@@ -2,8 +2,8 @@
  * Portals between songs, worked out in the browser: a port of engine/saics/portals.py (with the
  * key and tempo helpers of structure.py and the Jukebox index of jukebox.py), for songs analysed
  * on the device. The device has no vocal stem, no break detector and no seam measurements, so,
- * like the phone's Lite analysis, it runs portals.py's rules with those inputs absent: no sung
- * line blocks a seam, sections are never "verse", and level steps come from bar energy.
+ * like the phone's Lite analysis, it runs portals.py's rules with those inputs absent: sections are
+ * never "verse", and level steps come from bar energy. Where somebody sings it hears by itself (singing.ts).
  * Checked against engine/tests/golden/portals_web.json.
  */
 import type { Jump } from "../core/bundle";
@@ -22,6 +22,7 @@ const PER_SONG = 16;
 const PER_TARGET = 3;
 const EXIT_SPACING = 4;
 const NO_BACK_TAIL_S = 60;
+const SING_MAX = 0.1; // singing.SING_MAX: likelier than this to be sung across the seam, and no portal there
 
 const PAIR_PREF: Record<string, number> = {
   "chorus,chorus": 1, "break,intro": 1, "break,break": 1, "break,chorus": 0.8, "verse,verse": 0.7,
@@ -44,6 +45,7 @@ export interface WalkInput {
   chroma: Float64Array[]; // unit bar chroma
   energy: Float64Array;
   sections: RawSection[];
+  sung?: number[]; // how likely the beat before each bar is sung (singing.ts); missing: not known
 }
 
 export interface WalkSong extends WalkInput {
@@ -120,8 +122,9 @@ export function makeWalkSong(t: WalkInput): WalkSong {
   });
   const ph = [...phrase].sort((x, y) => x - y);
   const end = t.barT[t.barT.length - 1];
-  const exits = ph.filter((p) => p >= CTX && p < n - CTX && t.barT[p] >= MIN_EXIT_S);
-  const lands = ph.filter((p) => p >= CTX && p < n - CTX && end - t.barT[p] >= MIN_LAND_LEFT_S);
+  const inner = ph.filter((p) => p >= CTX && p < n - CTX && (t.sung?.[p] ?? 0) <= SING_MAX);
+  const exits = inner.filter((p) => t.barT[p] >= MIN_EXIT_S);
+  const lands = inner.filter((p) => end - t.barT[p] >= MIN_LAND_LEFT_S);
   const entries: number[] = [];
   t.sections.forEach((s, i) => {
     if (kinds[i] === "chorus" && end - t.barT[s.start_bar] >= MIN_LAND_LEFT_S && !entries.includes(s.start_bar)) entries.push(s.start_bar);

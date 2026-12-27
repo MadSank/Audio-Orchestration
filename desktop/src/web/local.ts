@@ -22,7 +22,7 @@ const toWalk = (e: SongEntry & { walk: SongWalk }): WalkSong =>
   makeWalkSong({
     id: e.id, file: e.file, group: "", bpm: e.walk.bpm, camelot: e.walk.camelot, meter: e.walk.meter, stable: e.walk.stable,
     barT: e.walk.barT, bars: e.walk.bars.map((r) => Float64Array.from(r)), chroma: e.walk.chroma.map((r) => Float64Array.from(r)),
-    energy: Float64Array.from(e.walk.energy), sections: e.walk.sections,
+    energy: Float64Array.from(e.walk.energy), sections: e.walk.sections, sung: e.walk.sung,
   });
 
 /**

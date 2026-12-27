@@ -26,12 +26,13 @@ class PortalsTest {
   private fun plain(s: Bundle.Section) = Triple(s.startBar, s.endBar, s.group)
   private fun strings(a: JSONArray) = List(a.length()) { a.getString(it) }
 
-  private fun walk(d: JSONObject, bpm: Double = 120.0, stable: Boolean = true) = Portals.Walk(
+  private fun walk(d: JSONObject, bpm: Double = 120.0, stable: Boolean = true, sung: (Int) -> Float = { 0f }) = Portals.Walk(
     bpm, "8B", 4, stable, doubles(d.getJSONArray("bar_t")),
     rows(d.getJSONArray("feats")).map { r -> FloatArray(r.size) { r[it].toFloat() } }.toTypedArray(),
     rows(d.getJSONArray("chroma")).map { r -> FloatArray(r.size) { r[it].toFloat() } }.toTypedArray(),
     doubles(d.getJSONArray("energy")),
     d.getJSONArray("sections").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { Bundle.Section(it.getInt("start_bar"), it.getInt("end_bar"), it.getInt("group")) } } },
+    FloatArray(d.getJSONArray("energy").length(), sung),
   )
 
   private fun song(id: String, w: Portals.Walk = walk(g.getJSONObject(id)), file: String = "$id.mp3") = Portals.Song(id, file, w)
@@ -54,6 +55,17 @@ class PortalsTest {
       assertEquals(w.getDouble(3), c.context, 1e-5)
       assertEquals(w.getDouble(4), c.harmony, 1e-5)
     }
+  }
+
+  /** A portal may not leave or land in the middle of a sung line. */
+  @Test fun noPortalWhereSomebodySingsAcrossTheSeam() {
+    val all = Portals.match(a, b)
+    val out = all.first().fromBar
+    val into = all.first().toBar
+    val a2 = song("a", walk(g.getJSONObject("a"), sung = { if (it == out) 0.11f else 0.1f }))
+    val b2 = song("b", walk(g.getJSONObject("b"), sung = { if (it == into) 0.9f else 0f }))
+    assertEquals(all.filter { it.fromBar != out && it.toBar != into }, Portals.match(a2, b2))
+    assertEquals(a.entries, a2.entries) // where a plain cut lands stays
   }
 
   @Test fun prunesPerSongAndPerTarget() {
@@ -97,12 +109,13 @@ class PortalsTest {
   }
 
   @Test fun aWalkComesBackAsItWasSavedAndHalfAFileIsNone() {
-    val w = walk(g.getJSONObject("a"))
+    val w = walk(g.getJSONObject("a"), sung = { it / 100f })
     val bytes = w.toBytes()
     val r = Portals.Walk.parse(bytes)!!
     assertEquals(listOf(w.bpm, w.camelot, w.meter, w.stable, w.sections.map(::plain)), listOf(r.bpm, r.camelot, r.meter, r.stable, r.sections.map(::plain)))
     assertArrayEquals(w.barT, r.barT, 0.0)
     assertArrayEquals(w.energy, r.energy, 0.0)
+    assertArrayEquals(w.sung, r.sung, 0f)
     for (i in w.bars.indices) {
       assertArrayEquals(w.bars[i], r.bars[i], 0f)
       assertArrayEquals(w.chroma[i], r.chroma[i], 0f)
@@ -118,8 +131,11 @@ class PortalsTest {
       val t = i.toDouble() / Lite.BEAT_SR
       (0.3 * sin(2 * PI * (if (floor(t / 16).toInt() % 2 == 0) 220.0 else 277.18) * t)).toFloat()
     }
-    val r = Lite.analyse(y, 80.0, beats, IntArray(40) { it * 4 })
+    val r = Lite.analyse(y, 80.0, beats, IntArray(40) { it * 4 }, DoubleArray(400) { if (it in 35..39) 0.8 else 0.0 })
     val w = r.walk!!
+    // sung from 7 s to 8 s: the beat before the bar at 8 s
+    assertEquals(listOf(4), w.sung.indices.filter { w.sung[it] > 0 })
+    assertEquals(0.8f, w.sung[4], 1e-6f)
     assertEquals(4, w.meter)
     assertEquals(120.0, w.bpm, 0.01)
     assertTrue(w.stable)
