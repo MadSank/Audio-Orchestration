@@ -60,8 +60,8 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   - Groups: the first tap after a search only closed the keyboard, and a search without a match showed nothing. Back now stops a merge instead of leaving the screen (seen working at 04:25).
 - PC, your keep/ban lists: `saics eval feedback` run from another folder, or with the ratings moved, emptied the list of jumps you rated. Now it leaves the list alone and says so. Your lists are intact: 176 jumps, 23 portals.
 - PC, Gemini judge: a line cut off by a crash stopped every later run, a half-made audio copy could be judged, and a reply of an odd shape stopped the run. Fixed; the result files on disk are all fine. Not run against Gemini itself.
-- Phone, largest "Font size" setting (tried on the emulator at 04:22): the Groups search box was cut in half and the first lines of Plan the Jukebox ran off the edge. Fixed in the code with a test, but **not built or seen on a screen yet**: the 03:38 builds don't have it.
-  - Still open: a wrong `saics://` link shows a plain developer page ("Unmatched Route", with a Sitemap link). It should go to the home screen.
+- Phone, largest "Font size" setting: the Groups search box was cut in half, the first lines of Plan the Jukebox ran off the edge, and a line on Off the shelf was cut short. Fixed; the first two seen on the emulator at 05:24, the last one only in the code. Normal size looks as before.
+- Phone: a wrong `saics://` link showed a developer page with a list of the app's screens. It now opens the home screen (seen on the emulator, also with the app closed).
 - Read, nothing found: `render.py`, `schema.py`, `portal_check.py`, `taste.py`, the app's build plugins, `play-check.mjs`.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
@@ -74,12 +74,12 @@ The phone finds portals between songs it read itself, for people without the PC.
 
 ## Waiting for the owner
 - Review tonight's work on `v6`, then decide about pushing. The live website still has the faults listed above.
-- Install the new phone build (made 03:38 from `v6`, all fixes in it) when the phone is plugged in.
-- Store bundle rebuilt at 03:39, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (113 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
+- Install the new phone build (made 05:25 from `v6`, all fixes in it) when the phone is plugged in.
+- Store bundle rebuilt at 05:27, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (113 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
 - Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
-- Checks: 489 engine tests (83 skipped) and 63 app tests at 03:37; 314 phone player tests and 251 website tests (1 skipped) at about 02:52, and neither the player nor the website has changed since. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
+- Checks: 489 engine tests (83 skipped) at 03:37, 65 app tests at 05:25; 314 phone player tests and 251 website tests (1 skipped) at about 02:52, and neither the player nor the website has changed since. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 
 ## Canon, seen from the user's side
 - 00:05: `canon resources` couldn't reach its database (Docker is stopped), so no claim was possible. The error said so clearly. Asked the Canon session.
