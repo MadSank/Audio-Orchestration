@@ -23,7 +23,10 @@
       "versionCode": 1
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        { "sitemap": false }
+      ],
       "expo-status-bar",
       "./plugins/withShortCxxPath",
       "./plugins/withLargeHeap",
