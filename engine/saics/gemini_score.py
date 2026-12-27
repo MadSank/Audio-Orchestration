@@ -19,7 +19,6 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import re
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -109,11 +108,7 @@ def build_prompt(anchors: list[tuple], judged: list[tuple], goal: str = "") -> s
 
 def parse_scores(reply: str, judged_ids: list[str]) -> dict[str, dict]:
     """clip id -> {score, doubled_beat, issues}; clips with no usable score are left out."""
-    m = re.search(r"\{.*\}", reply, re.S)
-    if not m:
-        raise gj.GeminiError("no JSON object in the reply")
-    raw = json.loads(m.group(0))
-    by_name = {Path(str(k)).stem: v for k, v in (raw.get("clips") or {}).items()}
+    _, by_name = gj.reply_clips(reply)
     out = {}
     for cid in judged_ids:
         r = by_name.get(cid)
@@ -126,7 +121,7 @@ def parse_scores(reply: str, judged_ids: list[str]) -> dict[str, dict]:
         if not 0 <= score <= 100:
             continue
         issues = []
-        for i in r.get("issues") or []:
+        for i in gj._list(r.get("issues")):
             if isinstance(i, dict):
                 cat = str(i.get("category", "other")).strip().lower()
                 issues.append({"category": cat if cat in gj.CATEGORIES else "other",
@@ -205,8 +200,8 @@ def run(eval_dir: Path, workers: int = 3, limit: int | None = None, seed: int = 
 def read_scores(runs: Path) -> dict[str, dict]:
     """clip id -> its latest {score, doubled_beat, issues}."""
     out: dict[str, dict] = {}
-    for line in Path(runs).read_text("utf-8").splitlines():
-        out.update(json.loads(line).get("clips_scored") or {})
+    for row in gj.read_rows(runs):
+        out.update(row.get("clips_scored") or {})
     return out
 
 
@@ -220,10 +215,7 @@ def score_clips(out: Path, test: list[str], audio: dict, seam: dict, ex: list[tu
     k = max(1, round(len(ids) / BATCH))
     batches = [{"batch_id": f"score-b{b:03d}", "clips": ids[b::k]} for b in range(k)]
     runs = out / "runs.jsonl"
-    done = set()
-    if runs.exists():
-        done = {json.loads(x)["batch_id"] for x in runs.read_text("utf-8").splitlines()
-                if json.loads(x).get("ok")}  # fmt: skip
+    done = {row["batch_id"] for row in gj.read_rows(runs) if row.get("ok")}
     todo = [b for b in batches if b["batch_id"] not in done][:limit]
     folders = sorted({Path(p).parent for p in [*audio.values(), *(e[0] for e in ex)]})
     log(f"{len(test)} clips to score, {len(ex)} examples, {len(batches)} batches, "
@@ -255,8 +247,8 @@ def score_clips(out: Path, test: list[str], audio: dict, seam: dict, ex: list[tu
             row = f.result()
             if row.get("error") == "skipped after a quota stop":
                 continue
-            with lock, runs.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            with lock:
+                gj.add_row(runs, row)
             log(f"[{i}/{len(todo)}] {row['batch_id']} "
                 + ("ok" if row["ok"] else "FAILED: " + row["error"][:120]))  # fmt: skip
     if stop.is_set():

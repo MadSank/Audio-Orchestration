@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from saics import gemini_judge as gj
 from saics.gemini_judge import Clip, auc, collect, parse_reply, plan_batches
 
 
@@ -75,3 +76,43 @@ def test_collect_normalises_rank(tmp_path):
     assert per["a"]["rel"] == [1.0] and per["c"]["rel"] == [0.0]
     assert per["b"]["z"] == [pytest.approx(0.0)]
     assert per["b"]["fix"] == ["trims"]
+
+
+def test_a_line_cut_off_by_a_crash_costs_only_that_batch(tmp_path):
+    p = tmp_path / "runs.jsonl"
+    assert gj.read_rows(p) == []
+    gj.add_row(p, {"batch_id": "a", "ok": True, "name": "é"})
+    gj.add_row(p, {"batch_id": "b", "ok": True})
+    whole = p.read_bytes()
+    p.write_bytes(whole[:-8])  # the laptop stopped in the middle of b
+    assert [r["batch_id"] for r in gj.read_rows(p)] == ["a"]
+    gj.add_row(p, {"batch_id": "c", "ok": True})  # not glued to the broken line
+    assert [r["batch_id"] for r in gj.read_rows(p)] == ["a", "c"]
+    p.write_bytes(p.read_bytes() + b"\x00" * 40 + b"\n")  # what a blue screen can leave
+    assert [r["batch_id"] for r in gj.read_rows(p)] == ["a", "c"]
+
+
+@pytest.mark.parametrize(
+    "reply", ['{"clips": ["x.wav"]}', '{"clips": "none"}', '{"clips": {}, "ranking": 5}', "{}"]
+)
+def test_a_reply_of_the_wrong_shape_is_asked_again_not_a_crash(reply):
+    try:
+        assert gj.parse_reply(reply, ["x"])["clips"] == {}
+    except gj.GeminiError:
+        pass  # also fine: the batch is tried again
+
+
+def test_a_half_made_audio_copy_is_never_used(tmp_path, monkeypatch):
+    clip = gj.Clip("x", "round4", "jump", "", 1.0, 2.0, 5, tmp_path / "in.wav")
+
+    def stopped(cmd, check):
+        Path(cmd[-1]).write_bytes(b"half")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(gj.subprocess, "run", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        gj.prepare_audio([clip], tmp_path / "audio")
+    assert not (tmp_path / "audio" / "x.wav").exists()
+
+    monkeypatch.setattr(gj.subprocess, "run", lambda cmd, check: Path(cmd[-1]).write_bytes(b"ok"))
+    assert gj.prepare_audio([clip], tmp_path / "audio")["x"].read_bytes() == b"ok"

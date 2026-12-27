@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import re
 import shutil
@@ -115,6 +116,7 @@ def prepare_audio(clips: list[Clip], audio_dir: Path) -> dict[str, Path]:
     for c in clips:
         dst = audio_dir / f"{c.id}.wav"
         if not dst.exists():
+            part = audio_dir / f"{c.id}.part.wav"  # whole before it gets its name
             subprocess.run(
                 [
                     ffmpeg,
@@ -127,10 +129,11 @@ def prepare_audio(clips: list[Clip], audio_dir: Path) -> dict[str, Path]:
                     "1",
                     "-ar",
                     "16000",
-                    str(dst),
+                    str(part),
                 ],
                 check=True,
             )
+            os.replace(part, dst)
         out[c.id] = dst
     return out
 
@@ -356,13 +359,55 @@ def clip_context(eval_dir: Path, folder: Path | None) -> dict[str, str]:
     return out
 
 
-def parse_reply(reply: str, judged_ids: list[str]) -> dict:
-    """Pull the JSON out of Gemini's reply; tolerate fences, missing clips and odd values."""
+def reply_clips(reply: str) -> tuple[dict, dict]:
+    """(the whole JSON object in Gemini's reply, its clips by clip id)."""
     m = re.search(r"\{.*\}", reply, re.S)
     if not m:
         raise GeminiError("no JSON object in the reply")
     raw = json.loads(m.group(0))
-    by_name = {Path(str(k)).stem: v for k, v in (raw.get("clips") or {}).items()}
+    clips = raw.get("clips") or {}
+    if not isinstance(clips, dict):
+        raise GeminiError(f"clips is a {type(clips).__name__}, not an object, in the reply")
+    return raw, {Path(str(k)).stem: v for k, v in clips.items()}
+
+
+def _list(x) -> list:
+    return x if isinstance(x, list) else []
+
+
+def read_rows(path: Path) -> list[dict]:
+    """The rows of a runs.jsonl. A line cut off by a crash is left out: its batch runs again."""
+    if not Path(path).exists():
+        return []
+    rows = []
+    for line in Path(path).read_bytes().split(b"\n"):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def add_row(path: Path, row: dict) -> None:
+    """Adds one row, on a line of its own even after a cut-off one."""
+    path = Path(path)
+    if path.exists() and path.stat().st_size:
+        with path.open("rb") as f:
+            f.seek(-1, os.SEEK_END)
+            whole = f.read(1) == b"\n"
+    else:
+        whole = True
+    with path.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(("" if whole else "\n") + json.dumps(row, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def parse_reply(reply: str, judged_ids: list[str]) -> dict:
+    """Pull the JSON out of Gemini's reply; tolerate fences, missing clips and odd values."""
+    raw, by_name = reply_clips(reply)
     clips = {}
     for cid in judged_ids:
         r = by_name.get(cid)
@@ -375,7 +420,7 @@ def parse_reply(reply: str, judged_ids: list[str]) -> dict:
         if not 1 <= rating <= 5:
             continue
         issues = []
-        for i in r.get("issues") or []:
+        for i in _list(r.get("issues")):
             if not isinstance(i, dict):
                 continue
             cat = str(i.get("category", "other")).strip().lower()
@@ -393,7 +438,7 @@ def parse_reply(reply: str, judged_ids: list[str]) -> dict:
             "issues": issues,
         }
     ranking = []
-    for name in raw.get("ranking") or []:
+    for name in _list(raw.get("ranking")):
         cid = Path(str(name)).stem
         if cid in judged_ids and cid not in ranking:
             ranking.append(cid)
@@ -438,12 +483,7 @@ def run(
     batches = plan_batches(clips, repeats, batch_size, seed, version)
     (out_dir / "plan.json").write_text(json.dumps(batches, indent=1), encoding="utf-8")
     runs = out_dir / "runs.jsonl"
-    done = set()
-    if runs.exists():
-        for line in runs.read_text(encoding="utf-8").splitlines():
-            row = json.loads(line)
-            if row.get("ok"):
-                done.add(row["batch_id"])
+    done = {row["batch_id"] for row in read_rows(runs) if row.get("ok")}
     todo = [b for b in batches if b["batch_id"] not in done]
     if limit is not None:
         todo = todo[:limit]
@@ -484,8 +524,8 @@ def run(
         futs = {pool.submit(one, b): b for b in todo}
         for i, f in enumerate(as_completed(futs), 1):
             row = f.result()
-            with lock, runs.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            with lock:
+                add_row(runs, row)
             status = "ok" if row["ok"] else f"FAILED: {row['error'][:120]}"
             print(f"[{i}/{len(todo)}] {row['batch_id']} {status}", flush=True)
     return runs
@@ -516,8 +556,7 @@ def collect(runs_path: Path) -> dict[str, dict]:
         lambda: {"abs": [], "rel": [], "z": [], "issues": [], "fix": []}
     )
     latest: dict[str, dict] = {}
-    for line in runs_path.read_text(encoding="utf-8").splitlines():
-        row = json.loads(line)
+    for row in read_rows(runs_path):
         if row.get("ok"):
             latest[row["batch_id"]] = row
     for row in latest.values():
@@ -587,8 +626,7 @@ def report(eval_dir: Path, version: str = "v1") -> Path:
     spreads = [max(p["abs"]) - min(p["abs"]) for _, p in rows if len(p["abs"]) >= 2]
     rep_scores: dict[int, dict[str, float]] = defaultdict(dict)
     latest = {}
-    for line in (out_dir / "runs.jsonl").read_text(encoding="utf-8").splitlines():
-        row = json.loads(line)
+    for row in read_rows(out_dir / "runs.jsonl"):
         if row.get("ok"):
             latest[row["batch_id"]] = row
     for row in latest.values():

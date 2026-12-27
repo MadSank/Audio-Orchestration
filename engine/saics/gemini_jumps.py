@@ -156,10 +156,7 @@ def run(eval_dir: Path, workers: int = 3, limit: int | None = None, seed: int = 
     anc_audio = gj.prepare_audio(anc, eval_dir / "results" / "gemini" / "audio")
     batches = plan(list(by_id), seed + batch - 1)
     runs = out / "runs.jsonl"
-    done = set()
-    if runs.exists():
-        done = {json.loads(x)["batch_id"] for x in runs.read_text("utf-8").splitlines()
-                if json.loads(x).get("ok")}  # fmt: skip
+    done = {row["batch_id"] for row in gj.read_rows(runs) if row.get("ok")}
     todo = [b for b in batches if b["batch_id"] not in done][:limit]
     print(f"{len(by_id)} jumps, {len(batches)} batches, {len(done)} done, {len(todo)} to run",
           f"(examples rated {[a.rating for a in anc]})", flush=True)  # fmt: skip
@@ -189,8 +186,8 @@ def run(eval_dir: Path, workers: int = 3, limit: int | None = None, seed: int = 
         futs = [pool.submit(one, b) for b in todo]
         for i, f in enumerate(as_completed(futs), 1):
             row = f.result()
-            with lock, runs.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            with lock:
+                gj.add_row(runs, row)
             status = "ok" if row["ok"] else "FAILED: " + row["error"][:120]
             print(f"[{i}/{len(todo)}] {row['batch_id']} {status}", flush=True)
     return runs
@@ -207,9 +204,7 @@ def flags(folder: Path, eval_dir: Path) -> Path:
         outs.append(more)
     man = {c["id"]: c for out in outs for c in _clips(out)}
     got: dict = {}
-    logs = [out / "runs.jsonl" for out in outs if (out / "runs.jsonl").exists()]
-    for line in (x for p in logs for x in p.read_text("utf-8").splitlines()):
-        row = json.loads(line)
+    for row in (r for out in outs for r in gj.read_rows(out / "runs.jsonl")):
         for cid, v in (row.get("clips") or {}).items() if row.get("ok") else ():
             got[cid] = v
     rows = []
