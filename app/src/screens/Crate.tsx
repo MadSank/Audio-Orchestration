@@ -1,21 +1,18 @@
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import SaicsPlayer, { type Analysis, type JustPlayedRow, type MostPlayedRow, type PortalGroup, readingNote, type Track } from "../../modules/saics-player";
+import { type Filter, main, songMatches, sorted } from "../crate";
 import { artistLine, counted, displayName, versionLabel } from "../names";
 import { keyColor, MiniRecord, Mono, Narrow, Record, Head, useK, Word } from "../obi";
 import { type SongGroup, useLibrary, usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
 
-type Filter = "all" | "key" | "tempo" | "pending";
 const FILTERS: [Filter, string][] = [["all", "All"], ["key", "By key"], ["tempo", "By tempo"], ["pending", "Unread"]];
 const ROW = 86;
-const main = (g: SongGroup) => g.versions.find((v) => v.version === "original") ?? g.versions[0];
-/** For searching: lower case, with accents and punctuation out, so "ecole" finds "École". */
-const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** Records leaning out of a crate: they follow a slow curve down the screen, with no lines between. */
 export default function Crate() {
@@ -30,6 +27,12 @@ export default function Crate() {
   const [recent, setRecent] = useState<JustPlayedRow[] | null>(null);
   const [most, setMost] = useState<MostPlayedRow[] | null>(null);
   const [hidden, setHidden] = useState<{ uri: string; title: string; version: string }[] | null>(null);
+  const list = useRef<FlatList<SongGroup>>(null);
+  // These lists are at the top of the crate: bring them into view.
+  const toTop = () => {
+    setQ("");
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  };
   const a = state?.analysis;
   const left = a ? a.queue.length + (a.current ? 1 : 0) : 0;
   const reading = left ? `READING ON THE PHONE · ${left} LEFT${a?.current ? ` · ${Math.round(a.progress * 100)}% OF THIS ONE` : ""}` : null;
@@ -40,28 +43,22 @@ export default function Crate() {
     else setPortals([]);
   }, [trackId]);
 
-  const shown = useMemo(() => {
-    const words = fold(q).split(" ").filter(Boolean);
-    let out = groups;
-    if (words.length) {
-      // Every word has to appear somewhere in the song: its name, a version, a key or a tempo.
-      out = out.filter((g) => {
-        const text = fold([g.name, ...g.versions.flatMap((v) => [v.title, v.version, v.file, v.camelot, v.bpm ? String(Math.round(v.bpm)) : ""])].join(" "));
-        return words.every((w) => text.includes(w));
-      });
-    }
-    if (filter === "pending") out = out.filter((g) => g.versions.every((v) => !v.trackId));
-    if (filter === "key") out = [...out].sort((a, b) => main(a).camelot.localeCompare(main(b).camelot, undefined, { numeric: true }));
-    if (filter === "tempo") out = [...out].sort((a, b) => main(a).bpm - main(b).bpm);
-    return out;
-  }, [groups, q, filter]);
+  const shown = useMemo(() => sorted(groups.filter((g) => songMatches(g, q)), filter), [groups, q, filter]);
 
   // Always the same two lines, whatever is playing: a header that grew and shrank with each song
   // pushed every row below it, so picking a song dragged the list along under the finger.
   const header = q ? undefined : (
-    <View style={s.portals}>
-      <Mono c={color.ember} numberOfLines={1}>{state?.title ? `Portals from ${displayName(state.title).title}` : " "}</Mono>
-      <Narrow numberOfLines={1}>{portals.length ? portals.map((p) => displayName(p.title).title).join(", ") : state?.title ? "None yet" : " "}</Narrow>
+    <View>
+      {/* in the list, so that they scroll: 20 songs are taller than the screen */}
+      <View style={{ paddingHorizontal: 24 }}>
+        {recent ? <JustPlayed rows={recent} /> : null}
+        {most ? <MostPlayed rows={most} /> : null}
+        {hidden ? <HiddenSongs rows={hidden} onBack={(uri) => SaicsPlayer.toggleNotAgain(uri).then(() => SaicsPlayer.getHidden()).then(setHidden).catch(() => {})} /> : null}
+      </View>
+      <View style={s.portals}>
+        <Mono c={color.ember} numberOfLines={1}>{state?.title ? `Portals from ${displayName(state.title).title}` : " "}</Mono>
+        <Narrow numberOfLines={1}>{portals.length ? portals.map((p) => displayName(p.title).title).join(", ") : state?.title ? "None yet" : " "}</Narrow>
+      </View>
     </View>
   );
 
@@ -77,16 +74,13 @@ export default function Crate() {
         {state?.experiments ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 18, marginTop: 6 }}>
             <Word label="Just played" size={17} on={!!recent} accessibilityHint="New: the last 20 songs you heard, newest first"
-              onPress={() => (recent ? setRecent(null) : SaicsPlayer.getJustPlayed().then((r) => { setMost(null); setHidden(null); setRecent(r); }).catch(() => {}))} />
+              onPress={() => (recent ? setRecent(null) : SaicsPlayer.getJustPlayed().then((r) => { setMost(null); setHidden(null); setRecent(r); toTop(); }).catch(() => {}))} />
             <Word label="Most played" size={17} on={!!most} accessibilityHint="New: the 15 songs you played most"
-              onPress={() => (most ? setMost(null) : SaicsPlayer.getMostPlayed().then((r) => { setRecent(null); setHidden(null); setMost(r); }).catch(() => {}))} />
+              onPress={() => (most ? setMost(null) : SaicsPlayer.getMostPlayed().then((r) => { setRecent(null); setHidden(null); setMost(r); toTop(); }).catch(() => {}))} />
             <Word label="Hidden" size={17} on={!!hidden} accessibilityHint="New: the songs you marked Not again; bring any back"
-              onPress={() => (hidden ? setHidden(null) : SaicsPlayer.getHidden().then((r) => { setRecent(null); setMost(null); setHidden(r); }).catch(() => {}))} />
+              onPress={() => (hidden ? setHidden(null) : SaicsPlayer.getHidden().then((r) => { setRecent(null); setMost(null); setHidden(r); toTop(); }).catch(() => {}))} />
           </View>
         ) : null}
-        {recent ? <JustPlayed rows={recent} /> : null}
-        {most ? <MostPlayed rows={most} /> : null}
-        {hidden ? <HiddenSongs rows={hidden} onBack={(uri) => SaicsPlayer.toggleNotAgain(uri).then(() => SaicsPlayer.getHidden()).then(setHidden).catch(() => {})} /> : null}
         <View style={s.search}>
           <Svg width={20} height={20} viewBox="0 0 20 20">
             <Circle cx={8.5} cy={8.5} r={6} fill="none" stroke={color.vermilion} strokeWidth={2} />
@@ -101,6 +95,7 @@ export default function Crate() {
       </View>
 
       <FlatList
+        ref={list}
         data={shown}
         keyExtractor={(g) => g.id}
         ListHeaderComponent={header}

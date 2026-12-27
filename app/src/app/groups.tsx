@@ -1,9 +1,10 @@
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { Alert, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, BackHandler, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import SaicsPlayer, { type Track } from "../../modules/saics-player";
+import { songMatches } from "../crate";
 import { counted, displayName, versionLabel } from "../names";
 import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { libraryChanged, type SongGroup, useLibrary } from "../usePlayer";
@@ -24,11 +25,19 @@ export default function Groups() {
   const canWrite = SaicsPlayer.canWriteOverrides();
 
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
     const list = merging ? groups.filter((g) => g.id !== merging.id) : groups;
-    const hits = needle ? list.filter((g) => g.name.toLowerCase().includes(needle) || g.versions.some((v) => v.title.toLowerCase().includes(needle))) : list;
-    return [...hits].sort((a, b) => b.versions.length - a.versions.length || a.name.localeCompare(b.name));
+    return list.filter((g) => songMatches(g, q)).sort((a, b) => b.versions.length - a.versions.length || a.name.localeCompare(b.name));
   }, [groups, q, merging]);
+
+  // The phone's Back stops the merge, not the whole screen.
+  useEffect(() => {
+    if (!merging) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setMerging(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [merging]);
 
   function saved(ok: boolean) {
     if (!ok) Alert.alert("Couldn't save", "SAICS couldn't write to the music folder. On the Under your thumb page, tap Change folder and pick it again.");
@@ -39,7 +48,7 @@ export default function Groups() {
     if (!from) return;
     Alert.alert("Merge these songs?", `“${displayName(from.name).title}” (${from.versions.length}) joins “${displayName(into.name).title}”.`, [
       { text: "Cancel", style: "cancel" },
-      { text: "Merge", onPress: () => { setMerging(null); setOpen(into.id); SaicsPlayer.mergeGroups(from.id, into.id).then(saved); } },
+      { text: "Merge", onPress: () => { setMerging(null); setQ(""); setOpen(into.id); SaicsPlayer.mergeGroups(from.id, into.id).then(saved); } },
     ]);
   }
 
@@ -61,6 +70,8 @@ export default function Groups() {
         keyExtractor={(g) => g.id}
         contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 20 }}
         initialNumToRender={14}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={q.trim() ? <Narrow>{`Nothing here for “${q.trim()}”.`}</Narrow> : undefined}
         renderItem={({ item }) => (
           <Group group={item} open={open === item.id} merging={!!merging}
             onPress={() => (merging ? merge(item) : setOpen(open === item.id ? null : item.id))}
