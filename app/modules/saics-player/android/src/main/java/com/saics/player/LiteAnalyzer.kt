@@ -23,6 +23,7 @@ import com.saics.player.engine.ENGINE_RATE
 import com.saics.player.engine.Lite
 import com.saics.player.engine.LiteIndex
 import com.saics.player.engine.LiteRoom
+import com.saics.player.engine.PortalGraph
 import com.saics.player.engine.Portals
 import com.saics.player.engine.Singing
 import com.saics.player.engine.save
@@ -182,9 +183,10 @@ class LiteAnalyzer(private val context: Context, private val onPortals: () -> Un
       }
       val list = ready.map { it.first }
       jukeboxFile.save(Portals.jukebox(list, ready.map { it.second.jumps }, ready.map { it.second.outroBar }))
-      portalsFile.save(Portals.graph(list))
+      val graph = Portals.graph(list)
+      portalsFile.save(graph)
       madeOf.save(key)
-      log("portals between ${list.size} songs in ${(SystemClock.elapsedRealtime() - t0) / 1000.0} s")
+      log("${PortalGraph.parse(graph)?.tracks?.values?.sumOf { it.portals.size }} portals between ${list.size} songs in ${(SystemClock.elapsedRealtime() - t0) / 1000.0} s")
       main.post(onPortals)
     } catch (e: Exception) {
       log("portals failed: $e")
@@ -268,7 +270,7 @@ class LiteAnalyzer(private val context: Context, private val onPortals: () -> Un
         log(
           "$name: ${duration.toInt()} s of audio in ${(SystemClock.elapsedRealtime() - t0) / 1000.0} s " +
             "(mel ${(t1 - t0) / 1000.0}, model ${(t2 - t1) / 1000.0}): ${beats.size} beats, " +
-            "${result.downbeats.size} bars, ${result.sections.size} sections, ${result.jumps.size} jumps, %.1f LUFS".format(lufs),
+            "${result.downbeats.size} bars, ${result.sections.size} sections, ${result.jumps.size} jumps, %.1f LUFS, %.2f sung".format(lufs, voice.count { it > 0.5 } / maxOf(1.0, voice.size.toDouble())),
         )
         main.post(onChanged)
       }
