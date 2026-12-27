@@ -12,3 +12,8 @@ export function dialScale(centre: number, k: number, headingBottom: number): num
   const room = Math.max(60, centre - headingBottom);
   return Math.min(k, (5760 + Math.sqrt(5760 ** 2 + 4 * 88000 * (576 + room ** 2))) / (2 * 88000));
 }
+
+/** The Versions record's size: 470 as designed, less on a short phone, to clear the hint and words under it (88 high). */
+export function recordSize(k: number, height: number, top: number, bottomInset: number): number {
+  return Math.max(200, Math.min(470 * k, height - top - bottomInset - 12 - 88));
+}

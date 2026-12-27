@@ -1,12 +1,13 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, Path, Text as SvgText, TextPath } from "react-native-svg";
 
 import SaicsPlayer from "../../modules/saics-player";
 import { displayName, versionLabel } from "../names";
 import { Mono, Narrow, Head, useK, Word } from "../obi";
+import { recordSize } from "../scale";
 import { usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
 import { pageShown, rings, versionBeside } from "../versionStep";
@@ -28,7 +29,9 @@ export default function Versions() {
   const pages = Math.max(1, Math.ceil(versions.length / PER_RECORD));
   const page = pageShown(turned, versions.length, PER_RECORD); // the song may have changed since
   const shown = versions.slice(page * PER_RECORD, (page + 1) * PER_RECORD);
-  const size = 470 * k;
+  const { width, height } = useWindowDimensions();
+  const top = insets.top + 150 * k;
+  const size = recordSize(k, height, top, insets.bottom);
 
   // A touch anywhere on the record picks the ring under it.
   function touch(x: number, y: number) {
@@ -53,7 +56,7 @@ export default function Versions() {
           if (to) SaicsPlayer.pickVersion(to);
         }}
         onPress={(e) => touch(e.nativeEvent.locationX, e.nativeEvent.locationY)}
-        style={{ position: "absolute", left: -40 * k, top: insets.top + 150 * k, width: size, height: size }}>
+        style={{ position: "absolute", left: (width - size) / 2, top, width: size, height: size }}>
         <Svg width={size} height={size} viewBox="0 0 560 560" pointerEvents="none">
           <Circle cx={280} cy={280} r={278} fill={color.vinyl} />
           <Defs>
