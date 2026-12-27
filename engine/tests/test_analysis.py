@@ -1,8 +1,8 @@
 """saics analyze: helpers on known answers + one end-to-end run on a synthetic song."""
 
 import hashlib
-import os
 import json
+import os
 import shutil
 import subprocess
 
