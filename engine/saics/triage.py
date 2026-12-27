@@ -1,10 +1,9 @@
 """`saics triage`: separate sound effects, speech, junk and duplicates from songs, and
 group every version of the same song (see `saics.groups`).
 
-REPORT-ONLY. This module reads audio files and writes a CSV report; it never moves,
-renames, deletes or modifies anything in the music folder, and refuses to write the
-report inside it. `--apply` / `--undo` are not implemented yet (hard rule 3: the owner
-reviews the report first).
+It reads audio files and writes a CSV report, never inside the music folder. Files move only
+with `--apply --classes …`, after the owner has read the report (hard rule 3): into
+`_set_aside/`, never songs, and `--undo` puts them back.
 
 Classes: not_audio, unreadable, long (> 15 min), short, duplicate, speech, sfx, music.
 Versions (slowed, nightcore, 8D, lyric video, covers, language versions …) are NEVER
@@ -494,6 +493,13 @@ def set_aside(folder: Path, report: Path, classes: set, log=print) -> list:
     by_dest: dict = {}
     for r in rows:
         rel = Path(r["file"].replace("\\", "/"))
+        if not (folder / rel).is_file():  # moved by an earlier run that was cut off, or deleted
+            log(f"  not there any more: {r['file']}")
+            continue
+        best = r.get("duplicate_of")
+        if r["class"] == "duplicate" and not (best and (folder / best).is_file()):
+            log(f"  left in place, the better copy is gone: {r['file']}")
+            continue
         dest = folder / "_set_aside" / r["class"] / rel.parent
         by_dest.setdefault(dest, []).append(folder / rel)
     moved = []

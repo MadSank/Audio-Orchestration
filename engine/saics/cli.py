@@ -25,7 +25,7 @@ def _jumps(args) -> int:
 
     only = None
     if args.only:
-        lines = Path(args.only).read_text(encoding="utf-8").splitlines()
+        lines = Path(args.only).read_text(encoding="utf-8-sig").splitlines()
         only = {
             ln.strip().replace("\\", "/") for ln in lines if ln.strip() and not ln.startswith("#")
         }

@@ -42,11 +42,11 @@ JUNK = [
 ]
 # (label, pattern). Order = order in the combined label, e.g. "sped up+lofi".
 VERSION_MARKERS = [
-    ("slowed", r"slow(?:ed)?(?:\s*down)?|slower|slowed\s+to\s+perfection|0\.\d+\s*倍速"),
+    ("slowed", r"slow(?!ly)(?:ed)?(?:\s*down)?|slower|slowed\s+to\s+perfection|0\.\d+\s*倍速"),
     ("reverb", r"reverb(?:ed)?"),
     ("sped up", r"sped\s*up|speed\s*up|spedup|[1-9](?:\.\d+)?\s*倍速"),
     ("nightcore", r"nightcore"),
-    ("8d", r"8\s*d(?:\s*audio)?"),
+    ("8d", r"8\s*d(?!ay)(?:\s*audio)?"),
     ("bass boosted", r"bass\s*boost(?:ed)?|bassboosted"),
     ("lofi", r"lo-?fi(?:\s*vhs)?"),
     ("vinyl", r"vinyl\s*crackle"),
@@ -58,7 +58,7 @@ VERSION_MARKERS = [
     ("instrumental", r"instrumental|karaoke|off\s*vocal"),
     ("acoustic", r"acoustic|piano\s*ver(?:sion)?|on\s+one\s+guitar"),
     ("extended", r"extended|1\s*hour(?:\s*loop)?|\bloop\b|10\s*hours"),
-    ("lyrics", r"lyrics?(?:\s*video)?|letra"),
+    ("lyrics", r"lyric(?!al|is)s?(?:\s*video)?|letra"),
     ("ringtone", r"ringtone|着信音"),
     ("ai cover", r"\bai\b"),
 ]

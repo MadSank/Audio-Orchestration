@@ -252,3 +252,48 @@ def test_deleted_and_hidden_files_are_not_songs(tmp_path):
         (tmp_path / n).parent.mkdir(exist_ok=True)
         (tmp_path / n).write_bytes(b"x")
     assert [p.name for p in iter_files(tmp_path)] == ["...Baby.mp3", "d.mp3"]
+
+
+def _report(tmp_path, rows):
+    out = tmp_path / "triage_report.csv"
+    with out.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, ["file", "class", "duplicate_of"])
+        w.writeheader()
+        w.writerows(dict(zip(["file", "class", "duplicate_of"], r, strict=True)) for r in rows)
+    return out
+
+
+def test_set_aside_carries_on_after_it_was_cut_off(tmp_path):
+    lib = tmp_path / "songs"
+    lib.mkdir()
+    for n in ("a", "b"):
+        (lib / f"{n}.mp3").write_bytes(n.encode())
+    tr.set_aside(lib, _report(tmp_path, [("a.mp3", "long", "")]), {"long"}, log=lambda *_: None)
+    said = []
+    both = _report(tmp_path, [("a.mp3", "long", ""), ("b.mp3", "long", "")])
+    assert len(tr.set_aside(lib, both, {"long"}, log=said.append)) == 1
+    assert (lib / "_set_aside" / "long" / "b.mp3").exists()
+    assert any("a.mp3" in s for s in said)
+
+
+def test_the_last_copy_of_a_song_is_never_set_aside(tmp_path):
+    lib = tmp_path / "songs"
+    lib.mkdir()
+    for n in ("worse", "other", "best2"):
+        (lib / f"{n}.mp3").write_bytes(n.encode())
+    rows = [("worse.mp3", "duplicate", "best.mp3"), ("other.mp3", "duplicate", "best2.mp3")]
+    moved = tr.set_aside(lib, _report(tmp_path, rows), {"duplicate"}, log=lambda *_: None)
+    assert [Path(m["source"]).name for m in moved] == ["other.mp3"]
+    assert (lib / "worse.mp3").exists()  # the better copy was deleted since the report
+
+
+def test_a_song_list_from_powershell_keeps_its_first_song(tmp_path, monkeypatch):
+    from saics import analysis
+    from saics.cli import main
+
+    got = []
+    monkeypatch.setattr(analysis, "recompute_jumps", lambda folder, only: got.append(only))
+    songs = tmp_path / "only.txt"
+    songs.write_text("a.mp3\n# no\nsub\\b.mp3\n", encoding="utf-8-sig")
+    assert main(["jumps", str(tmp_path), "--only", str(songs)]) == 0
+    assert got == [{"a.mp3", "sub/b.mp3"}]

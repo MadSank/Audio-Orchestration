@@ -176,7 +176,7 @@ def legacy_jump_clips(path: Path, n: int) -> list:
 def build(folder: Path, set_file: Path, out_dir: Path, per_song: int = 10, log=print) -> dict:
     folder, out_dir = Path(folder), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    songs = [ln.strip() for ln in Path(set_file).read_text(encoding="utf-8").splitlines()
+    songs = [ln.strip() for ln in Path(set_file).read_text(encoding="utf-8-sig").splitlines()
              if ln.strip() and not ln.startswith("#")]  # fmt: skip
     manifest_path = out_dir / "manifest.json"
     manifest = (
@@ -396,7 +396,8 @@ def build_round2(folder: Path, set_file: Path, out_dir: Path, per_song: int = 5,
 
     folder, out_dir = Path(folder), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    songs = [ln.strip().replace("\\", "/") for ln in Path(set_file).read_text("utf-8").splitlines()
+    lines = Path(set_file).read_text("utf-8-sig").splitlines()
+    songs = [ln.strip().replace("\\", "/") for ln in lines
              if ln.strip() and not ln.startswith("#")]  # fmt: skip
     r1 = json.loads((out_dir.parent / "clips" / "manifest.json").read_text("utf-8"))["clips"]
     manifest = {"round": 2, "context_s": ROUND2_CTX_S, "clips": []}

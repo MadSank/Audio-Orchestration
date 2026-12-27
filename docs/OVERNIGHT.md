@@ -13,7 +13,7 @@ The owner set the loop before sleeping: finish open work, hunt for bugs, fix the
 - Website: `player.ts`, `web/`, `analysis/client.ts`, `App.tsx`, `Plan.tsx`, `Turntable.tsx`, `road.ts`, `foreverWalk.ts`, `runRules.ts`
 - Phone: `SaicsPlayerModule.kt` (the folder scan), `SaicsPlayer.kt`, `Renderer.kt`, `Speed.kt`, `SoundGain.kt`, `MixWalk.kt`, `Jukebox.kt`, `Engine.kt`, `Pcm.kt`, `ForeverWalk.kt`, `RunRules.kt`, `Butter.kt`, `Vinyl.kt`, `Sounds.kt`, `LiveCard.kt`, `UnwoundView.kt`, `UnwoundStage.kt`, `Fit.kt` and the small engine files
 - Phone screens: versions, last ride, groups, lyrics, the seek line, Artist vs Artist (nothing found)
-- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`
+- PC: `consolidate.py`, `sessions.py`, `reanalyse.py`, `phone_sync.py`, `io.py`, the saving in `analysis.py`, `server/`, `triage.py`, `groups.py`, `cli.py`
 
 ## Found and fixed
 Each one with a test that failed first. All 457 engine tests pass afterwards (83 skipped).
@@ -42,6 +42,9 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Phone, Vinyl: about 1 switch-on in 200 gave a click up to 37 times louder than a normal crackle pop (measured over 12,000), because a pop cut short by switching Vinyl off was finished far too loud at the next switch-on. Old radio shares the crackle, so it had the same fault. The sound itself is unchanged: its reference test passes as before.
 
 - Previous in a mix (phone and website): right after a song started, the phone went to its neighbour in a hidden list (a song you may never have heard) or just restarted the song; the website always restarted it. Now both go back through the songs really played. Found on the emulator. In order (Shuffle off) nothing changes, and the Jukebox keeps its own rule.
+- PC, setting files aside: a run cut off halfway refused to carry on; and a duplicate was moved even when the better copy had been deleted since the report. Both fixed.
+- PC, song lists (`--only`, the eval set) saved by PowerShell or Excel lost their first song. Same fault as the lyrics overrides.
+- PC, version labels: "Slowly" counted as slowed, "8 Days" as 8D, "Lyrical" as a lyric video. One song in the library has the wrong label "slowed" because of this; the next `saics triage` and `analyze` put it right.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).

@@ -1,5 +1,7 @@
 """Name parsing and version labels on real filenames from the owner's library."""
 
+import re
+
 import pytest
 
 from saics.groups import decide_link, name_similarity, parse_name
@@ -71,3 +73,19 @@ def test_unrelated_names_need_audio():
     a, b = parse_name("Moon Walker - kiro"), parse_name("Running past the Moon - KAZENE")
     assert decide_link(a, b, 0.0, True, True) is None
     assert decide_link(a, b, 0.5, True, True) == "audio"
+
+
+@pytest.mark.parametrize("stem", ["8 Days a Week", "Slowly", "Lyrical Miracle", "The Lyricist"])
+def test_a_word_that_only_starts_like_a_version_is_the_title(stem):
+    n = parse_name(stem)
+    assert n.version == "original"
+    assert max(re.findall(r"[a-z]+", stem.lower()), key=len) in n.tokens
+
+
+@pytest.mark.parametrize(
+    "stem,version",
+    [("Song 8D", "8d"), ("Song (8DAudio)", "8d"), ("Song slowedreverb", "slowed+reverb"),
+     ("Song slower", "slowed"), ("Song (Lyrics)", "lyrics"), ("Song lyricvideo", "lyrics")],
+)  # fmt: skip
+def test_versions_written_together_still_count(stem, version):
+    assert parse_name(stem).version == version
