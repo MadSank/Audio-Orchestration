@@ -1,9 +1,16 @@
 import json
+import urllib.error
 from pathlib import Path
 
 import pytest
 
-from saics.covers import CoverUnavailable, fetch_covers, pick_itunes
+from saics.covers import (
+    CoverClient,
+    CoverMissing,
+    CoverUnavailable,
+    fetch_covers,
+    pick_itunes,
+)
 
 
 def hit(title, artist, secs, art="https://x/100x100bb.jpg"):
@@ -140,4 +147,60 @@ def test_writes_only_under_covers(tmp_path):
     new = {p for p in tmp_path.rglob("*")} - before
     cov = tmp_path / ".saics" / "covers"
     assert new and all(p == cov or cov in p.parents for p in new)
-    assert (cov / "g_1_x.jpg").exists()
+    assert [p.name for p in cov.glob("g_1_x-*.jpg")]
+
+
+def test_titles_in_other_scripts_do_not_share_a_file(tmp_path):
+    s = library(
+        tmp_path, [("a", "AB - 夜空.mp3", "夜空", 200), ("b", "CD - 星空.mp3", "星空", 200)]
+    )
+    c = FakeClient(deezer={"AB": "https://x/ab.jpg", "CD": "https://x/cd.jpg"})
+    fetch_covers(tmp_path, c, log=lambda *_: None)
+    got = {i: (s / "covers" / index(s)[i]["file"]).read_bytes() for i in ("a", "b")}
+    assert got["a"].endswith(b"ab.jpg") and got["b"].endswith(b"cd.jpg")
+
+
+class Reply:
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def read(self):
+        return self.body
+
+
+@pytest.mark.parametrize("body", [b"<html>busy</html>", b"\xff\xfe\x00"])
+def test_a_reply_that_is_not_json_stops_the_run_cleanly(body):
+    c = CoverClient(opener=lambda *_, **__: Reply(body), pause_s=0)
+    with pytest.raises(CoverUnavailable):
+        c.itunes("a song")
+    with pytest.raises(CoverUnavailable):
+        c.deezer_artist("an artist")
+
+
+def test_a_picture_that_is_gone_does_not_stop_the_run(tmp_path):
+    class Gone(FakeClient):
+        def download(self, url):
+            if "ab" in url:
+                raise CoverMissing("gone")
+            return super().download(url)
+
+    s = library(tmp_path, [("a", "AB - One.mp3", "one", 200), ("b", "CD - Two.mp3", "two", 200)])
+    c = Gone(deezer={"AB": "https://x/ab.jpg", "CD": "https://x/cd.jpg"})
+    fetch_covers(tmp_path, c, log=lambda *_: None)
+    assert index(s)["a"]["source"] == "none" and index(s)["b"]["source"] == "deezer"
+
+
+@pytest.mark.parametrize("code,kind", [(404, CoverMissing), (410, CoverMissing), (503, None)])
+def test_only_a_missing_picture_is_missing(code, kind):
+    def opener(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, code, "no", {}, None)
+
+    with pytest.raises(CoverUnavailable) as e:
+        CoverClient(opener=opener, pause_s=0).download("https://x/a.jpg")
+    assert isinstance(e.value, CoverMissing) == (kind is not None)

@@ -8,6 +8,7 @@ when the title matches and the length is within 10%.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -27,6 +28,10 @@ class CoverUnavailable(RuntimeError):
     """A cover service could not be reached (network error, timeout, server error)."""
 
 
+class CoverMissing(CoverUnavailable):
+    """The service answered, but it doesn't have this picture (any more)."""
+
+
 class CoverClient:
     """iTunes Search and Deezer, one request at a time, at least `pause_s` apart."""
 
@@ -42,19 +47,29 @@ class CoverClient:
         try:
             with self.opener(req, timeout=self.timeout_s) as r:
                 return r.read()
+        except urllib.error.HTTPError as e:
+            kind = CoverMissing if e.code in (404, 410) else CoverUnavailable
+            raise kind(f"{urllib.parse.urlsplit(url).netloc} answered {e.code}") from e
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             raise CoverUnavailable(f"{urllib.parse.urlsplit(url).netloc} unreachable: {e}") from e
         finally:
             self._last = time.monotonic()
 
+    def _json(self, url: str):
+        try:
+            return json.loads(self._fetch(url).decode("utf-8"))
+        except ValueError as e:  # an error page in place of an answer
+            host = urllib.parse.urlsplit(url).netloc
+            raise CoverUnavailable(f"{host} sent something unreadable") from e
+
     def itunes(self, term: str) -> list[dict]:
         q = urllib.parse.urlencode({"term": term, "entity": "song", "limit": 5})
-        out = json.loads(self._fetch("https://itunes.apple.com/search?" + q).decode("utf-8"))
+        out = self._json("https://itunes.apple.com/search?" + q)
         return out.get("results", []) if isinstance(out, dict) else []
 
     def deezer_artist(self, name: str) -> str | None:
         q = urllib.parse.urlencode({"q": name, "limit": 1})
-        out = json.loads(self._fetch("https://api.deezer.com/search/artist?" + q).decode("utf-8"))
+        out = self._json("https://api.deezer.com/search/artist?" + q)
         data = out.get("data") if isinstance(out, dict) else None
         if not data:
             return None
@@ -99,7 +114,10 @@ def _art_600(url: str) -> str:
 
 
 def _key(group: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_-]", "_", group)
+    """A file name for the group. Titles in other scripts would all come out as underscores, so a
+    name that had to change gets a few letters of its own."""
+    safe = re.sub(r"[^A-Za-z0-9_-]", "_", group)
+    return safe if safe == group else f"{safe}-{hashlib.sha1(group.encode()).hexdigest()[:8]}"
 
 
 def _groups(folder: Path) -> list[tuple[str, list[str], str, float]]:
@@ -144,8 +162,12 @@ def fetch_covers(folder: Path, client, force: bool = False, log=print) -> dict:
         source = "itunes" if url else None
         if not url and artist:
             url, source = client.deezer_artist(artist), "deezer"
-        if url:
-            (out / f"{key}.jpg").write_bytes(client.download(url))
+        try:
+            picture = client.download(url) if url else None
+        except CoverMissing:
+            picture = None
+        if picture:
+            (out / f"{key}.jpg").write_bytes(picture)
             entry = {"file": f"{key}.jpg", "source": source, "query": term}
         counts[entry["source"]] += 1
         for i in ids:
