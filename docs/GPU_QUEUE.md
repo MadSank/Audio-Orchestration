@@ -11,9 +11,10 @@ Written 2026-12-23. Work that needs the GPU, best value first. None of it holds 
 
 ## Ready to run
 
-1. **Listen to the 47 songs that have no lyrics and were never listened to** (`saics lyrics --listen`).
-   Some may be instrumentals or versions; those stay blank. Of the 507 songs, 171 have no lyrics file; the
-   other 124 were heard already and gave nothing good enough.
+1. ~~Listen to the 47 songs with no lyrics~~: **nothing to do** (checked 2026-12-28, no GPU needed). 43 of them
+   have singing on under 10% of their beats (15 on none) and 4 are instrumental versions. The listener leaves
+   those out on purpose, because Whisper makes words up over music. The other 124 without lyrics were heard
+   already and gave nothing good enough.
 2. **Analyse new songs**, whenever some are added (`saics analyze`: Beat This and Demucs). None are waiting now.
 3. **Lyrics that don't line up in versions** (slowed, nightcore and so on): many fail to re-time from the
    original's lyrics. Try listening to the version itself. A small trial of 10 songs first.
