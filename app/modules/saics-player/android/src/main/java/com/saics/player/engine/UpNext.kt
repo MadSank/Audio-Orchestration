@@ -18,6 +18,21 @@ object UpNext {
    */
   fun queueLeads(walking: Boolean, entered: Boolean, decoded: Boolean): Boolean = !walking || (decoded && !entered)
 
+  /** Where the song after `index` is in a queue that loops, passing those that can't play (-1: none can). Asked every tick: no list is built. */
+  inline fun <T> after(queue: List<T>, index: Int, canPlay: (T) -> Boolean): Int {
+    for (k in 1..queue.size) {
+      val i = (index + k) % queue.size
+      if (canPlay(queue[i])) return i
+    }
+    return -1
+  }
+
+  /** Where the song before `index` is, passing those that can't play (-1: none; Previous doesn't go round). */
+  inline fun <T> before(queue: List<T>, index: Int, canPlay: (T) -> Boolean): Int {
+    for (i in minOf(index, queue.size) - 1 downTo 0) if (canPlay(queue[i])) return i
+    return -1
+  }
+
   /** The queue with `songs` shuffled in after `index` (the song playing) and the `waiting` picks; ones already queued stay put. */
   fun <T> join(queue: List<T>, index: Int, songs: List<T>, key: (T) -> String, rng: kotlin.random.Random, waiting: Int = 0): List<T> {
     val out = queue.toMutableList()

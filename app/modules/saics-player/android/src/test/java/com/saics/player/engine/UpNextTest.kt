@@ -39,6 +39,20 @@ class UpNextTest {
     assertEquals(setOf(2, 3, 4, 5), places)
   }
 
+  /** Next and Previous waited for a song that can't play, and the music stopped at the song's end meanwhile. */
+  @Test fun nextAndPreviousPassSongsThatCannotPlay() {
+    val q = listOf("a", "bad", "hidden", "d")
+    val ok = { s: String -> s != "bad" && s != "hidden" }
+    assertEquals(3, UpNext.after(q, 0, ok))
+    assertEquals(0, UpNext.after(q, 3, ok)) // round the end
+    assertEquals(0, UpNext.after(q, -1, ok)) // a new order: its first song
+    assertEquals(0, UpNext.before(q, 3, ok))
+    assertEquals(-1, UpNext.before(q, 0, ok)) // nothing before the first: the caller restarts the song
+    assertEquals(-1, UpNext.before(listOf("bad", "b"), 1, ok))
+    assertEquals(-1, UpNext.after(listOf("bad"), 0, ok))
+    assertEquals(-1, UpNext.after(emptyList<String>(), 0, ok))
+  }
+
   @Test fun theQueueLeadsWheneverTheWalkCannot() {
     assertEquals(true, UpNext.queueLeads(walking = false, entered = false, decoded = false)) // no song map on this phone
     assertEquals(true, UpNext.queueLeads(walking = true, entered = false, decoded = true)) // a song the map doesn't know
