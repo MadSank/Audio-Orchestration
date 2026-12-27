@@ -67,7 +67,7 @@ class Vinyl(private val sr: Double, seed: Long) {
     return lp.process(a * (1 - frac) + b * frac)
   }
 
-  private fun crackle(): Double {
+  internal fun crackle(): Double { // OldRadio has it too
     var c = 0.0
     if (rng.uniform() < popProb) {
       val slot = popLen.indexOfFirst { it == 0 }.let { if (it < 0) 0 else it }

@@ -65,6 +65,8 @@ class Renderer(val slots: Array<Slot>) {
   @Volatile var hold = 1f // 0 while a hand is on the record (Now Playing)
   @Volatile var vinylOn = false
   @Volatile var vinylComp = 1f
+  /** The [Sound] playing, by its place in [Sounds.make]; -1 for the song as it is. */
+  @Volatile var sound = -1
   /** Speed (Round 3): song frames per output frame; plain varispeed, pitch and tempo together. */
   @Volatile var rate = 1f
 
@@ -91,6 +93,10 @@ class Renderer(val slots: Array<Slot>) {
   private var trimK = 0
   private var glideMul = 1.0
   private var glideLeft = 0
+  private val sounds = Sounds.make(ENGINE_RATE.toDouble()).toTypedArray()
+  private val soundLevel = Array(sounds.size) { i -> Level(ENGINE_RATE.toDouble(), Speed.ALL.first { it.sound == i }.levelDb) }
+  private val soundWet = FloatArray(sounds.size) // how much of each is heard; what's left of 1 is the song
+  private var soundsHeard = false
   private val vinylL = Vinyl(ENGINE_RATE.toDouble(), 0x5A1C5L)
   private val vinylR = Vinyl(ENGINE_RATE.toDouble(), 0x7E57L)
 
@@ -102,6 +108,7 @@ class Renderer(val slots: Array<Slot>) {
     val wetStep = 1f / (VINYL_XFADE_S * ENGINE_RATE)
     val target = if (playing) 1f else 0f
     val vinylTarget = if (vinylOn) 1f else 0f
+    val soundNow = sound
     for (i in 0 until frames) {
       // Speed: the read-head moves [speed] song frames per output frame, between song frames
       // headL/R (heard last) and aheadL/R (read when needed). At 1 it reads each frame once.
@@ -125,6 +132,36 @@ class Renderer(val slots: Array<Slot>) {
         val t = frac.toFloat()
         l += (aheadL - headL) * t
         r += (aheadR - headR) * t
+      }
+      // The sound: 200 ms from the song to it, back, or from one to another (each keeps its own share).
+      if (soundsHeard || soundNow >= 0) {
+        var dry = 1f
+        var wl = 0f
+        var wr = 0f
+        soundsHeard = false
+        for (k in sounds.indices) {
+          val had = soundWet[k]
+          val share = if (k == soundNow) minOf(1f, had + wetStep) else maxOf(0f, had - wetStep)
+          if (share == 0f) {
+            if (had > 0f) {
+              soundWet[k] = 0f
+              sounds[k].reset()
+              soundLevel[k].reset()
+            }
+            continue
+          }
+          soundWet[k] = share
+          soundsHeard = true
+          val s = sounds[k]
+          s.process(l.toDouble(), r.toDouble())
+          val g = share * soundLevel[k].gain(l.toDouble(), r.toDouble(), s.l, s.r).toFloat()
+          wl += s.l.toFloat() * g
+          wr += s.r.toFloat() * g
+          dry -= share
+        }
+        dry = maxOf(0f, dry)
+        l = l * dry + wl
+        r = r * dry + wr
       }
       // Vinyl (versions.py chain) with a 200 ms dry/wet crossfade.
       if (wet != vinylTarget) {

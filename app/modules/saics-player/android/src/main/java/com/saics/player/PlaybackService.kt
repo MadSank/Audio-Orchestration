@@ -751,7 +751,7 @@ class PlaybackService : MediaLibraryService() {
 
   // ── Speed, Shuffle and Artist vs Artist (Round 3) ──────────────────────────
 
-  /** Speed: Normal, Slowed, Sped up or Nightcore for every song from now on. Not saved: a ride starts at Normal. */
+  /** Speed and the sounds: one of Speed.ALL (Normal, Slowed, ... Old radio) for every song from now on. Not saved: a ride starts at Normal. */
   var speedIndex = 0
     private set
 
@@ -1045,7 +1045,7 @@ class PlaybackService : MediaLibraryService() {
       "jukeboxSeed" to jukeboxSeed,
       "tour" to tour.tried.takeIf { tour.on(SystemClock.elapsedRealtime()) },
       "jukeboxAvoid" to jukeboxAvoid.entries.associate { (k, v) -> k.toString() to v.toList() },
-      "shuffle" to shuffle, "speed" to mapOf("name" to Speed.ALL[speedIndex].name, "rate" to (if (speedIndex == 0) 1.0 else player.engine.rate().toDouble())), "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
+      "shuffle" to shuffle, "sounds" to SOUND_RINGS, "speed" to mapOf("index" to speedIndex, "name" to Speed.ALL[speedIndex].name, "rate" to (if (speedIndex == 0) 1.0 else player.engine.rate().toDouble())), "versus" to versusNames?.let { mapOf("a" to it.first, "b" to it.second) },
       "arc" to arc?.takeIf { station == ARC }?.let { mapOf("bpm" to Math.round(it.target()).toInt(), "minutes" to it.minutes, "played" to it.played) },
     ) + player.engine.status()
   }
@@ -1143,7 +1143,16 @@ class PlaybackService : MediaLibraryService() {
     player.engine.setPortals(uri)
   }
 
-  fun pickVersion(uri: String) = library.firstOrNull { it.uri == uri }?.let { player.engine.switchVersionTo(it.toSong()) }
+  /** A ring on the Versions record: a sound made from the song, or one of its files as it is. */
+  fun pickVersion(uri: String) {
+    Speed.ofRing(uri)?.let { return setSpeed(it) }
+    val t = library.firstOrNull { it.uri == uri } ?: return
+    if (uri == currentTrack()?.uri) return setSpeed(0)
+    speedIndex = 0
+    player.engine.speedChoice = 0
+    player.engine.switchVersionTo(t.toSong())
+    emitState()
+  }
 
   /** Group merge/split or a not-loopable change, in memory (the module writes the override file). */
   fun updateTracks(change: (List<Track>) -> List<Track>) = setLibrary(change(library))
@@ -1430,6 +1439,7 @@ class PlaybackService : MediaLibraryService() {
     const val PREFS = "saics-player"
     private const val START_NOTE = 7302 // LiveCard has 7301
     /** Vinyl chain loudness compensation (D18): measured offline against versions.py. */
+    private val SOUND_RINGS = Speed.ALL.indices.drop(1).map { mapOf("uri" to Speed.ring(it), "title" to "", "version" to Speed.ALL[it].name) }
     const val VINYL_COMP_DB = 3.0 // vinyl is -3.0 LU on average (12 library songs, sd 1.0)
     val STATIONS = listOf("Infinite Ride", "Vinyl Ride", "Late Night", "Liked", "Jukebox", "Artist vs Artist", "Tempo arc", "More like this", "Rarely played")
     const val JUKEBOX = 4 // STATIONS index of the Planned Jukebox

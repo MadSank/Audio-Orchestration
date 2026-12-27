@@ -9,22 +9,22 @@ import { displayName, versionLabel } from "../names";
 import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
-import { pageShown, versionBeside } from "../versionStep";
+import { pageShown, rings, versionBeside } from "../versionStep";
 
 const PER_RECORD = 6;
 const BAND = 34;
 const OUTER = 262;
 const STRANDS = [-13, -8.5, 8.5, 13]; // the threads either side of a version's name
 
-/** One song, every groove: each ring of the record is a version. Tap a ring to switch. */
+/** One song, every groove: each ring of the record is a version, a file or a sound made from it. Tap a ring to switch. */
 export default function Versions() {
   const router = useRouter();
   const state = usePlayerState();
   const k = useK();
   const insets = useSafeAreaInsets();
   const [turned, setPage] = useState(0);
-  const versions = useMemo(() => state?.versions ?? [], [state?.versions]);
-  const current = versions[(state?.versionIndex ?? 1) - 1]?.uri;
+  const { list: versions, current } = useMemo(() => rings(state?.versions ?? [], state?.sounds, state?.versionIndex ?? 1, state?.speed?.index),
+    [state?.versions, state?.sounds, state?.versionIndex, state?.speed?.index]);
   const pages = Math.max(1, Math.ceil(versions.length / PER_RECORD));
   const page = pageShown(turned, versions.length, PER_RECORD); // the song may have changed since
   const shown = versions.slice(page * PER_RECORD, (page + 1) * PER_RECORD);
@@ -85,7 +85,7 @@ export default function Versions() {
       </Pressable>
 
       <View style={{ position: "absolute", left: 24, right: 24, bottom: insets.bottom + 12 }}>
-        <Narrow>Tap a ring. It changes on the next bar, and the music never stops.</Narrow>
+        <Narrow>Tap a ring to change. The music never stops.</Narrow>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Word label="Vinyl" on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
           {pages > 1 ? <Word label={`More (${page + 1}/${pages})`} onPress={() => setPage((page + 1) % pages)} /> : null}

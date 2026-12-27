@@ -36,7 +36,7 @@ export function artistLine(name: string, artist: string): string {
   return artist && !norm(name).startsWith(norm(artist).slice(0, 10)) ? artist : "";
 }
 
-/** Speed's word: "Speed" at Normal, else its name; the amount follows the song's tempo and isn't shown (2026-12-09). */
+/** The word that steps through the speeds and sounds: "Sound" at Normal, else its name; the amount follows the song's tempo and isn't shown (2026-12-09). */
 export function speedLabel(s: { name: string } | undefined): string {
-  return !s || s.name === "Normal" ? "Speed" : s.name;
+  return !s || s.name === "Normal" ? "Sound" : s.name;
 }

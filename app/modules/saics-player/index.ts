@@ -169,8 +169,10 @@ export interface PlayerState {
   tour?: string[] | null;
   /** Shuffle on: the two-stage shuffle and the portal walk; off: library order, each song whole. */
   shuffle?: boolean;
-  /** Speed: plain varispeed, made from the song itself (Normal ×1, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3). */
-  speed?: { name: string; rate: number };
+  /** Speed and sound, made from the song itself: its place in Speed.ALL (Speed.kt), 0 is Normal. */
+  speed?: { index?: number; name: string; rate: number };
+  /** The versions the phone makes from any song, as rings for the Versions record. */
+  sounds?: { uri: string; title: string; version: string }[];
   /** The last Artist vs Artist pair picked (null: none yet). */
   versus?: { a: string; b: string } | null;
 }
@@ -273,7 +275,7 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   getMostPlayed(): Promise<MostPlayedRow[]>;
   /** Not again's list (experiment): the hidden songs, one row each. */
   getHidden(): Promise<{ uri: string; title: string; version: string }[]>;
-  /** Switch to this version of the playing song on the next bar. */
+  /** Switch to this version of the playing song: a file on the next bar, a sound (state.sounds) at once. */
   pickVersion(uri: string): Promise<void>;
   /** Skip the portal shown on Now Playing and keep the current song. */
   stayPortal(): Promise<void>;
@@ -295,7 +297,7 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   /** Artist vs Artist: two artists, their songs (uris) taking turns. */
   startVersus(a: string, b: string, sideA: string[], sideB: string[]): Promise<void>;
   toggleShuffle(): Promise<void>;
-  /** Speed: Normal → Slowed → Sped up → Nightcore → Normal. */
+  /** The next speed or sound: Normal → Slowed → … → Old radio → Normal. */
   cycleSpeed(): Promise<void>;
   /** "Report a problem": what the player did lately, as text the owner may choose to share. */
   diagnostics(): Promise<string>;

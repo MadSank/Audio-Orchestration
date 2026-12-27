@@ -184,6 +184,7 @@ class RendererTest {
   @Test fun renderLoopAllocatesNothing() {
     val r = renderer(ramp(200000), ramp(200000, 777))
     r.vinylOn = true
+    r.sound = 0 // the first sound playing, and a change to another while it is measured
     val buf = FloatArray(1024)
     repeat(300) { r.render(buf, 512) } // warm up (JIT, class loading)
     r.pending.set(Instruction(0, r.frame + 2000, 1, 5000, 600, rho = 0.3)) // allocated before measuring
@@ -194,9 +195,25 @@ class RendererTest {
       .getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
     val id = Thread.currentThread().id
     val start = allocated.invoke(mx, id) as Long
+    r.sound = 5
     repeat(100) { r.render(buf, 512) }
     val used = (allocated.invoke(mx, id) as Long) - start
     assertEquals("the jump was executed", 2, r.executed)
     assertTrue("render loop allocated $used bytes", used < 256)
+  }
+
+  /** A steady tone through every change of sound: the level never drops out and nothing clicks. */
+  @Test fun soundsHandOverWithoutAGapOrAClick() {
+    val tone = Pcm(200000).also { p -> repeat(200000) { val v = (0.3 * Math.sin(it * 0.06)).toFloat(); p.put(v, v) }; p.complete = true }
+    val r = renderer(tone)
+    val out = run(r, 150000) { done ->
+      when (done) { 20480 -> r.sound = 1; 40960 -> r.sound = 5; 43008 -> r.sound = 0; 81920 -> r.sound = -1 }
+    }
+    for (k in 20480 until 149000 step 512) {
+      val loudest = (k until k + 512).maxOf { Math.abs(out[it]) }
+      assertTrue("at $k: $loudest", loudest > 0.08f)
+    }
+    for (k in 20481 until 149000) assertTrue("click at $k", Math.abs(out[k] - out[k - 1]) < 0.08f)
+    for (k in 120000 until 149000) assertEquals("Normal is the song itself again", tone.left(k), out[k], 1e-6f)
   }
 }

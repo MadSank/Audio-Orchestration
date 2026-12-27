@@ -117,7 +117,7 @@ object Butter {
 }
 
 /** A cascade of second-order sections, transposed direct form II (as scipy's sosfilt). */
-class Sos(private val s: Array<DoubleArray>) {
+class Sos(private var s: Array<DoubleArray>) {
   private val z1 = DoubleArray(s.size)
   private val z2 = DoubleArray(s.size)
 
@@ -131,6 +131,11 @@ class Sos(private val s: Array<DoubleArray>) {
       v = y
     }
     return v
+  }
+
+  /** Other coefficients, as many sections, from the next sample on; what it remembers stays (sosfilt's zi). */
+  fun use(sections: Array<DoubleArray>) {
+    s = sections
   }
 
   fun reset() {

@@ -153,7 +153,7 @@ export default function NowPlaying() {
           <Word label="Forever" size={WORD} quiet on={state?.forever} onPress={() => SaicsPlayer.toggleForever()} />
           <Word label="Vinyl" size={WORD} quiet on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
           <Word label={speedLabel(state?.speed)} size={WORD} quiet on={!!state?.speed && state.speed.name !== "Normal"} onPress={() => SaicsPlayer.cycleSpeed()}
-            accessibilityHint="Normal, Slowed, Sped up, Nightcore: made from the song itself, by how much depends on its tempo" />
+            accessibilityHint="Steps through Slowed, Nightcore, 8D and the other sounds made from the song itself" />
           <Word label={modeLabel(lyrics)} size={WORD} quiet on={lyrics !== "off"} onPress={() => setLyrics(setLyricMode(lyrics === "off" ? "orig" : nextMode(lyrics, lyricKinds)))} />
         </View>
         {state?.experiments ? ( // the experiments' own row, so the words above keep to one line

@@ -32,9 +32,10 @@ class HelmetMapTest {
 
   /** Speed (desktop core/speed.ts): the factors versions.py uses (for a song at REF_BPM), round and round. */
   @Test fun speedsGoRoundFromNormal() {
-    assertEquals(listOf("Normal", "Slowed", "Sped up", "Nightcore"), Speed.ALL.map { it.name })
-    assertEquals(listOf(1f, 0.8f, 1.25f, 1.3f), Speed.ALL.map { it.rate })
+    assertEquals(listOf("Normal", "Slowed", "Sped up", "Nightcore"), Speed.ALL.take(4).map { it.name })
+    assertEquals(listOf(1f, 0.8f, 1.25f, 1.3f), Speed.ALL.take(4).map { it.rate })
     assertEquals(1, Speed.next(0))
-    assertEquals(0, Speed.next(3))
+    assertEquals(4, Speed.next(3))
+    assertEquals("after the last sound, Normal again", 0, Speed.next(Speed.ALL.lastIndex))
   }
 }

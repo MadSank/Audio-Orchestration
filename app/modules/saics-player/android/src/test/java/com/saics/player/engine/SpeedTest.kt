@@ -42,4 +42,19 @@ class SpeedTest {
     val r = Speed.rateFor(1, 97.0)
     assertEquals(Math.round(r * 100) / 100f, r, 0.00001f)
   }
+
+  @Test fun theSoundsKeepTheSongsSpeedUnlessTheyAreSlowedOnes() {
+    for ((i, c) in Speed.ALL.withIndex().drop(4)) for (bpm in listOf(0.0, 80.0, 170.0)) when (c.name) {
+      "Slowed + reverb" -> assertEquals(Speed.rateFor(1, bpm), Speed.rateFor(i, bpm), 0f)
+      "Lo-fi" -> assertEquals("versions.py's 0.92, whatever the tempo", 0.92f, Speed.rateFor(i, bpm), 0.0001f)
+      else -> assertEquals(1f, Speed.rateFor(i, bpm), 0f)
+    }
+  }
+
+  @Test fun aRingOnTheVersionsRecordNamesItsSound() {
+    assertEquals(4, Speed.ofRing(Speed.ring(4)))
+    assertEquals(null, Speed.ofRing("content://music/4"))
+    assertEquals(null, Speed.ofRing("sound:99"))
+    assertEquals("Normal has no ring: the file's own ring is it", null, Speed.ofRing("sound:0"))
+  }
 }

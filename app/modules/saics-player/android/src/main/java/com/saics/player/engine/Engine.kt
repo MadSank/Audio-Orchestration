@@ -749,7 +749,8 @@ class Engine(private val context: Context, private val listener: Listener) {
     if (cur.song.id != rateTrack || speedChoice != rateChoice) { // Speed is set per song, from its tempo
       rateTrack = cur.song.id
       rateChoice = speedChoice
-      setRate(Speed.rateFor(speedChoice, cur.bundle?.bpm ?: 0.0))
+      setRate(Speed.rateFor(rateChoice, cur.bundle?.bpm ?: 0.0))
+      renderer.sound = Speed.ALL[rateChoice].sound
     }
     if (endingDone && (cs != endingSlot || renderer.frame >= cur.pcm.frames - ENGINE_RATE / 20)) {
       val done = cs == endingSlot

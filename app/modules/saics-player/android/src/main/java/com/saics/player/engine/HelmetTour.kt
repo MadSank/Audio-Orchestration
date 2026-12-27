@@ -45,7 +45,7 @@ class HelmetTour {
       HelmetMap.Action.STATION -> "next station"
       HelmetMap.Action.NEXT -> "next portal"
       HelmetMap.Action.CUT -> "a new song now"
-      HelmetMap.Action.SPEED -> "slower or faster"
+      HelmetMap.Action.SPEED -> "next sound"
       HelmetMap.Action.PREVIOUS -> "restart or go back"
       HelmetMap.Action.FOREVER -> "forever on or off"
       HelmetMap.Action.SHUFFLE -> "shuffle on or off"
