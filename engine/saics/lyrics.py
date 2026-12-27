@@ -275,7 +275,7 @@ def read_overrides(path: Path) -> dict[str, int | str]:
     """`file,<LRCLIB id>` or `file,none` per line (# comments) -> {file: id or "none"}."""
     out: dict = {}
     if Path(path).exists():
-        with Path(path).open(encoding="utf-8") as f:
+        with Path(path).open(encoding="utf-8-sig") as f:
             for r in csv.reader(line for line in f if line.strip() and not line.startswith("#")):
                 if len(r) < 2:
                     continue

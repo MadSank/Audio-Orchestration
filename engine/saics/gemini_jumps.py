@@ -54,7 +54,7 @@ def _feedback(folder: Path) -> dict[str, list[tuple[float, float]]]:
     p = Path(folder) / ".saics" / "jump_feedback.csv"
     out: dict = {}
     if p.exists():
-        with p.open(encoding="utf-8") as f:
+        with p.open(encoding="utf-8-sig") as f:
             for r in csv.reader(line for line in f if not line.startswith("#")):
                 if len(r) >= 4:
                     try:
@@ -242,7 +242,7 @@ def _read_flags(flags_csv: Path) -> list[dict]:
     p = Path(flags_csv)
     if not p.exists():
         return []
-    with p.open(encoding="utf-8") as f:
+    with p.open(encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(line for line in f if not line.startswith("#")))
     out = []
     for r in rows:
@@ -259,7 +259,7 @@ def _read_owner(feedback_csv: Path) -> list[tuple[str, str, float, float]]:
     p = Path(feedback_csv)
     out = []
     if p.exists():
-        with p.open(encoding="utf-8") as f:
+        with p.open(encoding="utf-8-sig") as f:
             for r in csv.reader(line for line in f if not line.startswith("#")):
                 if len(r) >= 4 and r[0] in ("keep", "ban"):
                     try:

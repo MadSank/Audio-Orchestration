@@ -183,6 +183,12 @@ def test_override_id_and_none(tmp_path):
     assert not any("search" in u for u in net.urls)
 
 
+def test_overrides_saved_by_excel_or_powershell_keep_their_first_line(tmp_path):
+    p = tmp_path / "lyrics_overrides.csv"
+    p.write_text("One.mp3,42\nTwo.mp3,none\n", "utf-8-sig")
+    assert L.read_overrides(p) == {"One.mp3": 42, "Two.mp3": "none"}
+
+
 def test_override_none_removes_earlier_lyrics(tmp_path):
     folder = _lib(tmp_path, [("t1", "KAZENE - KAMIKO.mp3", 184.5)])
     net = FakeNet(search={"KAZENE KAMIKO": [K]})

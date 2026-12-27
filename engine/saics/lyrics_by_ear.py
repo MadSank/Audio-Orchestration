@@ -375,6 +375,10 @@ def apply(folder: Path, client, force: bool = False, log=print) -> dict:
     return counts
 
 
+def _sha1(p: Path) -> str:
+    return hashlib.sha1(p.read_text("utf-8").encode("utf-8")).hexdigest()
+
+
 def timing(rows: list[tuple[float, str]], segs: list[dict]) -> tuple[float, float] | None:
     """`(speed, shift)` that puts out-of-time lyrics right, or None: in time already, other words,
     or lines that don't agree on one answer (a different edit of the song)."""
@@ -433,6 +437,7 @@ def fix_timing(folder: Path, log=print) -> dict[str, tuple[float, float]]:
         if m is None:
             continue
         speed, shift = m
+        fresh = e.get("extras_of") == _sha1(lrc)
         keep.mkdir(exist_ok=True)
         for form in ("", ".roman", ".en"):
             p = out / f"{tid}{form}.lrc"
@@ -443,8 +448,8 @@ def fix_timing(folder: Path, log=print) -> dict[str, tuple[float, float]]:
             rows = parse_lrc(p.read_text("utf-8"))
             _write_atomic(p, to_lrc(_moved(rows, speed, shift)))
         e["timed_by_ear"] = [round(speed, 4), round(shift, 2)]
-        if "extras_of" in e:  # the other forms moved too: they needn't be made again
-            e["extras_of"] = hashlib.sha1(lrc.read_text("utf-8").encode("utf-8")).hexdigest()
+        if fresh:  # the other forms moved too: they needn't be made again
+            e["extras_of"] = _sha1(lrc)
         _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
         moved[tid] = m
         log(f"  {shift:+7.1f} s x{speed:.2f} {PurePath(e['file']).stem}")
@@ -532,6 +537,7 @@ def fix_edits(folder: Path, client, log=print) -> dict[str, int | str]:
                 continue
             rid = "own"
             lines = _moved(sung, speed, shift)
+        fresh = e.get("extras_of") == _sha1(lrc)
         at = _places([s for _, s in rows], [s for _, s in lines]) if rid == "own" else None
         keep.mkdir(exist_ok=True)
         remade = {"": to_lrc(lines)}
@@ -553,8 +559,7 @@ def fix_edits(folder: Path, client, log=print) -> dict[str, int | str]:
         if rid != "own":
             e["record_id"] = rid
         if "extras_of" in e:
-            new = hashlib.sha1(lrc.read_text("utf-8").encode("utf-8")).hexdigest()
-            e["extras_of"] = new if kept else ""
+            e["extras_of"] = _sha1(lrc) if kept and fresh else ""
         _write_atomic(out / INDEX, json.dumps(index, ensure_ascii=False, indent=1))
         done[tid] = rid
         log(f"  {'own words' if rid == 'own' else 'record'} {PurePath(e['file']).stem}")

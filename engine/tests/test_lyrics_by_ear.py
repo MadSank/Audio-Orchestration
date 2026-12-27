@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -185,9 +186,14 @@ def test_lines_far_from_where_they_were_heard_do_not_fit():
     assert E.fits({**f, "placed": 0.9})
 
 
+def sha1(text):
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+
 def existing(tmp_path, lines=SONG, start=10.0, **index):
     """A library whose song "aa" already has lyrics, with both other forms."""
-    e = {"file": "x", "source": "lrclib", "status": "matched", "extras_of": "old", **index}
+    text = E.to_lrc([(start + 4 * k, s) for k, s in enumerate(lines)])
+    e = {"file": "x", "source": "lrclib", "status": "matched", "extras_of": sha1(text), **index}
     out = library(tmp_path, index={"aa": e})
     for form, mark in (("", ""), (".roman", "r "), (".en", "e ")):
         rows = [(start + 4 * k, mark + s) for k, s in enumerate(lines)]
@@ -212,8 +218,25 @@ def test_lyrics_out_of_time_are_moved_with_their_other_forms(tmp_path):
     assert (tmp_path / ".saics" / "lyrics-before-timing" / "aa.lrc").read_text("utf-8") == before
     e = load_index(tmp_path)["aa"]
     assert e["source"] == "lrclib" and e["timed_by_ear"]
-    assert e["extras_of"] != "old"  # the translations still belong to these words
+    # the translations still belong to these words
+    assert e["extras_of"] == sha1((out / "aa.lrc").read_text("utf-8")) != sha1(before)
     assert E.fix_timing(tmp_path, log=lambda *_: None) == {}  # once is enough
+
+
+def test_translations_that_were_out_of_date_are_still_made_again(tmp_path):
+    """A run cut off after the words changed: moving them must not call the old forms done."""
+    out = existing(tmp_path, extras_of="of other words")
+    H.save_heard(tmp_path, "aa", heard(SONG, start=71.8))
+    assert list(E.fix_timing(tmp_path, log=lambda *_: None)) == ["aa"]
+    now = sha1((out / "aa.lrc").read_text("utf-8"))
+    assert load_index(tmp_path)["aa"]["extras_of"] != now
+
+
+def test_out_of_date_translations_of_another_edit_are_made_again_too(tmp_path):
+    out, _ = another_edit(tmp_path, extras_of="of other words")
+    assert E.fix_edits(tmp_path, Client([]), log=lambda *_: None) == {"aa": "own"}
+    now = sha1((out / "aa.lrc").read_text("utf-8"))
+    assert load_index(tmp_path)["aa"]["extras_of"] != now
 
 
 def test_lyrics_in_time_or_for_another_song_or_chosen_by_the_owner_stay(tmp_path):
@@ -241,10 +264,10 @@ def test_when_the_lines_disagree_nothing_is_moved(tmp_path):
     assert E.fix_timing(tmp_path, log=lambda *_: None) == {}
 
 
-def another_edit(tmp_path, cut=0):
+def another_edit(tmp_path, cut=0, **index):
     """A song whose verses come at other times than the lyrics say; the first `cut` lines are
     not in it at all."""
-    out = existing(tmp_path)
+    out = existing(tmp_path, **index)
     h = heard(SONG, start=10.0)
     for k, s in enumerate(h["segs"]):
         for w in s["words"]:
@@ -263,7 +286,8 @@ def test_a_different_edit_is_timed_line_by_line_in_every_form(tmp_path):
     assert [s for _, s in parse_lrc((out / "aa.lrc").read_text("utf-8"))] == SONG
     assert (tmp_path / ".saics" / "lyrics-before-timing" / "aa.lrc").read_text("utf-8") == before
     e = load_index(tmp_path)["aa"]
-    assert e["timed_by_ear"] == "lines" and e["extras_of"] != "old"
+    assert e["timed_by_ear"] == "lines"
+    assert e["extras_of"] == sha1((out / "aa.lrc").read_text("utf-8")) != sha1(before)
     assert E.fix_edits(tmp_path, Client([]), log=lambda *_: None) == {}
 
 

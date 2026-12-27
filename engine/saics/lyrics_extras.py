@@ -289,7 +289,9 @@ def make_extras(folder: Path, ask=None, backup: Backup | None = None, force: boo
         ):
             for f, t in zip(forms, texts, strict=True):
                 f["roman"] = t  # lrclib's Latin text is the romanised form
-            text = to_lrc(list(zip(times, [f.get("orig", "") for f in forms], strict=True)))
+            by = "".join(s + "\n" for s in text.splitlines()[:1] if s.startswith("[by:"))
+            rows = zip(times, [f.get("orig", "") for f in forms], strict=True)
+            text = by + to_lrc(list(rows))  # the app shows who heard the words
             _write_atomic(lrc, text)
         for f, t, k in zip(forms, texts, keep, strict=True):
             if k:  # an English line inside the song stays as it is

@@ -163,6 +163,13 @@ def test_latin_hindi_gets_devanagari_original(tmp_path):
     assert entry(d, "bb22")["extras_of"] == hashlib.sha1(new.encode("utf-8")).hexdigest()
 
 
+def test_a_song_heard_by_saics_still_says_so_in_devanagari(tmp_path):
+    d = lyrics_dir(tmp_path, {"bb22": ("[by:heard by SAICS]\n" + HI_LATIN, {})})
+    make_extras(tmp_path, ask=FakeGemini(), log=lambda *_: None)
+    assert (d / "bb22.lrc").read_text("utf-8").startswith("[by:heard by SAICS]\n[")
+    assert make_extras(tmp_path, ask=FakeGemini(), log=lambda *_: None)["skipped"] == 1
+
+
 def test_latin_hindi_without_gemini_keeps_its_text(tmp_path):
     d = lyrics_dir(tmp_path, {"bb22": (HI_LATIN, {})})
     make_extras(tmp_path, ask=FakeGemini(fail_with=GeminiError("quota")), backup=fake_backup,
