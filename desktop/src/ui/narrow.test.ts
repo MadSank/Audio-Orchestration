@@ -17,4 +17,5 @@ it("the Crate's row of words wraps", () => {
 it("titles in the Jukebox plan wrap", () => {
   const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
   expect(css).toMatch(/\.plan-row \.row-title\s*\{[^}]*white-space:\s*normal/);
+  expect(css).toMatch(/\.plan-moves\s*\{[^}]*grid-column:\s*2/); // under the text, as on the phone
 });
