@@ -105,6 +105,11 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Paused by the owner on 28 December, about 11:30 ("save everything so far we continue later"). Next: Tempo arc and the lyrics-saving changes on the emulator (that build has them; Tempo arc needs the experiments switched on), then a new part to hunt in. The owner's phone still has the older build.
 - **Website published 28 December, 20:37** (owner: "publish it"): `cc7f1c2` on `main`, the website only. The live site read a made-up song afterwards (125 bpm, right).
 - Round 12 for the owner: 24 blind clips of portals (14 made as the phone does on `phone-portals`, 5 by the PC, 5 without hearing the singing), at http://localhost:8000/eval/?round=12. The singing guesses are from networks that never heard the song.
+- **Round 12 rated by the owner, 28 December (24 of 24, blind).** Portals made as the phone does: mean 4.57, nine 5s, four 4s, one 3 (14 clips). The PC's: 4.40, two 5s, three 4s (5). Made without hearing the singing: 4.40, two 5s, three 4s (5). None jittery, no 1 or 2.
+  - The phone's are as good as the PC's to the owner's ear. Five clips of the other kinds are too few to rank the three.
+  - Hearing the singing isn't shown to matter: the four clips that really left in the middle of a line got 5, 4, 4, 4.
+  - The only 3 has a 16 dB step in loudness (break into chorus). Two others with 11 and 20 dB steps got 5.
+  - The clips used the PC's beats, and the singing guesses of networks that never heard the song.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
