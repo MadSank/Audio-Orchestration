@@ -103,6 +103,8 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Jukebox plan (an open item): beside its three buttons a pinned song had room for about nine letters on the phone, and its tempo and key were cut too. The buttons are under the text now, and titles may take two lines, on the website as well.
   Seen on the emulator (short names only; two-line titles not seen there): the row, "Later", Start and the plan while playing all work, no crash.
 - Paused by the owner on 28 December, about 11:30 ("save everything so far we continue later"). Next: Tempo arc and the lyrics-saving changes on the emulator (that build has them; Tempo arc needs the experiments switched on), then a new part to hunt in. The owner's phone still has the older build.
+- **Website published 28 December, 20:37** (owner: "publish it"): `cc7f1c2` on `main`, the website only. The live site read a made-up song afterwards (125 bpm, right).
+- Round 12 for the owner: 24 blind clips of portals (14 made as the phone does on `phone-portals`, 5 by the PC, 5 without hearing the singing), at http://localhost:8000/eval/?round=12. The singing guesses are from networks that never heard the song.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).

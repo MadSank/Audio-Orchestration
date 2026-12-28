@@ -23,7 +23,7 @@ ROUNDS = {"1": EVAL_DIR / "clips", "2": EVAL_DIR / "round2", "2b": EVAL_DIR / "r
           "4": EVAL_DIR / "round4", "5": EVAL_DIR / "round5", "6": EVAL_DIR / "round6",
           "7": EVAL_DIR / "round7", "8": EVAL_DIR / "round8",
           "9": EVAL_DIR / "round9", "10": EVAL_DIR / "round10",
-          "11": EVAL_DIR / "round11"}  # fmt: skip
+          "11": EVAL_DIR / "round11", "12": EVAL_DIR / "round12"}  # fmt: skip
 LATEST_ROUND = "11"
 SESSIONS_DIR = EVAL_DIR / "sessions"  # short sessions: eval/sessions/<n>/, round "s<n>"
 FULL_DIR = EVAL_DIR / "walks"  # P4a walks; P3 renders stay in eval/full
