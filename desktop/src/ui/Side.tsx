@@ -18,9 +18,10 @@ const ONLINE = "saics.online"; // look up lyrics (titles and artists only); on u
  * The side panel: the Crate (every song, searchable), the Stations, Lyrics (the visitor's Gemini key),
  * Length (Fit to length and End on time, when switched on), and the keys with the two settings.
  */
-export function Side({ player, tracks, graph, current, tab, onTab, lyrics, lengthTools, onLengthTools }: {
+export function Side({ player, tracks, graph, current, tab, onTab, lyrics, lengthTools, onLengthTools, folder, onFolder }: {
   player: Player; tracks: Track[]; graph: PortalGraph | null; current: Track | null;
   tab: SideTab; onTab: (t: SideTab) => void; lyrics: ReactNode; lengthTools: boolean; onLengthTools: (on: boolean) => void;
+  folder: string; onFolder: () => Promise<string | null>;
 }) {
   const tabs: SideTab[] = ["crate", "stations", "lyrics", ...(lengthTools ? (["length"] as SideTab[]) : []), "keys"];
   const shown = tabs.includes(tab) ? tab : "crate";
@@ -38,17 +39,25 @@ export function Side({ player, tracks, graph, current, tab, onTab, lyrics, lengt
         {shown === "stations" ? <Stations player={player} tracks={tracks} graph={graph} experiments={lengthTools} /> : null}
         {shown === "lyrics" ? <div className="side-tool">{lyrics}</div> : null}
         {shown === "length" ? <div className="side-tool"><LengthPanel player={player} /></div> : null}
-        {shown === "keys" ? <Settings lengthTools={lengthTools} onLengthTools={onLengthTools} /> : null}
+        {shown === "keys" ? <Settings lengthTools={lengthTools} onLengthTools={onLengthTools} folder={folder} onFolder={onFolder} /> : null}
       </div>
     </aside>
   );
 }
 
-function Settings({ lengthTools, onLengthTools }: { lengthTools: boolean; onLengthTools: (on: boolean) => void }) {
+function Settings({ lengthTools, onLengthTools, folder, onFolder }: {
+  lengthTools: boolean; onLengthTools: (on: boolean) => void; folder: string; onFolder: () => Promise<string | null>;
+}) {
+  const [note, setNote] = useState<string | null>(null);
   const [online, setOnline] = useState(() => localStorage.getItem(ONLINE) !== "false");
   return (
     <div className="side-tool">
       <Keys experiments={lengthTools} />
+      <div className="folder">
+        <p>Your music folder is {folder}. Another one stops the song playing.</p>
+        <button className="word" onClick={() => void onFolder().then(setNote)}>Another folder</button>
+        <p role="status">{note}</p>
+      </div>
       <label className="online-choice">
         <input
           type="checkbox"

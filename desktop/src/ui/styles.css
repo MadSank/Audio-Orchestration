@@ -200,6 +200,8 @@ button { font: inherit; color: inherit; }
 .learning { position: absolute; left: 48px; top: 26px; margin: 0; z-index: 2; }
 .side-tool { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
 .side-tool .online-choice { margin-top: 8px; }
+.folder p { margin: 0; font-size: 16px; font-weight: 400; line-height: 1.45; color: var(--paper-dim); }
+.folder button { margin: 8px 0; }
 /* Gemini, locked behind the visitor's own key (Gemini.tsx) */
 .gemini { display: flex; flex-direction: column; gap: 14px; }
 .gemini h2 { margin: 0; font-family: var(--serif); font-weight: 800; font-size: 30px; }

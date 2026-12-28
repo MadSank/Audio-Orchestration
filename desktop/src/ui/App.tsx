@@ -14,6 +14,7 @@ import { Player, type PlayerEvent } from "../audio/player";
 import { canRead, DevSource, FilesSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
 import { displayName, speedLabel, versionLabel } from "./names";
 import { bodyOpacity, copyOpacity, Grip, incomingStyle, landed, lensOpacity, obiShift, outgoingStyle, useCrossing, type Crossing } from "./Portal";
+import { changeFolder } from "./folder";
 import { forgetLyrics, Lyrics } from "./Lyrics";
 import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../core/lrc";
 
@@ -430,7 +431,8 @@ export function App() {
         ) : null}
       </main>
       <Side player={player} tracks={lib.tracks} graph={lib.graph} current={t} tab={tab} onTab={(x) => (x !== "lyrics" && setAsking(null), setTab(x))}
-        lengthTools={lengthTools} onLengthTools={setLengthTools}
+        lengthTools={lengthTools} onLengthTools={setLengthTools} folder={lib.source.name}
+        onFolder={() => changeFolder({ canPick: canPickFolders, pick: pickFolder, remember: rememberFolder, reload: () => location.reload() })}
         lyrics={
           <GeminiPanel
             asking={asking?.title ?? null}
