@@ -210,8 +210,8 @@ needs are repeated below. Last updated 2026-12-28.
      no better than chance against Gemini's.
    - **Next step:** re-test it on the owner's round 8 ratings once they're done.
 6. **Phone Speed:** Slowed, Sped up and Nightcore scale with each song's tempo, and only
-   the names are shown, not the numbers. The website still uses fixed amounts; bringing
-   it in line is open.
+   the names are shown, not the numbers. The website does the same since 2026-12-28
+   (`rateFor`; `app/tools/speeds.test.mjs` compares them), not published.
    Since 2026-12-27 seven more sounds follow them (`Sounds.kt`, listed in `Speed.ALL`): Slowed + reverb, Bass boost,
    8D, Lo-fi, Underwater (all matching `versions.py`, `SoundsTest`), Concert hall and Old radio. Every song has them
    as rings on the Versions record; on the helmet they are Next x3 (after 10 s on one: back to Normal). Each song's gain is
@@ -223,8 +223,6 @@ needs are repeated below. Last updated 2026-12-28.
 - Gemini 0-100 jump score FAILED its round 8 test (2026-12-15): AUC 0.53 for the owner's 5s over 4s,
   doubled beat "heard" on 97 of 207 owner 5s. Gemini can't hear 40 ms timing; don't switch
 - Wire Gemini's jump flags (`<MusicFolder>/.saics/gemini_jump_flags.csv`) into the player.
-- Website speed: BPM-scaled amounts, names only (`desktop/src/core/speed.ts`, `player.ts`,
-  `ui/names.ts`, `App.tsx`).
 - Jukebox: pinned rows cut their title short because of the ‹ › × buttons (not looked at since the new look). A song with
   no way in or out can't be pinned; both apps say so, and the pin can be taken off.
 - PC app: Vinyl (port `Vinyl.kt` to an AudioWorklet), Ride mode, the Versions rings.

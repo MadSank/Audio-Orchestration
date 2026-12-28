@@ -95,6 +95,8 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   - **The store text promised too much**: songs flowing into each other "in key and in time, like a DJ set". That needs the PC's analysis, so nobody installing from Play would hear it. The draft now says what they get, and keeps the old promise ready in case `phone-portals` goes in.
   - The PC app's README said it can't analyse songs (it can) and left out half its stations; the handoff notes stopped at 26 December. Both current now.
   - Both privacy pages, the data safety answers and the permissions agree with the code.
+- Website speeds follow each song's tempo, as the phone's have since 9 December (an open item): a fast song is slowed more and sped up less, within the same limits; a file already slowed isn't slowed again; only the name shows, not the number. A test keeps the two the same. Tried silent in a browser. Normal speed is untouched. A song whose tempo is read at half or double gets the nearest limit (0.9 instead of 0.7 for one made-up song); the phone does the same.
+- The Crate's row of words ran off the panel in a 1024 px window with the experiments on, hiding "Hidden". It wraps now.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -112,7 +114,7 @@ The phone finds portals between songs it read itself, for people without the PC.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
 - Wording to decide: the app's first screen says "seamless mixes", which also needs the PC or `phone-portals`. "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
-- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 275 website tests (1 skipped) and 77 app tests at 09:21, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
+- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 279 website tests (1 skipped) and 78 app tests at 10:19, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 - A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
 - Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed at 05:47. Commits after that one are only on the laptop.
 

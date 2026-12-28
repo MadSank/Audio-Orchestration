@@ -3,9 +3,9 @@
  * Display names from file names (bundles carry no tags). Removes downloader noise and splits
  * "Artist - Title" when that's what the name looks like.
  */
-/** Speed's word: "Speed" at Normal, else the speed and its factor ("Nightcore ×1.3"). */
-export function speedLabel(s: { name: string; rate: number }): string {
-  return s.rate === 1 ? "Speed" : `${s.name} ×${s.rate}`;
+/** Speed's word: "Speed" at Normal, else its name; the amount follows the song's tempo and isn't shown, as on the phone. */
+export function speedLabel(s: { name: string }): string {
+  return s.name === "Normal" ? "Speed" : s.name;
 }
 
 export function displayName(raw: string): { title: string; artist: string } {

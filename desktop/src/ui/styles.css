@@ -216,7 +216,7 @@ button { font: inherit; color: inherit; }
 .gemini-key input:focus-visible { border-bottom-color: var(--vermilion); }
 .lyric-heard { font-size: 14px; line-height: 1.4; color: var(--unread); }
 .lyric-lock { margin: 0; font-size: 14px; align-self: flex-start; }
-.crate-modes { display: flex; gap: 22px; margin: 4px 0 10px; }
+.crate-modes { display: flex; flex-wrap: wrap; gap: 2px 22px; margin: 4px 0 10px; }
 .crate-modes .word { font-size: 18px; }
 .arc-lengths { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin: 4px 0 10px; color: var(--paper-dim); }
 .arc-lengths span { flex-basis: 100%; }

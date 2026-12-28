@@ -50,6 +50,27 @@ const run = async (p: InstanceType<typeof Player>, seconds: number) => {
 };
 
 describe("the player", () => {
+  it("gives each song its own speed, from its tempo", async () => {
+    const p = new Player();
+    const lib = folder(["quick", "calm"]);
+    (lib as unknown as { bundle: (t: Track) => Promise<Bundle> }).bundle = async (t) => ({ ...bundle, bpm: t.file === "quick" ? 120 : 98 });
+    p.setLibrary(lib);
+    p.playTrack(track("quick"));
+    await run(p, 1);
+    p.setSpeed(1);
+    await run(p, 1);
+    expect(p.state().speed).toEqual({ name: "Slowed", rate: 0.72 });
+    const from = p.position();
+    await run(p, 10);
+    expect(p.position() - from).toBeCloseTo(7.2);
+    p.playTrack(track("calm"));
+    await run(p, 1);
+    expect(p.state().speed).toEqual({ name: "Slowed", rate: 0.88 });
+    const calm = p.position();
+    await run(p, 10);
+    expect(p.position() - calm).toBeCloseTo(8.8);
+  });
+
   it("names Artist vs Artist as the songs do, however the names were typed", () => {
     const p = new Player();
     p.setLibrary(folder(["Ann Lee - One.mp3", "Bob - Two.mp3"]));

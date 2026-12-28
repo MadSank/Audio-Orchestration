@@ -8,7 +8,7 @@ import { Rng } from "../core/rng";
 import { LIMIT_RANGE, limitCurve } from "./limiter";
 import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
-import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
+import { ctxAt, nextSpeed, rateFor, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
 import { norm, perSide, sides, suggestions, versusBlocked, versusQueue } from "../core/versus";
 import { arcBpm, arcPool } from "../core/arc";
 import { notAgain, readHidden, saveHidden, songKey } from "../core/hidden";
@@ -151,8 +151,9 @@ export class Player {
   /** Artist vs Artist: the two names, and each song's side (by file), from the library as it is now. */
   private versus: { a: string; b: string; side: Map<string, "a" | "b"> } | null = null;
   private wantSpeed: number | null = null;
-  private get rate(): number {
-    return SPEEDS[this.speedIndex].rate;
+  /** How fast `L` plays at speed `i`: each song has its own, from its tempo. */
+  private rateOf(L: Loaded | undefined, i = this.speedIndex): number {
+    return L ? rateFor(i, L.bundle?.bpm, L.track.version) : SPEEDS[i].rate;
   }
   private playCounts: Record<string, number> = readPlays();
   private counter = new PlayCounter();
@@ -360,7 +361,7 @@ export class Player {
       endsAt: this.endsAt,
       shuffle: this.shuffle,
       versus: this.inVersus && this.versus ? { a: this.versus.a, b: this.versus.b } : null,
-      speed: SPEEDS[this.wantSpeed ?? this.speedIndex],
+      speed: { name: SPEEDS[this.wantSpeed ?? this.speedIndex].name, rate: this.rateOf(this.live?.loaded, this.wantSpeed ?? this.speedIndex) },
       arc: this.inArc && this.arc ? { bpm: Math.round(this.arcTarget()), minutes: this.arc.minutes, played: this.arc.played } : null,
       upNext: this.upNext?.picks[0]?.title ?? null,
       like: this.stationIndex === LIKE && this.like && !this.jukeOn ? this.like.title : null,
@@ -467,13 +468,13 @@ export class Player {
   private source(L: Loaded, when: number, offset: number, fade: number): { src: AudioBufferSourceNode; gain: GainNode } {
     const src = this.ctx.createBufferSource();
     src.buffer = L.buffer;
-    src.playbackRate.value = this.rate;
+    src.playbackRate.value = this.rateOf(L);
     const gain = this.ctx.createGain();
     src.connect(gain).connect(this.master);
     const start = Math.max(this.ctx.currentTime, when - fade / 2);
     gain.gain.setValueAtTime(fade ? 0 : L.gain, start);
     if (fade) gain.gain.linearRampToValueAtTime(L.gain, when + fade / 2);
-    src.start(start, startOffset(offset, when, start, this.rate));
+    src.start(start, startOffset(offset, when, start, this.rateOf(L)));
     return { src, gain };
   }
 
@@ -489,7 +490,7 @@ export class Player {
       old.src.stop(when + fade / 2 + 0.05);
     }
     const { src, gain } = this.source(L, when, offset, fade);
-    const seg: Seg = { loaded: L, src, gain, at: when, offset, rate: this.rate, ...info };
+    const seg: Seg = { loaded: L, src, gain, at: when, offset, rate: this.rateOf(L), ...info };
     if (!old) {
       this.live = seg;
       this.songStarted(null, seg);
@@ -542,7 +543,7 @@ export class Player {
       this.songStarted(prev, this.live);
     }
     if (this.wantSpeed != null && !this.pending) this.applySpeed();
-    else if (!this.pending && this.live.rate !== this.rate) this.matchRate(); // a speed seam was cancelled (Shuffle, End on time…)
+    else if (!this.pending && this.live.rate !== this.rateOf(this.live.loaded)) this.matchRate(); // a speed seam was cancelled (Shuffle, End on time…)
     const L = this.live.loaded;
     if (this.stopping) {
       if (this.stopping !== this.live) this.letGoOfEnding(); // a seek, Previous or another song: not this ending
@@ -627,13 +628,13 @@ export class Player {
     const n = L.barT.length - 1;
     if (boundary < 1 || boundary >= n) return null;
     const lead = L.barT[boundary] - pos;
-    const remaining = songSecondsFor(seconds, this.rate) - lead;
+    const remaining = songSecondsFor(seconds, this.rateOf(L)) - lead;
     const plan = endPlan(L.barT, L.bundle.jumps, remaining, boundary);
     if (!plan) return null;
     if (this.pending) this.cancelPending(); // a Forever jump already scheduled for that downbeat
     this.lastBar = boundary - 1;
     this.ending = new EndOnTime(plan, n, boundary);
-    this.endsAt = Date.now() + ((lead + plan.seconds) / this.rate) * 1000;
+    this.endsAt = Date.now() + ((lead + plan.seconds) / this.rateOf(L)) * 1000;
     this.decide(boundary);
     this.emit();
     return plan;
@@ -1087,11 +1088,11 @@ playNext(t: Track): boolean {
     const i = this.wantSpeed;
     this.wantSpeed = null;
     if (i == null || i === this.speedIndex) return;
-    const old = this.rate;
+    const old = this.rateOf(this.live?.loaded);
     this.speedIndex = i;
     if (this.endsAt != null) {
       const from = this.pausedAt || Date.now();
-      this.endsAt = from + wallMsLeft(this.endsAt - from, old, this.rate);
+      this.endsAt = from + wallMsLeft(this.endsAt - from, old, this.rateOf(this.live?.loaded));
     }
     this.matchRate();
     this.emit();
@@ -1100,7 +1101,7 @@ playNext(t: Track): boolean {
   /** The part playing goes on at the speed chosen, from the same place (nothing else scheduled). */
   private matchRate(): void {
     const s = this.live;
-    if (!s || this.pending || s.rate === this.rate) return;
+    if (!s || this.pending || s.rate === this.rateOf(s.loaded)) return;
     const when = this.ctx.currentTime + 0.06;
     this.seam(s.loaded, when, Math.min(songAt(s, when), s.loaded.buffer.duration - 0.05), SWITCH_S, { why: "speed" });
   }

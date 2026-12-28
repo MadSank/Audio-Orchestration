@@ -24,8 +24,9 @@ test("an empty search matches everything", () => {
 });
 
 test("Speed's word", () => {
-  expect(speedLabel({ name: "Normal", rate: 1 })).toBe("Speed");
-  expect(speedLabel({ name: "Nightcore", rate: 1.3 })).toBe("Nightcore ×1.3");
+  expect(speedLabel({ name: "Normal" })).toBe("Speed");
+  expect(speedLabel({ name: "Nightcore" })).toBe("Nightcore"); // its name only, as on the phone (owner, 2026-12-09)
+  expect(speedLabel({ name: "Slowed" })).toBe("Slowed"); // chosen, on a file that is slowed already
 });
 
 test("the search finds accents typed plainly, and words in any order, as on the phone", () => {
