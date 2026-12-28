@@ -119,6 +119,8 @@ The phone finds portals between songs it read itself, for people without the PC.
 - Rated in round 12 (above). Numbers and limits: `eval/device_portals_report.md`.
 - Found while merging: the website's build didn't copy the singing model, so the published site would have read no songs. Fixed and tested. `main` needs `singing.onnx` in `app/` at the next publish.
 - Songs read by an earlier version of the phone app would never have got portals. They are now read once more, after the new songs, and play as they are meanwhile.
+- Emulator, updating an older app in place: the 4 songs it had read were read again, 18 portals between 11 songs, Next goes through them, and the Jukebox opens. Nothing crashed.
+- Seen there, older than this change: a song whose reading is cut off twice (the app force-stopped or updated in the middle) is given up on for good, though the song is fine.
 - The network was trained on the owner's own music collection. That is worth a thought before it goes into a public app.
 
 ## Waiting for the owner
