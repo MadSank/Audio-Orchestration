@@ -30,11 +30,11 @@ test("Speed's word", () => {
 });
 
 test("the search finds accents typed plainly, and words in any order, as on the phone", () => {
-  const song = { name: "Indila - Dernière Danse", versions: [{ title: "Indila - Dernière Danse", file: "Indila - Dernière Danse.mp3", version: "nightcore" }] };
-  expect(matchesSearch(song, "derniere")).toBe(true);
-  expect(matchesSearch(song, "danse indila")).toBe(true);
-  expect(matchesSearch(song, "danse nightcore")).toBe(true);
-  expect(matchesSearch(song, "danse breeze")).toBe(false);
+  const song = { name: "Mara Solé - Forêt d'été", versions: [{ title: "Mara Solé - Forêt d'été", file: "Mara Solé - Forêt d'été.mp3", version: "nightcore" }] };
+  expect(matchesSearch(song, "foret")).toBe(true);
+  expect(matchesSearch(song, "ete sole")).toBe(true);
+  expect(matchesSearch(song, "foret nightcore")).toBe(true);
+  expect(matchesSearch(song, "foret breeze")).toBe(false);
 });
 
 test("a song's own row stands for its original, or a version that has been read when the original hasn't", () => {
