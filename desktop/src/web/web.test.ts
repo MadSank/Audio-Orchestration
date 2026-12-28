@@ -103,6 +103,44 @@ describe("a plain folder analysed in the browser", () => {
     expect(await run()).toEqual(["b.mp3"]);
   });
 
+  it("reads the songs of an earlier version again, for where they are sung, and keeps the rest of them", async () => {
+    const store = new MemoryStore();
+    const old = (file: string, size: number) => ({ file, size, id: songId(file, size), bundle: BUNDLE(96), walk: walk(size), lyrics: "[00:01.00]la", en: "la" });
+    await store.put(old("a.mp3", 10));
+    await store.put(old("b.mp3", 20));
+    const run = async (fails = false) => {
+      const src = folder({ "a.mp3": 10, "b.mp3": 20 });
+      const local = new LocalSource(src, store);
+      await local.scan();
+      await runQueue({
+        local, store, online: null, onSong: () => {},
+        analyse: async (bytes): Promise<AnalyseResult> => {
+          if (fails) throw new Error("no");
+          return { ok: true, bundle: BUNDLE(96), bpm: 120, jumps: 1, walk: { ...walk(bytes.byteLength), sung: [0, 0.5] } };
+        },
+      });
+      return { reads: src.reads, local };
+    };
+    const failed = await run(true);
+    expect(failed.local.entry("a.mp3")).toMatchObject({ lyrics: "[00:01.00]la", bundle: BUNDLE(96) }); // still plays
+    const { reads, local } = await run();
+    expect(reads.sort()).toEqual(["a.mp3", "b.mp3"]);
+    expect(local.entry("a.mp3")).toMatchObject({ lyrics: "[00:01.00]la", en: "la", walk: { sung: [0, 0.5] } });
+    expect((await run()).reads).toEqual([]);
+  });
+
+  it("stops at the first song read again when the models can't be had, without calling the folder unread", async () => {
+    const store = new MemoryStore();
+    for (const [file, size] of [["a.mp3", 1], ["b.mp3", 2]] as const) await store.put({ file, size, id: songId(file, size), bundle: BUNDLE(96), walk: walk(size), lyrics: null });
+    const local = new LocalSource(folder({ "a.mp3": 1, "b.mp3": 2 }), store);
+    await local.scan();
+    let asked = 0;
+    const ready = await runQueue({ local, store, online: null, onSong: () => {}, analyse: () => (asked++, Promise.reject(new NotReady("offline"))) });
+    expect(asked).toBe(1);
+    expect(ready).toBe(true); // every song plays as it is
+    expect(local.entry("a.mp3")?.bundle).toBeTruthy();
+  });
+
   it("tries a song again once when its analysis fails, before giving up on it", async () => {
     const store = new MemoryStore();
     const local = new LocalSource(folder({ "a.mp3": 1, "b.mp3": 2 }), store);

@@ -17,11 +17,15 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.MediaStore
+import com.saics.player.engine.Bundle
 import com.saics.player.engine.Decoder
 import com.saics.player.engine.ENGINE_RATE
 import com.saics.player.engine.Lite
 import com.saics.player.engine.LiteIndex
 import com.saics.player.engine.LiteRoom
+import com.saics.player.engine.PortalGraph
+import com.saics.player.engine.Portals
+import com.saics.player.engine.Singing
 import com.saics.player.engine.save
 import org.json.JSONObject
 import java.io.File
@@ -34,7 +38,7 @@ import java.nio.ByteOrder
  * keeps its bundles in the app's own storage: the audio and `.saics/` are never touched. A song
  * that later arrives with a laptop bundle uses that one instead.
  */
-class LiteAnalyzer(private val context: Context, private val onChanged: () -> Unit) {
+class LiteAnalyzer(private val context: Context, private val onPortals: () -> Unit, private val onChanged: () -> Unit) {
   private val dir = File(context.filesDir, "lite").apply { mkdirs() }
   private val main = Handler(Looper.getMainLooper())
   private val thread = HandlerThread("saics-lite", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
@@ -137,15 +141,59 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         trackId = e.getString("id"), bpm = e.getDouble("bpm"),
       )
     }
-    for ((i, t) in merged.withIndex()) {
-      val name = keys[i]
-      if (t.trackId.isEmpty() && index.canTry(name) && queued.add(name)) {
-        pending++
-        synchronized(waiting) { waiting.add(name) }
-        work.post { analyse(t, name) }
-      }
+    fun queue(t: Track, name: String) {
+      if (!queued.add(name)) return
+      pending++
+      synchronized(waiting) { waiting.add(name) }
+      work.post { analyse(t, name) }
     }
+    for ((i, t) in merged.withIndex()) if (t.trackId.isEmpty() && index.canTry(keys[i])) queue(t, keys[i])
+    // After the new songs: those an earlier version read, once more, for where they are sung.
+    for ((i, t) in merged.withIndex()) if (t.trackId.startsWith(ID) && index.unheard(keys[i])) queue(t, keys[i])
+    mine = merged.filter { it.trackId.startsWith(ID) }.associate { it.trackId to it.path }
+    // Behind the songs waiting, so once they are all read; and now and then on the way in a big folder.
+    val build = Runnable { buildPortals() }
+    if (mine.size >= built + PORTALS_EVERY) work.postAtFrontOfQueue(build) else work.post(build)
     return merged
+  }
+
+  // ── portals between the songs read here ────────────────────────────────────
+
+  @Volatile private var mine: Map<String, String> = emptyMap() // track id -> path
+  @Volatile private var built = 0 // how many songs the last portals were for
+  private val portalsFile = File(dir, "portals.json")
+  private val jukeboxFile = File(dir, "jukebox.json")
+  private val madeOf = File(dir, "portals.songs") // the songs they were made of
+
+  /** The portals and Jukebox index made here, or null. The PC's come first: see PlaybackService.usePortals. */
+  fun portals(): Uri? = portalsFile.takeIf { it.exists() }?.let { Uri.fromFile(it) }
+  fun jukeboxIndex(): Uri? = jukeboxFile.takeIf { it.exists() }?.let { Uri.fromFile(it) }
+
+  /** On the reading thread. Skipped when the songs are the ones it was last made of. */
+  private fun buildPortals() {
+    val songs = mine
+    built = songs.size
+    val key = songs.keys.filter { File(dir, "$it.walk").exists() }.sorted().joinToString("\n")
+    if (songs.isEmpty() || (portalsFile.exists() && runCatching { madeOf.readText() }.getOrNull() == key)) return
+    try {
+      val t0 = SystemClock.elapsedRealtime()
+      val ready = songs.mapNotNull { (id, path) ->
+        val walk = runCatching { Portals.Walk.parse(File(dir, "$id.walk").readBytes()) }.getOrNull() ?: return@mapNotNull null
+        val bundle = runCatching { Bundle.parse(File(dir, "$id.json").readText()) }.getOrNull() ?: return@mapNotNull null
+        Portals.Song(id, path, walk) to bundle
+      }
+      val list = ready.map { it.first }
+      jukeboxFile.save(Portals.jukebox(list, ready.map { it.second.jumps }, ready.map { it.second.outroBar }))
+      val graph = Portals.graph(list)
+      portalsFile.save(graph)
+      madeOf.save(key)
+      log("${PortalGraph.parse(graph)?.tracks?.values?.sumOf { it.portals.size }} portals between ${list.size} songs in ${(SystemClock.elapsedRealtime() - t0) / 1000.0} s")
+      main.post(onPortals)
+    } catch (e: Exception) {
+      log("portals failed: $e")
+    } catch (e: OutOfMemoryError) {
+      log("portals: out of memory; tries again when the songs change")
+    }
   }
 
   private fun analyse(t: Track, name: String) {
@@ -170,7 +218,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
       val room = LiteRoom.of(seconds, rt.maxMemory(), rt.totalMemory() - rt.freeMemory())
       if (room == LiteRoom.NEVER || (known != null && known > MAX_MS)) {
         val long = known?.let { "${it / 1000} s" } ?: "unknown"
-        index.put(name, JSONObject().put("skipped", "length $long"))
+        index.skipped(name, "length $long")
         log("$name: skipped, $long ($room)")
         stage = ""
         current = null
@@ -201,7 +249,7 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
       val frames = pcm.frames
       val duration = frames.toDouble() / ENGINE_RATE
       if (duration * 1000 < MIN_MS || duration * 1000 > MAX_MS) {
-        index.put(name, JSONObject().put("skipped", "length ${duration.toInt()} s"))
+        index.skipped(name, "length ${duration.toInt()} s")
         log("$name: skipped, ${duration.toInt()} s")
       } else {
         val mono = FloatArray(frames) { (pcm.left(it) + pcm.right(it)) / 2 }
@@ -209,19 +257,21 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
         val spect = Lite.logMel(y22)
         val t1 = SystemClock.elapsedRealtime()
         val (bl, dl) = withModel { run -> Lite.framesToLogits(spect, run) }
+        val voice = withVoice { run -> Singing.singing(spect, run) }
         val t2 = SystemClock.elapsedRealtime()
         stage = "beats"
         val (beats, raw) = Lite.beatsFromLogits(bl, dl)
-        val result = Lite.analyse(y22, duration, beats, raw)
+        val result = Lite.analyse(y22, duration, beats, raw, voice)
         val lufs = Lite.integratedLufs(frames, { pcm.left(it) }, { pcm.right(it) })
-        val id = "phone-" + Integer.toHexString(name.hashCode())
+        val id = ID + Integer.toHexString(name.hashCode())
+        result.walk?.let { File(dir, "$id.walk").save(it.toBytes()) }
         File(dir, "$id.json").save(Lite.toJson(result, lufs, duration))
         val bpm = JSONObject(Lite.toJson(result, lufs, duration)).getJSONObject("tempo").getDouble("bpm")
-        index.put(name, JSONObject().put("bundle", "$id.json").put("id", id).put("gain_db", -14.0 - lufs).put("bpm", bpm))
+        index.put(name, JSONObject().put("bundle", "$id.json").put("id", id).put("gain_db", -14.0 - lufs).put("bpm", bpm).put("heard", true))
         log(
           "$name: ${duration.toInt()} s of audio in ${(SystemClock.elapsedRealtime() - t0) / 1000.0} s " +
             "(mel ${(t1 - t0) / 1000.0}, model ${(t2 - t1) / 1000.0}): ${beats.size} beats, " +
-            "${result.downbeats.size} bars, ${result.sections.size} sections, ${result.jumps.size} jumps, %.1f LUFS".format(lufs),
+            "${result.downbeats.size} bars, ${result.sections.size} sections, ${result.jumps.size} jumps, %.1f LUFS, %.2f sung".format(lufs, voice.count { it > 0.5 } / maxOf(1.0, voice.size.toDouble())),
         )
         main.post(onChanged)
       }
@@ -238,32 +288,39 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
     if (pending <= 0) closeModel()
   }
 
-  // ── the beat model ─────────────────────────────────────────────────────────
+  // ── the beat model, and the one that hears singing ─────────────────────────
 
   private var session: OrtSession? = null
+  private var voiceSession: OrtSession? = null
 
   private fun <T> withModel(block: ((FloatArray, Int) -> Pair<FloatArray, FloatArray>) -> T): T {
-    val env = OrtEnvironment.getEnvironment()
-    val s = session ?: env.createSession(
-      context.assets.open(MODEL).use { it.readBytes() },
-      OrtSession.SessionOptions().apply {
-        setIntraOpNumThreads(MODEL_THREADS)
-        // Its cache kept 1.4 GB for as long as songs were being read, and Android closes apps that big.
-        setCPUArenaAllocator(false)
-        setMemoryPatternOptimization(false)
-      },
-    ).also { session = it }
-    return block { x, frames ->
-      val buf = ByteBuffer.allocateDirect(x.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-      buf.put(x).rewind()
-      OnnxTensor.createTensor(env, buf, longArrayOf(1, frames.toLong(), Lite.N_MELS.toLong())).use { input ->
-        s.run(mapOf("spect" to input)).use { out ->
-          @Suppress("UNCHECKED_CAST")
-          val beat = (out.get(0).value as Array<FloatArray>)[0]
-          @Suppress("UNCHECKED_CAST")
-          val down = (out.get(1).value as Array<FloatArray>)[0]
-          beat to down
-        }
+    val s = session ?: open(MODEL).also { session = it }
+    return block { x, frames -> ask(s, x, frames).let { it[0] to it[1] } }
+  }
+
+  private fun withVoice(block: ((FloatArray, Int) -> FloatArray) -> DoubleArray): DoubleArray {
+    val s = voiceSession ?: open(VOICE_MODEL).also { voiceSession = it }
+    return block { x, frames -> ask(s, x, frames)[0] }
+  }
+
+  private fun open(model: String): OrtSession = OrtEnvironment.getEnvironment().createSession(
+    context.assets.open(model).use { it.readBytes() },
+    OrtSession.SessionOptions().apply {
+      setIntraOpNumThreads(MODEL_THREADS)
+      // Its cache kept 1.4 GB for as long as songs were being read, and Android closes apps that big.
+      setCPUArenaAllocator(false)
+      setMemoryPatternOptimization(false)
+    },
+  )
+
+  /** The model's answers to [frames] mel frames, one row per output. */
+  private fun ask(s: OrtSession, x: FloatArray, frames: Int): List<FloatArray> {
+    val buf = ByteBuffer.allocateDirect(x.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    buf.put(x).rewind()
+    OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), buf, longArrayOf(1, frames.toLong(), Lite.N_MELS.toLong())).use { input ->
+      s.run(mapOf("spect" to input)).use { out ->
+        @Suppress("UNCHECKED_CAST")
+        return List(out.size()) { (out.get(it).value as Array<FloatArray>)[0] }
       }
     }
   }
@@ -271,11 +328,16 @@ class LiteAnalyzer(private val context: Context, private val onChanged: () -> Un
   private fun closeModel() {
     session?.close()
     session = null
+    voiceSession?.close()
+    voiceSession = null
   }
 
   companion object {
+    private const val ID = "phone-"
+    private const val PORTALS_EVERY = 25 // songs read before the portals are made again
     private const val MEDIA_URI = "content://media/"
     private const val MODEL = "beat_small.onnx"
+    private const val VOICE_MODEL = "singing.onnx"
     private const val MODEL_THREADS = 2
     private const val MEMORY_RETRY_MS = 60_000L
     private const val SETTLE_MS = 5000L

@@ -111,22 +111,21 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   - The only 3 has a 16 dB step in loudness (break into chorus). Two others with 11 and 20 dB steps got 5.
   - The clips used the PC's beats, and the singing guesses of networks that never heard the song.
 
-## On its own branch: `phone-portals` (not on v6, waiting for the owner)
+## The phone's own portals (merged into v6 on 28 December, after round 12; was the branch `phone-portals`)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
 - A small network (546 KB) now hears where somebody sings, on the phone and in the browser. It was trained on the PC's own analysis of the library. On songs it had never heard, 8% of its portals leave mid-line.
 - The price: fewer portals. 173 of 507 songs have a way out, against 387 with the old rule and 275 on the PC. The rest leave by a cut.
 - Tried on the emulator with 12 songs: it reads them in 14 to 42 s each, made 18 portals and played one. It hears the same amount of singing as on the PC (11 of 12 songs within 0.01, one 0.08 off).
-- **Nobody has listened to these portals.** Numbers and limits: `eval/device_portals_report.md` on the branch.
+- Rated in round 12 (above). Numbers and limits: `eval/device_portals_report.md`.
+- Found while merging: the website's build didn't copy the singing model, so the published site would have read no songs. Fixed and tested. `main` needs `singing.onnx` in `app/` at the next publish.
+- Songs read by an earlier version of the phone app would never have got portals. They are now read once more, after the new songs, and play as they are meanwhile.
 - The network was trained on the owner's own music collection. That is worth a thought before it goes into a public app.
 
 ## Waiting for the owner
-- **The live website can't read songs for visitors** (see above). The fix is on `v6`; publishing it needs your OK. `phone-portals` has the same fault in its own copy of `worker.ts`: keep `v6`'s way when merging.
-- Review tonight's work on `v6`, then decide about pushing. The live website still has the faults listed above.
+- The singing network was trained on the owner's own music collection: fine with them for the public app?
 - Install the new phone build (made 07:40 from `v6`; only the lyrics-saving change and the Tempo arc's clock are newer) when the phone is plugged in.
 - Store bundle rebuilt at 07:42, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (112 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
-- `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
-- Wording to decide: the app's first screen says "seamless mixes", which also needs the PC or `phone-portals`. "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
 - Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 279 website tests (1 skipped) and 78 app tests at 10:19, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 - A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
 - Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed at 05:47. Commits after that one are only on the laptop.

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadBeatModel } from "./model";
+import { loadBeatModel, loadSingModel } from "./model";
 import { analyseAudio } from "./pipeline";
 import { parseBundle } from "../core/bundle";
 
@@ -32,8 +32,10 @@ describe("analysing a song in the browser", () => {
     const model = readFileSync(resolve(__dirname, "../../public/models/beat_small.onnx"));
     const { run, close } = await loadBeatModel(new Uint8Array(model));
     const y = clicks(60);
-    const r = await analyseAudio([y, y], run);
+    const ears = await loadSingModel(new Uint8Array(readFileSync(resolve(__dirname, "../../public/models/singing.onnx"))));
+    const r = await analyseAudio([y, y], run, undefined, ears.run);
     await close();
+    await ears.close();
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const b = parseBundle(r.bundle)!;
@@ -43,5 +45,7 @@ describe("analysing a song in the browser", () => {
     const fours = gaps.filter((g) => g === 4).length;
     expect(fours / gaps.length).toBeGreaterThan(0.8);
     expect(b.gainDb).toBeGreaterThan(-20);
+    expect(r.walk!.sung!.length).toBe(r.walk!.bars.length);
+    expect(Math.max(...r.walk!.sung!)).toBeLessThan(0.5); // nobody sings in a click track
   }, 120_000);
 });

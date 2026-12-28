@@ -30,15 +30,30 @@ class LiteIndex(private val file: File) {
   /** Counts a try before it starts (a native crash ends the app before any catch can run); returns what stood there. */
   fun begin(name: String): JSONObject? {
     val before = get(name)
-    put(name, JSONObject().put("attempts", tries(before) + 1))
+    put(name, kept(name).put("attempts", tries(before) + 1))
     return before
   }
 
   /** The try didn't happen after all. */
   fun undo(name: String, before: JSONObject?) = put(name, before)
 
-  fun failed(name: String, why: String) =
-    put(name, JSONObject().put("failed", why).put("attempts", maxOf(1, tries(get(name)))))
+  fun failed(name: String, why: String) {
+    if (get(name)?.has("bundle") != true) put(name, JSONObject().put("failed", why).put("attempts", maxOf(1, tries(get(name)))))
+  }
+
+  /** Not for this app: too long, or too short. */
+  fun skipped(name: String, why: String) {
+    if (get(name)?.has("bundle") != true) put(name, JSONObject().put("skipped", why))
+  }
+
+  /** What stays while a song is read again: one that was read before plays as it is until then. */
+  private fun kept(name: String): JSONObject = get(name)?.takeIf { it.has("bundle") }?.let { JSONObject(it.toString()) } ?: JSONObject()
+
+  /** Read by a version that couldn't hear singing, which portals need: worth reading again, [MAX_ATTEMPTS] times at most. */
+  fun unheard(name: String): Boolean {
+    val e = get(name) ?: return false
+    return e.has("bundle") && !e.optBoolean("heard") && tries(e) < MAX_ATTEMPTS
+  }
 
   /** Not read yet, and not tried [MAX_ATTEMPTS] times: a failure is often passing (short of memory
    *  or decoders), but music comes before analysis. */

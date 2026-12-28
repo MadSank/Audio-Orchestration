@@ -143,7 +143,7 @@ class PlaybackService : MediaLibraryService() {
 
   private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
   private val live by lazy { LiveCard(this) }
-  private val lite by lazy { LiteAnalyzer(this) { setLibrary(library) } }
+  private val lite by lazy { LiteAnalyzer(this, { usePhonePortals(); emitState() }) { setLibrary(library) } }
 
   /** Playback started from the app screen may use the phone speaker; anything else (helmet keys,
    *  focus regain after a call, resumption) never may once a headset has been connected. */
@@ -192,9 +192,9 @@ class PlaybackService : MediaLibraryService() {
     player.engine.setForever(forever)
     player.engine.setVinyl(vinyl)
     player.engine.setVinylComp(VINYL_COMP_DB)
-    prefs.getString("portals", null)?.let { player.engine.setPortals(Uri.parse(it)) }
+    prefs.getString("portals", null)?.let { player.engine.setPortals(Uri.parse(it)) } ?: usePhonePortals()
     prefs.getString("jukeboxIndex", null)?.let { player.engine.setJukeboxIndex(Uri.parse(it)) }
-    if (station == JUKEBOX && !prefs.contains("portals")) station = 0 // a folder without the PC's analysis since
+    if (station == JUKEBOX && !prefs.contains("portals") && lite.portals() == null) station = 0 // a folder without the PC's analysis since
     if (station == JUKEBOX) resumeJukebox() else resumeStation()
     player.addListener(object : Player.Listener {
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -1151,13 +1151,20 @@ class PlaybackService : MediaLibraryService() {
   /** `.saics/jukebox.json`, found by the scan. */
   fun setJukeboxIndex(uri: Uri?) {
     prefs.edit().putString("jukeboxIndex", uri?.toString()).apply()
-    player.engine.setJukeboxIndex(uri)
+    player.engine.setJukeboxIndex(uri ?: lite.jukeboxIndex().takeIf { !prefs.contains("portals") })
   }
 
   /** `.saics/portals.json`, found by the scan. */
   fun setPortals(uri: Uri?) {
     prefs.edit().putString("portals", uri?.toString()).apply()
-    player.engine.setPortals(uri)
+    player.engine.setPortals(uri ?: lite.portals())
+  }
+
+  /** The portals this phone found between the songs it read, for a folder without the PC's. */
+  private fun usePhonePortals() {
+    if (prefs.contains("portals")) return
+    player.engine.setPortals(lite.portals())
+    player.engine.setJukeboxIndex(lite.jukeboxIndex())
   }
 
   /** A ring on the Versions record: a sound made from the song, or one of its files as it is. */

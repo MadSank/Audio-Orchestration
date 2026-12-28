@@ -21,13 +21,14 @@ needs are repeated below. Last updated 2026-12-28.
 ### Done recently (newest first)
 
 - **Bug hunts, 2026-12-28** (`docs/OVERNIGHT.md`: what was covered, found and fixed, and what waits for the owner). The main ones:
-  - **The live website can't analyse a plain folder**: its worker looked for the model at the wrong address. Fixed on `v6`
-    (b079873), not published. Rehearsed: `main` with only `desktop/`, `web/` and `.github/` from `v6` passes its tests and builds.
+  - **The live website couldn't analyse a plain folder**: its worker looked for the model at the wrong address. Published fixed
+    on 2026-12-28 (cc7f1c2: `main` with only `desktop/`, `web/` and `.github/` from `v6`).
   - Website tests must not need files that only `v6`'s `app/` has: they also run on `main`. Put such checks in `app/tools/`.
   - A phone build and a store bundle from 2026-12-28, 07:40, wait for the owner's OK (nothing installed).
-- **Branch `phone-portals`** (local, 9e6dc30): portals between songs the phone read itself, with a small network that hears singing.
-  Nobody has listened to them yet; the owner decides. Without it, a phone that never met the PC changes songs by a cut on a bar line,
-  close in tempo, and has no Jukebox: don't promise mixes to strangers.
+- **Portals without the PC** (merged 2026-12-28 after round 12: mean 4.57 of 5, the PC's 4.40): the phone and the website find
+  portals between songs they read themselves, with a small network that hears singing (`singing.onnx`, trained on the owner's library).
+  About a third of songs get one; the rest change by a cut on a bar line. **The next website publish also needs
+  `app/modules/saics-player/android/src/main/assets/singing.onnx` on `main`**, or its build stops: `desktop/copy-ort.mjs` copies it.
 
 - **The phone's new look: Unwound** (2026-12-25; the owner picked `experiments/11-unwound` alone over the looks that combined it
   with others). Paused, the song is a record; Play unwinds it into its own shape (one point a bar, matching bars pulled together,

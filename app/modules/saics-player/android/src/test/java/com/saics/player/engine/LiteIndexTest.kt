@@ -63,6 +63,23 @@ class LiteIndexTest {
     assertEquals(mapOf("long.mp3" to "length 4000 s"), i.unreadable())
   }
 
+  @Test fun aSongReadBeforeThePhoneHeardSingingIsReadOnceMoreAndPlaysMeanwhile() {
+    val f = file().apply { writeText("""{"old.mp3":{"bundle":"x.json","id":"phone-1"},"new.mp3":{"bundle":"y.json","heard":true},"bad.mp3":{"failed":"x"}}""") }
+    val i = LiteIndex(f)
+    assertEquals(listOf(true, false, false, false), listOf("old.mp3", "new.mp3", "bad.mp3", "unknown.mp3").map { i.unheard(it) })
+    assertFalse(i.canTry("old.mp3")) // not among the songs still to be read
+    i.begin("old.mp3")
+    assertEquals("x.json", LiteIndex(f)["old.mp3"]!!.getString("bundle"))
+    i.failed("old.mp3", "won't open")
+    assertEquals("x.json", i["old.mp3"]!!.getString("bundle"))
+    i.skipped("old.mp3", "length 900 s")
+    assertEquals("x.json", i["old.mp3"]!!.getString("bundle"))
+    assertTrue(i.unreadable().keys == setOf("bad.mp3"))
+    assertTrue(i.unheard("old.mp3"))
+    i.begin("old.mp3")
+    assertFalse(i.unheard("old.mp3")) // twice is enough: it stays as it is
+  }
+
   @Test fun progressCanBeAskedForWhileSongsAreAdded() {
     val i = LiteIndex(file())
     val wrong = AtomicReference<Throwable?>()
