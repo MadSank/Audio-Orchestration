@@ -82,7 +82,7 @@ The phone finds portals between songs it read itself, for people without the PC.
 - Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
 - Checks: 489 engine tests (83 skipped) at 03:37, 65 app tests at 05:25; 314 phone player tests and 251 website tests (1 skipped) at about 02:52, and neither the player nor the website has changed since. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 - A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
-- Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed: not yet. Commits after that one are only on the laptop.
+- Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed at 05:47. Commits after that one are only on the laptop.
 
 ## Canon, seen from the user's side
 - 00:05: `canon resources` couldn't reach its database (Docker is stopped), so no claim was possible. The error said so clearly. Asked the Canon session.
