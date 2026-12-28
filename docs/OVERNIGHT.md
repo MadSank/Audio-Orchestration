@@ -63,6 +63,7 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Phone, largest "Font size" setting: the Groups search box was cut in half, the first lines of Plan the Jukebox ran off the edge, and a line on Off the shelf was cut short. Fixed; the first two seen on the emulator at 05:24, the last one only in the code. Normal size looks as before.
 - Phone: a wrong `saics://` link showed a developer page with a list of the app's screens. It now opens the home screen (seen on the emulator, also with the app closed).
 - Read, nothing found: `render.py`, `schema.py`, `portal_check.py`, `taste.py`, the app's build plugins, `play-check.mjs`.
+- Tablets and foldables (Android 16 ignores the portrait lock there): seven screens tried upright, sideways and nearly square at 05:33. All usable, no crash.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -80,6 +81,8 @@ The phone finds portals between songs it read itself, for people without the PC.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
 - Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
 - Checks: 489 engine tests (83 skipped) at 03:37, 65 app tests at 05:25; 314 phone player tests and 251 website tests (1 skipped) at about 02:52, and neither the player nor the website has changed since. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
+- A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
+- Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed: not yet. Commits after that one are only on the laptop.
 
 ## Canon, seen from the user's side
 - 00:05: `canon resources` couldn't reach its database (Docker is stopped), so no claim was possible. The error said so clearly. Asked the Canon session.
