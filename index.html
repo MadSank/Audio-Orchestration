@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAICS: a record with no last groove</title>
+<meta name="description" content="SAICS is a music player that jumps between bars of a song that match, so the song never ends. Spin the record, ride the song, then play your own.">
+<meta name="theme-color" content="#0E0C0A">
+<meta property="og:title" content="SAICS: a record with no last groove">
+<meta property="og:description" content="SAICS is a music player that jumps between bars of a song that match, so the song never ends. Spin the record, ride the song, then play your own.">
+<meta property="og:image" content="https://madsank.github.io/Audio-Orchestration/assets/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preload" href="assets/fonts/ShipporiMincho-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="home.css">
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="ride/ui.js">
+<link rel="modulepreload" href="ride/player.js">
+<link rel="modulepreload" href="ride/disc.js">
+<link rel="modulepreload" href="ride/road.js">
+<link rel="modulepreload" href="ride/song.js">
+<noscript><style>.needs-js, canvas, #finger { display: none !important; } section { height: auto !important; padding-block: 12vh !important; } .in { position: static !important; height: auto !important; }</style></noscript>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas><canvas id="road" aria-hidden="true"></canvas>
+<img id="finger" src="assets/hand/hand1.webp" alt="" width="537" height="1125" fetchpriority="low">
+<main>
+  <section id="hero"><div class="in"><h1>This record has no last groove</h1><p class="say">SAICS jumps between bars that match, so a song never has to end. Grab the record and spin it.</p>
+    <div class="row needs-js"><button class="play" aria-label="Play the demo song"></button><p class="mono" id="status" aria-live="polite">Pressing the demo song</p></div>
+    <noscript><p class="mono">The record needs JavaScript. <a href="how.html">How it works</a> doesn’t.</p></noscript></div></section>
+  <section id="groove"><div class="in"><h2>Go inside the groove</h2><p class="say">The walls move with what you hear.</p></div></section>
+  <section id="ride"><div class="in"><h2>Then ride it</h2><p class="say">Each red line is a new bar. Each gate is a jump.</p></div></section>
+  <section id="jumps"><div class="in"><h2>Two bars match, so it jumps</h2><p class="say">Same chords, same beat, another place in the song.</p>
+    <div class="row needs-js"><button class="word" id="jump">Jump at the next match</button></div></div></section>
+  <section id="ears"><div class="in"><h2>Now catch one by ear</h2><p class="say">The lights are off. Tap when you hear it jump.</p>
+    <button id="guess" class="needs-js">It jumped</button><p class="mono" id="said" aria-live="polite"></p></div></section>
+  <section id="cross"><div class="in"><h2>Songs join the same way</h2><p class="say">On the beat, in key, with no gap.</p>
+    <div class="row needs-js"><button class="word" id="over">Cross to the other record</button></div></div></section>
+  <section id="end"><div class="in"><h2>Now play your own</h2><p class="say">Pick your music folder. The songs stay on your computer.</p>
+    <div class="row"><a class="word" href="app/">Open the PC app</a><a class="word" href="how.html">How it works</a><a class="word" href="https://github.com/MadSank/Audio-Orchestration">Source</a><a class="word" href="app/privacy.html">Privacy</a></div></div></section>
+</main>
+<div class="bars needs-js" id="bars">
+  <div><div class="keys">
+    <button class="key" data-key="prev" aria-label="Previous button"><svg viewBox="0 0 24 24"><path d="M19 4L7 12l12 8zM3 4h3v16H3z"/></svg></button>
+    <button class="key main" data-key="play" aria-label="Play or pause button"></button>
+    <button class="key" data-key="next" aria-label="Next button"><svg viewBox="0 0 24 24"><path d="M5 4l12 8-12 8zM18 4h3v16h-3z"/></svg></button>
+  </div><p class="mono tip"><span class="long">Your helmet’s buttons. </span>Press 1, 2 or 3 times</p></div>
+  <p id="did" aria-live="polite"></p>
+</div>
+<aside class="obi" aria-label="Now playing"><b>SAICS</b><div class="foot needs-js"><p class="mono" id="bar">bar 1</p><button class="play" aria-label="Play the demo song"></button></div></aside>
+<script type="module" src="main.js"></script>
+</body>
+</html>
