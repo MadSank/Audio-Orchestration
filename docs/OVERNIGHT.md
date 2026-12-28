@@ -64,6 +64,12 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Phone: a wrong `saics://` link showed a developer page with a list of the app's screens. It now opens the home screen (seen on the emulator, also with the app closed).
 - Read, nothing found: `render.py`, `schema.py`, `portal_check.py`, `taste.py`, the app's build plugins, `play-check.mjs`.
 - Tablets and foldables (Android 16 ignores the portrait lock there): seven screens tried upright, sideways and nearly square at 05:33. All usable, no crash.
+- Phone, music files that go missing, tried on the emulator from 06:20 and seen fixed there at 06:36 (0 crashes):
+  - With no file left to open (folder moved or emptied), the player said "loading" for ever and kept using about 28% of a processor core. Now it pauses and says "None of these songs will open. Check the music folder, then press play." Play tries them all again.
+  - A deleted song stayed in the Crate, and a new one stayed out, until Rescan was pressed. The app now looks at the folder's names when it opens or comes back to the front (at most once a minute) and rescans only if songs came or went. An empty folder keeps the library.
+  - Already fine: files vanishing in the middle of a ride (it carries on with what is loaded), the folder renamed and back, the app crashed or in the background and then a headset button, notifications refused.
+- Website, shortcuts: Ctrl+F also switched Forever and Ctrl+S Shuffle; Alt+Left (back) also counted as Previous; a key held down fired over and over; with Caps Lock on the letters did nothing. All fixed.
+- Website, narrow windows (under 1000 pixels, such as half a screen): the Crate, Stations, Lyrics and Keys vanished with no way to reach them. They are now under the record, their names showing at the foot. Measured at four sizes; the wide layout is unchanged.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -75,12 +81,12 @@ The phone finds portals between songs it read itself, for people without the PC.
 
 ## Waiting for the owner
 - Review tonight's work on `v6`, then decide about pushing. The live website still has the faults listed above.
-- Install the new phone build (made 05:25 from `v6`, all fixes in it) when the phone is plugged in.
-- Store bundle rebuilt at 05:27, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (113 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
+- Install the new phone build (made 06:39 from `v6`, all fixes in it) when the phone is plugged in.
+- Store bundle rebuilt at 06:41, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (112 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
 - Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
-- Checks: 489 engine tests (83 skipped) at 03:37, 65 app tests at 05:25; 314 phone player tests and 251 website tests (1 skipped) at about 02:52, and neither the player nor the website has changed since. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
+- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests, 69 app tests and 256 website tests (1 skipped) between 06:25 and 06:35. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 - A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
 - Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed at 05:47. Commits after that one are only on the laptop.
 
