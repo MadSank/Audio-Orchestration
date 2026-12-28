@@ -165,6 +165,7 @@ function Stations({ player, tracks, graph, experiments }: { player: Player; trac
   const s = player.state();
   const [planning, setPlanning] = useState(false);
   const [arc, setArc] = useState(false);
+  const [few, setFew] = useState(false); // too few songs for an arc
   const [versus, setVersus] = useState(false);
   if (versus) return <Versus player={player} tracks={tracks} onClose={() => setVersus(false)} />;
   if (planning) return <Plan player={player} tracks={tracks} graph={graph} onClose={() => setPlanning(false)} />;
@@ -183,10 +184,11 @@ function Stations({ player, tracks, graph, experiments }: { player: Player; trac
         <p className="arc-lengths">
           <span>New, Tempo arc: calm, then lively, then calm again, over</span>
           {[30, 60, 90].map((m) => (
-            <button key={m} className="word" onClick={() => { if (player.startArc(m)) setArc(false); }}>{m} min</button>
+            <button key={m} className="word" onClick={() => (player.startArc(m) ? setArc(false) : setFew(true))}>{m} min</button>
           ))}
         </p>
       ) : null}
+      {arc && experiments && few ? <p role="status">It needs at least four analysed songs.</p> : null}
     </div>
   );
 }

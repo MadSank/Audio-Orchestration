@@ -4,7 +4,7 @@ import { forgetKey, geminiKey, GeminiError, giveConsent, hasConsent, saveKey, te
 const post: Post = (url, init) => fetch(url, init);
 
 /**
- * The Gemini panel: the visitor's own key (kept only in this browser), Google sign-in (not ready),
+ * The Gemini panel: the visitor's own key (kept only in this browser)
  * and the consent asked once before any lyrics are sent. `asking` is the song waiting for that
  * consent; `onAgree` sends it.
  */
@@ -76,9 +76,6 @@ export function GeminiPanel({ asking, onAgree, onClose }: { asking: string | nul
           </div>
         </form>
       )}
-      <div className="gemini-actions">
-        <button className="word" disabled title="Needs the site's Google sign-in, which isn't set up yet">Sign in with Google</button>
-      </div>
       <p className="mono" aria-live="polite">{note}</p>
     </div>
   );

@@ -26,3 +26,8 @@ export function arcPool(songs: readonly { id: string; bpm: number }[], target: n
   const ranked = songs.filter((s) => s.bpm > 0).map((s) => ({ id: s.id, d: gap(s.bpm, target) })).sort((a, b) => a.d - b.d);
   return new Set(ranked.filter((s, i) => i < min || s.d <= NEAR).map((s) => s.id));
 }
+
+/** How far along it is, in words: "12 of 30 min". Past its length it plays on at the calm end. */
+export function arcTime(playedS: number, minutes: number): string {
+  return playedS >= minutes * 60 ? `${minutes} min done, still calm` : `${Math.floor(playedS / 60)} of ${minutes} min`;
+}

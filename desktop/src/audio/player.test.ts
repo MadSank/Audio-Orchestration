@@ -50,6 +50,15 @@ const run = async (p: InstanceType<typeof Player>, seconds: number) => {
 };
 
 describe("the player", () => {
+  it("names Artist vs Artist as the songs do, however the names were typed", () => {
+    const p = new Player();
+    p.setLibrary(folder(["Ann Lee - One.mp3", "Bob - Two.mp3"]));
+    expect(p.startVersus("ann lee", " BOB ")).toBe(true);
+    expect(p.state().versus).toMatchObject({ a: "Ann Lee", b: "Bob" });
+    p.startVersus("lee", "bob"); // part of a name finds the songs too, but it's no artist's whole name
+    expect(p.state().versus).toMatchObject({ a: "lee", b: "Bob" });
+  });
+
   beforeEach(() => { now = 1; saved.clear(); saved.set("saics.shuffle", "false"); saved.set("saics.forever", "false"); });
 
   it("plays the song picked last, even when an earlier pick takes longer to open", async () => {

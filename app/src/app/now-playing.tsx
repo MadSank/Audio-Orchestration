@@ -9,6 +9,7 @@ import { Lyrics, lyricMode, setLyricMode } from "../Lyrics";
 import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../lrc";
 import { displayName, speedLabel, versionLabel } from "../names";
 import { BigTitle, Narrow, PlayButton, SkipButton, useK, Word } from "../obi";
+import { arcTime } from "../arc";
 import { SeekLine } from "../SeekLine";
 import { barFrac, secondsAt } from "../timeline";
 import { Unwound } from "../Unwound";
@@ -94,7 +95,7 @@ export default function NowPlaying() {
     : state?.forever && state.jumpPoints === 0 ? "Forever, but no loop points in this song"
     : state?.forever ? `Forever, ${state.jumps ?? 0} ${state.jumps === 1 ? "jump" : "jumps"}` : state?.upNext ? "Up next: " + displayName(state.upNext).title + (state.upNextMore ? " (and " + state.upNextMore + " more)" : "")
       : state?.like ? "More like " + displayName(state.like).title
-    : state?.arc ? `Tempo arc, ${state.arc.bpm} bpm, ${Math.floor(state.arc.played / 60)} of ${state.arc.minutes} min` : state?.station ?? "");
+    : state?.arc ? `Tempo arc, ${state.arc.bpm} bpm, ${arcTime(state.arc.played, state.arc.minutes)}` : state?.station ?? "");
   const readings = [state?.bpm ? `${Math.round(state.bpm)} bpm` : "", state?.camelot ?? ""].filter(Boolean).join("  ");
   const by = [name.artist, state?.version ? versionLabel(state.version) : "", state?.speed && state.speed.name !== "Normal" ? speedLabel(state.speed) : ""].filter(Boolean).join(", ");
 

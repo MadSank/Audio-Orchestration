@@ -86,6 +86,11 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Front page of the website, the demo record: on a touch screen, a finger on the record before pressing Play could leave the demo silent while it said "Playing" (browsers allow sound only once the finger lifts, and the page asked just once). It now asks on every press. Tested on a pretend audio device; not tried on a real phone.
 - Its Next x3 still said "Faster" and "Slower"; it now goes through the app's own first sounds (Slowed, Sped up, Nightcore). All its buttons tried, silent: they work, no errors.
 - **Publishing rehearsed:** the website from `v6` on top of `main`'s other files, as GitHub would do it, tests and builds without a fault.
+- The rest of the PC app tried in a browser, silent, with eight made-up songs by two artists and a pretend lyrics service: Artist vs Artist (turns kept through eight songs), Tempo arc, Rarely played, More like this, lyrics that follow the song. All work. Fixed on the way:
+  - Tempo arc kept counting past its length ("35 of 30 min"), on the phone too. It now says "30 min done, still calm".
+  - Its length buttons did nothing with fewer than four analysed songs; now a line says why.
+  - "Sign in with Google" under Lyrics was a button nobody could ever press; gone.
+  - Artist vs Artist shows the names as the songs spell them, not as typed.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -103,7 +108,7 @@ The phone finds portals between songs it read itself, for people without the PC.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
 - Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
-- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 273 website tests (1 skipped) and 76 app tests at about 09:20, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
+- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 275 website tests (1 skipped) and 77 app tests at 09:21, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 - A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
 - Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed at 05:47. Commits after that one are only on the laptop.
 

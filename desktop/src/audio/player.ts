@@ -9,7 +9,7 @@ import { LIMIT_RANGE, limitCurve } from "./limiter";
 import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
 import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
-import { perSide, sides, versusBlocked, versusQueue } from "../core/versus";
+import { norm, perSide, sides, suggestions, versusBlocked, versusQueue } from "../core/versus";
 import { arcBpm, arcPool } from "../core/arc";
 import { notAgain, readHidden, saveHidden, songKey } from "../core/hidden";
 import { Trail } from "../core/trail";
@@ -306,7 +306,9 @@ export class Player {
    */
   startVersus(a: string, b: string): boolean {
     if (!this.lib || !sides(this.lib.tracks, a, b)) return false;
-    this.versus = { a: a.trim(), b: b.trim(), side: new Map() };
+    const names = suggestions(this.lib.tracks); // spelled as the songs spell them, not as typed
+    const named = (x: string) => names.find((n) => norm(n.name) === norm(x))?.name ?? x.trim();
+    this.versus = { a: named(a), b: named(b), side: new Map() };
     this.versusSides();
     this.startStation(VERSUS);
     return true;

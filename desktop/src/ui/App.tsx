@@ -1,3 +1,4 @@
+import { arcTime } from "../core/arc";
 import { songKey } from "../core/hidden";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { analyseFile } from "../analysis/client";
@@ -328,7 +329,7 @@ export function App() {
       : s.upNext ? `Up next: ${displayName(s.upNext).title}${s.upNextMore ? ` (and ${s.upNextMore} more)` : ""}`
       : s.jukebox ? `Jukebox · slot ${s.jukebox.slot} · ${s.forever ? "Forever" : `play ${Math.min(s.jukebox.done + 1, s.jukebox.completions)} of ${s.jukebox.completions}`}`
       : s.like ? `More like ${displayName(s.like).title}`
-      : s.arc ? `Tempo arc · ${s.arc.bpm} BPM · ${Math.floor(s.arc.played / 60)} of ${s.arc.minutes} min`
+      : s.arc ? `Tempo arc · ${s.arc.bpm} BPM · ${arcTime(s.arc.played, s.arc.minutes)}`
       : s.versus ? `${s.versus.a} vs ${s.versus.b}${s.forever ? ` · Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}` : ""}`
       : s.forever ? `Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}`
       : s.station ?? "");
