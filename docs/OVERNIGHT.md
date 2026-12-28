@@ -97,6 +97,9 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   - Both privacy pages, the data safety answers and the permissions agree with the code.
 - Website speeds follow each song's tempo, as the phone's have since 9 December (an open item): a fast song is slowed more and sped up less, within the same limits; a file already slowed isn't slowed again; only the name shows, not the number. A test keeps the two the same. Tried silent in a browser. Normal speed is untouched. A song whose tempo is read at half or double gets the nearest limit (0.9 instead of 0.7 for one made-up song); the phone does the same.
 - The Crate's row of words ran off the panel in a 1024 px window with the experiments on, hiding "Hidden". It wraps now.
+- Tempo read by the small tracker (phone and browser), measured on 96 random songs of the library against the PC: 88 the same, 1 at half, 1 at double, 6 otherwise off (mostly songs without a steady tempo). Left as it is: a correction would risk more songs than it helps.
+- `bundle-check` passed a store bundle signed with the debug key, which Play refuses: the build falls back to that key without a word when the upload key's lines are missing or misspelled. It fails now, and says so; so does an unsigned bundle. The bundle on disk is debug-signed, as expected until the upload key exists.
+- The 82 tests that keep the owner's top-rated jumps skipped unless the music folder was named by hand. They find it by themselves on this PC now (from `desktop/.env.local`, not in git), and all 82 jumps are still there. 575 engine tests pass, 1 skipped.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).

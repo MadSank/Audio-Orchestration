@@ -4,7 +4,8 @@
 
 Fails on: a damaged file, music or lyrics inside, 64-bit libraries not ready for 16 KB pages, this
 PC's home folder, iTunes addresses (Apple's terms), or any --private word (say, your email;
-it is only searched for, never printed). Default: the last release bundle.
+it is only searched for, never printed). A store bundle (.aab) also fails when it is unsigned or
+signed with the debug key: Play refuses both. Default: the last release bundle.
 """
 
 import re
@@ -27,6 +28,19 @@ def page_size(elf: bytes) -> int:
     )
 
 
+def signing(z: zipfile.ZipFile) -> list:
+    """What Play would refuse about a bundle's signature."""
+    certs = [n for n in z.namelist() if re.match(r"META-INF/[^/]+\.(RSA|DSA|EC)$", n, re.I)]
+    if not certs:
+        return ["not signed: Play needs it signed with the upload key"]
+    if any(b"Android Debug" in z.read(n) for n in certs):
+        return [
+            "signed with the debug key: the SAICS_UPLOAD_* lines weren't found when it was built"
+            " (see plugins/withReleaseSigning.js)"
+        ]
+    return []
+
+
 def check(path: Path, private: list) -> list:
     home = Path.home().as_posix()
     words = {
@@ -39,6 +53,8 @@ def check(path: Path, private: list) -> list:
     with zipfile.ZipFile(path) as z:
         if z.testzip():
             bad.append(f"damaged: {z.testzip()}")
+        if path.suffix.lower() == ".aab":
+            bad += signing(z)
         for name in z.namelist():
             if re.search(r"\.(mp3|flac|m4a|ogg|opus|wav|lrc)$", name, re.I):
                 bad.append(f"music or lyrics: {name}")
