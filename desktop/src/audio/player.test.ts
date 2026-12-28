@@ -129,4 +129,53 @@ describe("the player", () => {
     await run(p, 1);
     expect(p.currentFile).toBe("a");
   });
+
+  describe("a song asked for while another plays, which takes a while to open", () => {
+    type Inside = { issueMove(m: object, byHand?: boolean): Promise<void>; scheduleJump(from: number, to: number, label: string): void; tick(): void; entered: boolean; mix: object; ending: unknown };
+    const cut = { kind: "cut", to: "B", toBar: 0, at: 2, pair: "cut", score: 0, offsetMs: 0 };
+    async function waiting() {
+      saved.set("saics.forever", "true");
+      saved.set("saics.shuffle", "true");
+      let arrive = () => {};
+      const lib = folder(["a", "b"], [], (f) => (f === "b" ? new Promise((r) => (arrive = r)) : Promise.resolve()));
+      (lib as { tracks: Track[] }).tracks = [{ ...track("a"), id: "A" }, { ...track("b"), id: "B" }];
+      const p = new Player();
+      p.setLibrary(lib);
+      p.playTrack(lib.tracks[0]);
+      await run(p, 1);
+      expect(p.currentFile).toBe("a");
+      return { p, inside: p as unknown as Inside, arrive: async () => { arrive(); await settle(); } };
+    }
+
+    it("comes at the next downbeat, however long ago the clock was last looked at (a hidden tab)", async () => {
+      const { inside, p, arrive } = await waiting();
+      void inside.issueMove(cut);
+      now += 3.6; // two downbeats go by without a tick
+      await arrive();
+      await run(p, 3);
+      expect(p.currentFile).toBe("b");
+    });
+
+    it("isn't lost to a jump that was planned while it opened", async () => {
+      const { inside, p, arrive } = await waiting();
+      inside.entered = true;
+      inside.mix = { newSong: () => cut, nextNow: () => cut, step: () => ({ kind: "play" }), peek: () => null, left() {}, forever: false };
+      p.next(false);
+      inside.scheduleJump(2, 0, "again");
+      await arrive();
+      await run(p, 5);
+      expect(p.currentFile).toBe("b");
+    });
+
+    it("isn't lost to End on time", async () => {
+      const { inside, p, arrive } = await waiting();
+      inside.entered = true;
+      inside.mix = { newSong: () => cut, nextNow: () => cut, step: () => ({ kind: "play" }), peek: () => null, left() {}, forever: false };
+      inside.ending = { step: () => ({ kind: "play" }) };
+      p.next(false);
+      await arrive();
+      await run(p, 5);
+      expect(p.currentFile).toBe("b");
+    });
+  });
 });

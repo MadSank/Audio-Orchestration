@@ -715,8 +715,11 @@ export class Player {
     return null;
   }
 
-  /** A cross-song move from the walk (or Next): at its bar, with the portal's timing. */
-  private async issueMove(m: Move, now = false): Promise<void> {
+  /**
+   * A cross-song move from the walk, or `byHand` from Next: at its bar, with the portal's timing.
+   * Whatever was planned while the song opened (a jump, a speed change, End on time) gives way to Next.
+   */
+  private async issueMove(m: Move, byHand = false): Promise<void> {
     const L = this.live?.loaded;
     if (!L || !L.barT) return;
     if (m.kind === "end") {
@@ -739,21 +742,28 @@ export class Player {
     } finally {
       this.coming--;
     }
-    if (this.live?.loaded !== L || this.pending) return;
-    if (this.ending && !now && m.at >= 0) return; // End on time took over while this song loaded; a Next still goes
+    if (this.pending && this.ctx.currentTime >= this.pending.at) this.tick(); // it is playing already: a hidden tab's clock runs slowly
+    if (this.live?.loaded !== L) return;
+    if (this.pending && byHand && (this.pending.why === "jump" || this.pending.why === "speed")) this.cancelPending();
+    if (this.pending) return;
+    if (this.ending && !byHand && m.at >= 0) return; // End on time took over while this song loaded; a Next still goes
     const early = Seams.earlyMs(m.kind, m.toBar) / 1000;
     const land = N.barT && m.toBar > 0 ? N.barT[Math.min(m.toBar, N.barT.length - 2)] + m.offsetMs / 1000 + early : 0;
     let when: number;
-    if (now || m.at < 0) {
+    if (m.at < 0) {
       when = this.ctx.currentTime + 0.08;
     } else {
       when = this.when(atEnd ? L.buffer.duration : L.barT[m.at] + early);
       if (when < this.ctx.currentTime + 0.02) {
         if (atEnd) when = this.ctx.currentTime + 0.05;
-        else if (this.lastBar + 1 < n) {
-          when = this.when(L.barT[this.lastBar + 1]); // decoding took too long: the next downbeat
-          if (when < this.ctx.currentTime + 0.02) return;
-        } else return;
+        else {
+          // Decoding took too long: the next downbeat, by the song's own clock (the last tick may be old).
+          let b = barAt(L.barT, this.position()) + 1;
+          if (b < n && this.when(L.barT[b]) < this.ctx.currentTime + 0.02) b++;
+          if (b < n) when = this.when(L.barT[b]);
+          else if (byHand) when = this.ctx.currentTime + 0.08;
+          else return;
+        }
       }
     }
     const came: [string, number, number] | undefined = m.kind === "portal" ? [L.track.id, m.at, m.toBar] : undefined;
@@ -1141,14 +1151,14 @@ playNext(t: Track): boolean {
     if (!(hard && this.forever) && this.mixActive && this.entered && this.mix) {
       const m = this.mix.nextNow(bar);
       if (m) {
-        void this.issueMove(hard ? { ...m, kind: "cut", at: -1 } : m);
+        void this.issueMove(hard ? { ...m, kind: "cut", at: -1 } : m, true);
         return;
       }
     }
     if (this.forever || this.mixActive) {
       const m = this.mix && this.entered ? this.mix.newSong(bar) : null;
       if (m) {
-        void this.issueMove(m);
+        void this.issueMove(m, true);
         return;
       }
       const v = this.inVersus ? this.versus!.side : null;
@@ -1172,7 +1182,7 @@ playNext(t: Track): boolean {
       j.markBad(m.to); // not in this folder: plan around it
       return;
     }
-    void this.issueMove(m);
+    void this.issueMove(m, true);
   }
 
   /** Previous: the song before when it has only just started, else from the top. */
