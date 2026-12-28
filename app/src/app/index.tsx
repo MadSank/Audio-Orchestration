@@ -1,5 +1,5 @@
 import { useIsFocused } from "expo-router";
-import { type ComponentRef, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import Crate from "../screens/Crate";
@@ -8,14 +8,24 @@ import Ride from "../screens/Ride";
 import Stations from "../screens/Stations";
 import Welcome from "../screens/Welcome";
 import SaicsPlayer from "../../modules/saics-player";
+import { homeReady } from "../ready";
 import { color } from "../theme/tokens";
+import { useLibrary } from "../usePlayer";
 
 /** The main screens, side by side: swipe between them. There's no bar to tap. */
 export default function Home() {
   const { width } = useWindowDimensions();
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
-  // First run (no music folder yet): explain, then ask.
+  // First run (no music folder yet, or one without a song): explain, then ask.
   const [ready, setReady] = useState(() => !!SaicsPlayer.getFolder());
+  const { tracks, loading } = useLibrary();
+  const opening = useRef(true);
+  useEffect(() => {
+    if (loading) return;
+    const first = opening.current;
+    opening.current = false;
+    setReady((was) => homeReady(was, first, tracks.length));
+  }, [loading, tracks]);
   const [page, setPage] = useState(0);
   const focused = useIsFocused(); // the record is drawn for the page in front only
   if (!ready) return <Welcome onDone={() => setReady(true)} />;

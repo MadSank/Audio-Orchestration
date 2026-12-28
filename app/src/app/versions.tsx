@@ -10,7 +10,7 @@ import { Mono, Narrow, Head, useK, Word } from "../obi";
 import { recordSize } from "../scale";
 import { usePlayerState } from "../usePlayer";
 import { color, font } from "../theme/tokens";
-import { pageShown, rings, versionBeside } from "../versionStep";
+import { pageShown, rings, ringsNote, versionBeside } from "../versionStep";
 
 const PER_RECORD = 6;
 const BAND = 34;
@@ -88,7 +88,7 @@ export default function Versions() {
       </Pressable>
 
       <View style={{ position: "absolute", left: 24, right: 24, bottom: insets.bottom + 12 }}>
-        <Narrow>Tap a ring to change. The music never stops.</Narrow>
+        <Narrow>{ringsNote(versions.length)}</Narrow>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Word label="Vinyl" on={state?.vinyl} onPress={() => SaicsPlayer.toggleVinyl()} />
           {pages > 1 ? <Word label={`More (${page + 1}/${pages})`} onPress={() => setPage((page + 1) % pages)} /> : null}

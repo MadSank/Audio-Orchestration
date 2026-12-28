@@ -19,7 +19,7 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
   const focused = useIsFocused();
   const { width, height } = useWindowDimensions();
   const router = useRouter();
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(() => (SaicsPlayer.getFolder() ? "No songs in the folder you chose. Pick the one your music is in." : ""));
   const [online, setOnline] = useState(false);
   const asked = useRef(false);
 

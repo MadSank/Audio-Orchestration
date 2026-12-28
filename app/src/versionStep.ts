@@ -8,6 +8,10 @@ export function versionBeside(list: { uri: string }[], current: string | undefin
 export const pageShown = (turned: number, versions: number, perPage: number): number =>
   Math.min(turned, Math.max(0, Math.ceil(versions / perPage) - 1));
 
+/** The line under the record: with nothing playing there are no rings to tap. */
+export const ringsNote = (count: number): string =>
+  count ? "Tap a ring to change. The music never stops." : "Play a song to see its versions and sounds here.";
+
 interface Ring { uri: string; version: string }
 
 /** The record's rings: the song's own files, then the sounds the phone makes from it; [current] is the one lit. */
