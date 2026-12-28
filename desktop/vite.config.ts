@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
+import { stamp } from "./offline";
 
 /**
  * Development only: serves the music folder named by SAICS_MUSIC read-only at /__music/, so the
@@ -43,9 +44,24 @@ function devMusic(folder?: string): Plugin {
   };
 }
 
+/** The service worker learns the names of the files this build made, so the app opens offline after one visit. */
+function offline(): Plugin {
+  let out = "dist";
+  return {
+    name: "saics-offline",
+    apply: "build",
+    configResolved: (c) => void (out = path.resolve(c.root, c.build.outDir)),
+    closeBundle() {
+      const sw = path.join(out, "sw.js");
+      if (!fs.existsSync(sw)) return; // the build failed before copying it
+      fs.writeFileSync(sw, stamp(fs.readFileSync(sw, "utf8"), fs.readdirSync(path.join(out, "assets")).map((f) => `assets/${f}`)));
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   // SAICS_MUSIC from the environment or desktop/.env.local (never committed).
-  plugins: [react(), devMusic(process.env.SAICS_MUSIC ?? loadEnv(mode, process.cwd(), "SAICS_").SAICS_MUSIC)],
+  plugins: [react(), offline(), devMusic(process.env.SAICS_MUSIC ?? loadEnv(mode, process.cwd(), "SAICS_").SAICS_MUSIC)],
   base: "./", // works at any address: the PC, or a GitHub Pages sub-folder
   server: { port: 5190 },
   test: { environment: "node" },
