@@ -4,7 +4,7 @@ Google asks a new personal account to run a closed test with at least **12 teste
 
 ## The invitation (copy, and fill in the two links)
 
-> I've made a music app for Android called SAICS. It plays the songs already on your phone as endless loops and as one long mix. Google needs 12 people to test it for 14 days before I can publish it. Could you be one?
+> I've made a music app for Android called SAICS. It plays the songs already on your phone as endless loops, and your library as one long ride. Google needs 12 people to test it for 14 days before I can publish it. Could you be one?
 >
 > 1. Join here with the Google account on your phone: [the opt-in link from Play Console]
 > 2. Install SAICS from the Play Store link on that page.
@@ -44,7 +44,7 @@ Answer from the table above, truthfully; these are only the questions, with the 
 2. **Did testers use all the features, as real users would?** Yours, from the table.
 3. **What feedback came, and how was it collected?** Yours, from the table.
 4. **Who is the app for?** People who keep their own music files on an Android phone, first of all motorcyclists listening through a helmet intercom, who can only use its buttons.
-5. **What does it give them?** Songs that loop without an audible end and mix into each other, worked out on the phone with no account and no upload, and controlled entirely from three headset buttons with the screen off.
+5. **What does it give them?** Songs that loop for as long as they like, on jumps worked out on the phone, with no account and no upload, and controlled entirely from three headset buttons with the screen off.
 6. **Installs expected in the first year?** Yours.
 7. **What changed because of the test?** Yours, from the table's last column.
 8. **How did you decide it was ready?** Yours. The automated checks are listed in `PLAY_STORE.md` under "Checked".

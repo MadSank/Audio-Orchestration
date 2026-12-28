@@ -1,5 +1,7 @@
 # For the owner (overnight, 2026-12-22)
 
+**The newest list is "Waiting for the owner" in `docs/OVERNIGHT.md` (2026-12-28).** What was settled since is marked below.
+
 Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 
 ## Decisions
@@ -16,7 +18,8 @@ Things only you can do or decide. Newest at the bottom. Nothing has been pushed.
 
 5. **To rate when you have time** (the pages are off since 2026-12-23: ask for them; none of these change anything until you answer):
    - http://localhost:8000/eval/ : round 10, more jumps for songs that still have few.
-   - http://localhost:8020 : ten detours, your idea of a jump that comes back after five seconds.
+   - http://localhost:8000/eval/ : round 11, 51 clips from songs no round had had.
+   - Detours: answered 2026-12-26, left out.
    - http://localhost:8010 : ten pairs for Wind mode.
 
 ## New ideas (2026-12-22, evening)
@@ -32,7 +35,7 @@ Pick any; nothing here is built. Best first.
 
 1. **Google Drive is backing up `C:\saics`, build folders included.** It made the store bundle fail until you paused it. In Drive's settings, stop it backing up `app\android`, `app\node_modules` and `desktop\node_modules` (or the whole project, if GitHub is backup enough). The `.tmp.driveupload` folder in the project is Drive's; I haven't touched it.
 2. **Line up 12 testers** with Android phones for the 14-day closed test that Google requires of new personal accounts. Invite 15 or more: anyone who leaves early doesn't count. The message to send, what to ask them to try and the questions Google asks afterwards are in `TESTERS.md` (2026-12-23).
-3. **Look at the store banner**: `store/feature-1024x500.png` (new, 2026-12-23). Google requires one. Its words are "Your songs, without an end". **And the four screenshots** beside it, `shot-1` to `shot-4` (2026-12-23), with made-up songs.
+3. **Look at the store banner**: `store/feature-1024x500.png` (new, 2026-12-23). Google requires one. Its words are "Your songs, without an end". **And the five screenshots** beside it, `shot-1` to `shot-5` (new look, 2026-12-27), with made-up songs.
 4. The Play Console steps are in `PLAY_STORE.md` ("The owner's steps"). The bundle builds: `app\android\app\build\outputs\bundle\release\app-release.aab`, signed with the debug key until you make the upload key.
 5. **The laptop's blue screens** (looked into 2026-12-23). Windows logged about 17 restarts without a clean shutdown since 31 October. The recorded codes differ (0x3B, 0x101, 0x20001, 0x1E), which points to the processor or memory more than to one program.
    - **The processor is the likely cause** (added 2026-12-23, afternoon). Windows also logged 44 corrected processor errors since 22 October (WHEA-Logger, event 19: internal parity and translation buffer errors), 6 of them on 23 December. All came from the same two cores (APIC ids 32/33 and 40/41). Bad memory or a driver wouldn't normally pick the same two cores each time.
@@ -43,4 +46,4 @@ Pick any; nothing here is built. Best first.
 6. **The new privacy page is live** (2026-12-23), so you can fill in the store form: https://madsank.github.io/Audio-Orchestration/app/privacy.html. It covers the phone app too.
 7. **The rating pages are off**, as you asked on 2026-12-23. Say so when you want them back.
 8. **On your next ride** (the new version is on your phone since 2026-12-23): look at Last ride afterwards and check that songs, jumps and mixes are listed. With SAICS closed, press Play twice, wait half a minute, then press Play once: the music should start.
-9. **Plug the phone in for a newer version** (2026-12-23, 20:55): it is built, but the phone wasn't connected.
+9. **Plug the phone in for a newer version**: built 2026-12-28, 07:40, waiting for your OK.

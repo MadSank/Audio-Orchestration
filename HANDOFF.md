@@ -2,7 +2,7 @@
 
 This file brings a new session up to speed, for example one running in the cloud from the
 phone. `CLAUDE.md` is kept on the owner's PC only (it isn't in git), so the rules a session
-needs are repeated below. Last updated 2026-12-25.
+needs are repeated below. Last updated 2026-12-28.
 
 ## Where things stand
 
@@ -16,7 +16,18 @@ needs are repeated below. Last updated 2026-12-25.
 - **The website and PC app (`desktop/`)** use the Obi Night look. The phone moved on to Unwound on 2026-12-25.
   The 3D "listening room" redesign was rejected; don't propose room or photographic redesigns.
 
+- **Nothing since 2026-12-21 is pushed on `v6`** (GitHub's copy ends at 49088ba), so a cloud session doesn't have it.
+
 ### Done recently (newest first)
+
+- **Bug hunts, 2026-12-28** (`docs/OVERNIGHT.md`: what was covered, found and fixed, and what waits for the owner). The main ones:
+  - **The live website can't analyse a plain folder**: its worker looked for the model at the wrong address. Fixed on `v6`
+    (b079873), not published. Rehearsed: `main` with only `desktop/`, `web/` and `.github/` from `v6` passes its tests and builds.
+  - Website tests must not need files that only `v6`'s `app/` has: they also run on `main`. Put such checks in `app/tools/`.
+  - A phone build and a store bundle from 2026-12-28, 07:40, wait for the owner's OK (nothing installed).
+- **Branch `phone-portals`** (local, 9e6dc30): portals between songs the phone read itself, with a small network that hears singing.
+  Nobody has listened to them yet; the owner decides. Without it, a phone that never met the PC changes songs by a cut on a bar line,
+  close in tempo, and has no Jukebox: don't promise mixes to strangers.
 
 - **The phone's new look: Unwound** (2026-12-25; the owner picked `experiments/11-unwound` alone over the looks that combined it
   with others). Paused, the song is a record; Play unwinds it into its own shape (one point a bar, matching bars pulled together,
@@ -30,7 +41,7 @@ needs are repeated below. Last updated 2026-12-25.
   owner 5s and 10 of 15 of their 4s (AUC 0.46), but none of the three rated 2 or 3. So it weeds out bad jumps and can't pick the perfect ones.
   Round 10 (60 clips) still waits for the owner's ratings too.
 - **New app icon, Unravel** (owner's pick, 2026-12-26): `app/tools/art/unwound_icon.py` draws it for the phone app, website files and store
-  icon, `docs/public-release/store/make_art.py` the store banner. The store screenshots still have the old look. Loading screen: `app/android` (not in git) had Expo's white grid as
+  icon, `docs/public-release/store/make_art.py` the store banner. The store screenshots were retaken in the new look on 2026-12-27. Loading screen: `app/android` (not in git) had Expo's white grid as
   `Theme.App.SplashScreen`'s background, now `@color/activityBackground`; do it again if that folder is ever regenerated. Needs a build.
 - **Strands react to the switches; lyrics in several languages** (2026-12-26). Forever adds red strands, Vinyl gold ones, speed loosens or
   tightens them, lyrics brighten a few; paused, a ring crosses the record (`UnwoundRig.lit`). Seen on the emulator, with the new icon and a
@@ -42,7 +53,7 @@ needs are repeated below. Last updated 2026-12-25.
   on the emulator, with a jump, lyrics, first run and headset buttons with the screen off. One more bug found there and fixed: back from the
   background the record filled only part of the screen (Android resets the view's buffer size). The arm64 APK is built:
   `app/android/app/build/outputs/apk/release/app-release.apk` (any later build replaces it). It opens there
-  with the library intact and no errors; playing, smoothness, heat and the helmet are untried on it. The store bundle still has the old look. Nothing pushed.
+  with the library intact and no errors; playing, smoothness, heat and the helmet are untried on it. Nothing pushed.
 - **PC app's new look published** (2026-12-24; `main` 2d35def, same recipe): lit vinyl record, Road view (R), turning the record rides the road.
   Published 2026-12-24 (main 7742618): the new front page in `web/` (`index.html`, `main.js`, `ride/`) and the drawings page `web/how.html`.
 - **Website published** (2026-12-23, 23:25; `main` 99c5b15 = main plus v6's `web/`, `desktop/` and `app/src/versus.ts`; v6 itself not
@@ -214,10 +225,8 @@ needs are repeated below. Last updated 2026-12-25.
 - Wire Gemini's jump flags (`<MusicFolder>/.saics/gemini_jump_flags.csv`) into the player.
 - Website speed: BPM-scaled amounts, names only (`desktop/src/core/speed.ts`, `player.ts`,
   `ui/names.ts`, `App.tsx`).
-- Jukebox:
-  - "Planning…" stays on screen after a pin error.
-  - Some pinned songs "can't be pinned" because they have no way in or out.
-  - Pinned rows cut their title short because of the ‹ › × buttons.
+- Jukebox: pinned rows cut their title short because of the ‹ › × buttons (not looked at since the new look). A song with
+  no way in or out can't be pinned; both apps say so, and the pin can be taken off.
 - PC app: Vinyl (port `Vinyl.kt` to an AudioWorklet), Ride mode, the Versions rings.
 - Lyrics:
   - LRCLIB lyrics that run early or late are moved by ear (`lyrics_by_ear.fix_timing`, owner's yes

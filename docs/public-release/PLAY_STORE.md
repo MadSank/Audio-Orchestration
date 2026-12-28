@@ -10,7 +10,7 @@ Everything here is ready except the steps only the owner can take: the Play Cons
 - **Signing** (`plugins/withReleaseSigning.js`): a release build is signed with the upload key named in Gradle properties outside the repo, otherwise with the debug key.
 - **Check**: `node tools/play-check.mjs` from `app/`. It is our own list, written from the Play policies that the compliance repo's guard also covers. It reports 0 FAIL and 2 WARN (below).
 
-The phone already analysed songs itself (Lite, from earlier work), so a stranger with no PC gets Forever loops and mixes.
+The phone already analysed songs itself (Lite, from earlier work), so a stranger with no PC gets Forever loops. Songs then follow each other by a cut on a bar line, close in tempo; matched crossings (portals) and the Jukebox need the PC's analysis.
 
 ## The owner's steps, in order
 
@@ -39,16 +39,17 @@ The phone already analysed songs itself (Lite, from earlier work), so a stranger
 ## Store listing (draft)
 
 - **Name**: SAICS
-- **Short description** (up to 80 characters): Your own songs, looped forever and mixed seamlessly, analysed on your phone
+- **Short description** (up to 80 characters): Your own songs, looped for as long as you like, analysed on your phone
 - **Full description**:
   > SAICS plays the music already on your phone in a new way. It listens to each song once, on the phone, finds its beats and bars, and then:
   >
   > • Forever: a song keeps playing, jumping between bars that sound the same, so it never has to end.
-  > • Stations: songs flow into each other at matching moments, in key and in time, like a DJ set.
+  > • Stations: your library as one long ride. The next song comes in on a bar line, close in tempo, without a gap.
   > • Versions: vinyl, slowed with reverb, nightcore and more, switched live.
   > • Helmet and headset buttons: play, next and previous do everything with the screen off, single, double or triple press, with spoken confirmations.
   >
-  > Your songs are never uploaded or changed. No account, no ads, no tracking.
+  > Your songs are never uploaded or changed. No account, no ads, no tracking. If you switch on "Find lyrics online", only a song's title and artist are sent, to find its lyrics.
+  - Changed 2026-12-28: the draft said songs flow into each other "in key and in time, like a DJ set". That needs the PC, so nobody installing from Play would hear it, and Google rejects descriptions that promise more than the app does. If `phone-portals` goes in, this line is true for songs with a match: "Stations: where two songs share the same chords and tempo, one flows into the other on the beat."
 - **Category**: Music & Audio. **Contact email**: the owner's, entered in Play Console (not in the repo).
 - **Privacy policy URL**: https://madsank.github.io/Audio-Orchestration/app/privacy.html (live since 2026-12-23, covers the phone app).
 - **Icon and feature graphic**: `store/icon-512.png` and `store/feature-1024x500.png`, both in Google's sizes; `store/make_art.py` draws them. Alt text for the graphic: "A red record unwinding into glowing strands, and the words: Your songs, without an end".
@@ -74,6 +75,10 @@ Answer the questionnaire as a music player. There is no user content, no chat, n
 
 1. **Battery: Spotify's way.** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is gone, so there's nothing to justify in the Permissions declaration. When SAICS isn't exempt, the helmet screen says "Playback stops with the screen off? Set SAICS's battery use to Unrestricted." Its "Battery settings" button opens SAICS's own page in Android's settings. `play-check` now fails if the permission comes back.
 2. **Portrait stays.** On phones the lock holds. On tablets and foldables, Android 16 and later ignore it for apps targeting SDK 36, so the app may still turn there. Checked at 1280 x 800 both ways up on 2026-12-22: layouts go by the screen's height when it is wide (`src/scale.ts`). Foldable screenshots are due by April 2027. `play-check` keeps this as a warning.
+
+## Newest bundle
+
+Built 2026-12-28, 07:42, from `v6`: 113 MB, the new look and icon, debug signature. Build it again after making the upload key. `play-check` the same day: 0 FAIL, 1 WARN (portrait).
 
 ## Checked 2026-12-22
 

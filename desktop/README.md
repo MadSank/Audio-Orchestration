@@ -1,8 +1,9 @@
 # SAICS on the PC
 
 The phone app's player for Windows (and any desktop): an installable web app for Chrome or Edge.
-It reads the same `.saics` analysis the laptop writes, from the music folder you pick, and plays it
-offline. Your songs are only ever read, never changed.
+It reads the `.saics` analysis the laptop writes, from the music folder you pick, or listens to the songs
+itself, in the browser, when the folder has none. Your songs are only ever read, never changed or uploaded.
+It plays offline; the one thing it can send is a song's title and artist, to look up lyrics (a switch).
 
 ## What it does
 
@@ -17,12 +18,16 @@ offline. Your songs are only ever read, never changed.
 - **Media keys** — keyboard and headset buttons: Next x1 the next portal or song, x2 a new song now;
   Previous x1 from the top, x2 Forever on or off. Space, the arrow keys and F work in the window.
 
-Not yet: the Vinyl version, Ride mode, analysing new songs on the PC (the laptop does that).
+- **Artist vs Artist** — two artists' songs in turn.
+- **Lyrics** — from the `.saics` folder, or looked up on LRCLIB; English and romanised ones with your own Gemini key.
+- **Experiments** (Keys, then the last switch) — Fit to length and End on time, Tempo arc, Rarely played, More like this.
+
+Not yet: the Vinyl version, Ride mode, and the phone's newer sounds (reverb, 8D and so on).
 
 ## Use it
 
-Open **https://madsank.github.io/Audio-Orchestration/app/** in Chrome or Edge, click **Choose folder**, pick the music folder (the one
-with the hidden `.saics` folder inside), then install it from the address bar's install button. It
+Open **https://madsank.github.io/Audio-Orchestration/app/** in Chrome or Edge, click **Choose folder**, pick the music folder (any
+folder of songs; one with the laptop's hidden `.saics` folder inside opens at once), then install it from the address bar's install button. It
 then has its own window and Start-menu entry and opens offline.
 
 ## Develop

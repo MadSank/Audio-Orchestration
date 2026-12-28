@@ -91,6 +91,10 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
   - Its length buttons did nothing with fewer than four analysed songs; now a line says why.
   - "Sign in with Google" under Lyrics was a button nobody could ever press; gone.
   - Artist vs Artist shows the names as the songs spell them, not as typed.
+- Release papers checked against the app (README on `main`, handoff notes, store text, testers' text, both privacy pages, permissions):
+  - **The store text promised too much**: songs flowing into each other "in key and in time, like a DJ set". That needs the PC's analysis, so nobody installing from Play would hear it. The draft now says what they get, and keeps the old promise ready in case `phone-portals` goes in.
+  - The PC app's README said it can't analyse songs (it can) and left out half its stations; the handoff notes stopped at 26 December. Both current now.
+  - Both privacy pages, the data safety answers and the permissions agree with the code.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -103,11 +107,11 @@ The phone finds portals between songs it read itself, for people without the PC.
 ## Waiting for the owner
 - **The live website can't read songs for visitors** (see above). The fix is on `v6`; publishing it needs your OK. `phone-portals` has the same fault in its own copy of `worker.ts`: keep `v6`'s way when merging.
 - Review tonight's work on `v6`, then decide about pushing. The live website still has the faults listed above.
-- Install the new phone build (made 07:40 from `v6`; only the small lyrics-saving change is newer) when the phone is plugged in.
+- Install the new phone build (made 07:40 from `v6`; only the lyrics-saving change and the Tempo arc's clock are newer) when the phone is plugged in.
 - Store bundle rebuilt at 07:42, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (112 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
-- Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
+- Wording to decide: the app's first screen says "seamless mixes", which also needs the PC or `phone-portals`. "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
 - Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 275 website tests (1 skipped) and 77 app tests at 09:21, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 - A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
 - Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed at 05:47. Commits after that one are only on the laptop.
