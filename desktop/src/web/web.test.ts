@@ -8,8 +8,9 @@ import { parseGraph } from "../core/mixWalk";
 import type { AnalyseResult, SongWalk } from "../analysis/pipeline";
 import { LocalSource, type SizedSource } from "./local";
 import { lookLyrics, pickLyrics, queryFor, type Fetch } from "./online";
+import { NotReady } from "../analysis/limits";
 import { runQueue } from "./queue";
-import { MemoryStore, songId } from "./store";
+import { MemoryStore, songId, type SongEntry } from "./store";
 
 /** A plain folder in memory: audio files only, no .saics. */
 function folder(files: Record<string, number>): SizedSource & { reads: string[] } {
@@ -122,6 +123,35 @@ describe("a plain folder analysed in the browser", () => {
     expect(local.entry("b.mp3")?.skipped).toBeUndefined();
   });
 
+  it("never holds it against the songs when the listening model can't be downloaded", async () => {
+    const store = new MemoryStore();
+    const visit = async (analyse: () => Promise<AnalyseResult>) => {
+      const local = new LocalSource(folder({ "a.mp3": 1, "b.mp3": 2 }), store);
+      await local.scan();
+      return { local, ready: await runQueue({ local, store, online: null, onSong: () => {}, analyse }) };
+    };
+    let asked = 0;
+    for (let i = 0; i < 4; i++) expect((await visit(() => (asked++, Promise.reject(new NotReady("offline"))))).ready).toBe(false);
+    expect(asked).toBe(4); // one song each visit: the others would only fail the same way
+    const { local, ready } = await visit(async () => ({ ok: true, bundle: BUNDLE(96), bpm: 120, jumps: 1, walk: null }));
+    expect(ready).toBe(true);
+    expect(local.entry("a.mp3")?.bundle).toBeTruthy();
+    expect(local.entry("b.mp3")?.bundle).toBeTruthy();
+  });
+
+  it("reads the songs again that were given up on while the published site couldn't listen (December 2026)", async () => {
+    const store = new MemoryStore();
+    await store.put({ file: "a.mp3", size: 1, id: songId("a.mp3", 1), tries: 3, skipped: "couldn't analyse" } as SongEntry);
+    await store.put({ file: "b.mp3", size: 2, id: songId("b.mp3", 2), tries: 2 } as SongEntry);
+    const local = new LocalSource(folder({ "a.mp3": 1, "b.mp3": 2 }), store);
+    await local.scan();
+    expect(local.progress()).toEqual({ done: 0, total: 2 });
+    await runQueue({ local, store, online: null, onSong: () => {}, analyse: async () => ({ ok: true, bundle: BUNDLE(96), bpm: 120, jumps: 1, walk: null }) });
+    expect(local.entry("a.mp3")?.bundle).toBeTruthy();
+    expect(local.entry("a.mp3")?.skipped).toBeUndefined();
+    expect(local.entry("b.mp3")?.bundle).toBeTruthy();
+  });
+
   it("puts a failed song at the back even when it's the one playing", async () => {
     const store = new MemoryStore();
     const src = folder({ "a.mp3": 1, "b.mp3": 2 });
@@ -164,7 +194,7 @@ describe("a plain folder analysed in the browser", () => {
     await visit();
     const third = await visit();
     expect(calls).toBe(4); // two tries on each of the first two visits, none on the third
-    expect(third.entry("b.mp3")?.skipped).toBe("couldn't analyse");
+    expect(third.entry("b.mp3")?.skipped).toBe("stopped twice while being read");
   });
 
   it("gives up on a song that brought the page down twice, instead of crashing on every visit", async () => {
@@ -185,7 +215,7 @@ describe("a plain folder analysed in the browser", () => {
     await third.scan();
     await runQueue({ local: third, store, online: null, onSong: () => {}, analyse: () => (calls++, new Promise<AnalyseResult>(() => {})) });
     expect(calls).toBe(2);
-    expect(third.entry("huge.mp3")?.skipped).toBe("couldn't analyse");
+    expect(third.entry("huge.mp3")?.skipped).toBe("stopped twice while being read");
   });
 
   it("does the song that's playing first", async () => {

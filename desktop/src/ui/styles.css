@@ -198,6 +198,7 @@ button { font: inherit; color: inherit; }
 .welcome-links .word { font-size: 18px; }
 .welcome label.word:focus-within { outline: 2px solid var(--paper); outline-offset: 4px; }
 .learning { position: absolute; left: 48px; top: 26px; margin: 0; z-index: 2; }
+.np-text .note { max-width: 60ch; margin-top: 6px; }
 .side-tool { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
 .side-tool .online-choice { margin-top: 8px; }
 .folder p { margin: 0; font-size: 16px; font-weight: 400; line-height: 1.45; color: var(--paper-dim); }

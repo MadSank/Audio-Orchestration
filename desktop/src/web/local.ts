@@ -4,7 +4,7 @@ import { parseBundle } from "../core/bundle";
 import type { Source } from "../audio/source";
 import { parseLrc } from "../core/lrc";
 import { romanLines } from "./romanise";
-import { songId, type SongEntry, type SongStore } from "./store";
+import { songId, unblamed, type SongEntry, type SongStore } from "./store";
 import { toLrc } from "./gemini";
 
 /** Hindi and Telugu lyrics in English letters by the PC's letter rules (null for other songs). */
@@ -50,7 +50,7 @@ export class LocalSource implements Source {
       return { file, size, id: songId(file, size) };
     }));
     // Storage blocked (a private window): nothing is known yet, but the songs still play.
-    for (const e of await this.store.all().catch(() => [])) this.remember(e);
+    for (const e of await this.store.all().catch(() => [])) this.remember(unblamed(e));
     return this.files;
   }
 

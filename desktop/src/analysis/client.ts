@@ -1,4 +1,4 @@
-import { MAX_S } from "./limits";
+import { MAX_S, NotReady } from "./limits";
 import type { AnalyseResult } from "./pipeline";
 import type { Job, Reply } from "./worker";
 
@@ -45,14 +45,14 @@ export function useWorkerFactory(f: () => Worker): void {
 }
 
 /** The worker is gone (a crash, out of memory, a song that never ends): fail its songs, start afresh next time. */
-function restart(why: string): void {
+function restart(why: Error): void {
   worker?.terminate();
   worker = null;
   const jobs = [...waiting.values()];
   waiting.clear();
   for (const w of jobs) {
     clearTimeout(w.timer);
-    w.fail(new Error(why));
+    w.fail(why);
   }
 }
 
@@ -60,7 +60,10 @@ function analysisWorker(): Worker {
   if (worker) return worker;
   const w = makeWorker();
   worker = w;
+  let started = false; // a worker that never said a word couldn't load: no song's fault
+  const stopped = () => worker === w && restart(new (started ? Error : NotReady)("the analysis worker stopped"));
   w.onmessage = (e: MessageEvent<Reply>) => {
+    started = true;
     const job = waiting.get(e.data.id);
     if (!job) return;
     if ("stage" in e.data) job.stage?.(e.data.stage);
@@ -68,11 +71,11 @@ function analysisWorker(): Worker {
       waiting.delete(e.data.id);
       clearTimeout(job.timer);
       if ("result" in e.data) job.done(e.data.result);
-      else job.fail(new Error(e.data.error));
+      else job.fail(e.data.notReady ? new NotReady(e.data.error) : new Error(e.data.error));
     }
   };
-  w.onerror = () => worker === w && restart("the analysis worker stopped");
-  w.onmessageerror = () => worker === w && restart("the analysis worker stopped");
+  w.onerror = stopped;
+  w.onmessageerror = stopped;
   return w;
 }
 
@@ -80,7 +83,7 @@ function analysisWorker(): Worker {
 export function runJob(channels: Float32Array[], stage?: (s: string) => void): Promise<AnalyseResult> {
   const id = next++;
   return new Promise<AnalyseResult>((done, fail) => {
-    const timer = setTimeout(() => restart("the song took too long to analyse"), JOB_TIMEOUT_MS);
+    const timer = setTimeout(() => restart(new Error("the song took too long to analyse")), JOB_TIMEOUT_MS);
     waiting.set(id, { done, fail, stage, timer });
     const job: Job = { id, channels };
     analysisWorker().postMessage(job, channels.map((c) => c.buffer));

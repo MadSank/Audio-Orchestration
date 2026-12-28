@@ -41,6 +41,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(() => localStorage.getItem(ONLINE) !== "false");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [deaf, setDeaf] = useState(false); // the listening model could not be downloaded
   const run = useRef(0); // the folder being worked through (a new pick stops the last one)
   const [tab, setTab] = useState<SideTab>("crate");
   const [lengthTools, setLengthTools] = useState(lengthToolsOn);
@@ -84,7 +85,7 @@ export function App() {
       sinceRefresh = 0;
     };
     setProgress(local.progress());
-    await runQueue({
+    const ready = await runQueue({
       local,
       store: new IdbStore(local.name),
       analyse: (bytes) => analyseFile(bytes),
@@ -101,6 +102,7 @@ export function App() {
       },
     });
     if (run.current !== me) return;
+    setDeaf(!ready);
     await refresh();
     setProgress(null);
   }, []);
@@ -374,6 +376,11 @@ export function App() {
           ) : null}
           <div className="mono" ref={(e) => void (tt.refs.time = e)} />
           <div className="mono status" aria-live="polite">{status}</div>
+          {deaf ? (
+            <div className="mono note" role="status">
+              SAICS COULDN’T DOWNLOAD THE PART THAT LISTENS TO SONGS. GO ONLINE AND LOAD THIS PAGE AGAIN. UNTIL THEN, NEW SONGS PLAY STRAIGHT THROUGH.
+            </div>
+          ) : null}
           <div className="np-words">
             <button className={`word${s.forever ? " on" : ""}`} onClick={() => player.toggleForever()} aria-pressed={s.forever}>
               Forever
