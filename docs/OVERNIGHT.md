@@ -79,6 +79,10 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Website: "opens offline" was only true from the second visit; the first one left an empty page. Now one visit is enough (tried with the server off). Files of older builds are let go.
 - Website: once a folder was open there was no way to choose another. "Another folder" is now in the Keys panel. The browser's own folder window can't be tried automatically, so that last click is untried.
 - Phone in airplane mode (07:58, muted, 0 crashes): opens, plays, skips, lyrics button, back online: all fine. Looked-up lyrics are now saved in one step.
+- **Website, played from start to finish in a published-style copy (08:15 to 08:45, silent, six made-up songs):** reading, jumps, Infinite Ride, Late Night, Liked, Jukebox and its Next/Previous, Speed, Fit to length with the saved WAV (right length, no gaps, no clipping) and End on time all work. Not tried: Artist vs Artist beyond its first page, Tempo arc, two real songs with lyrics.
+- Website: a Next could vanish without a word if the next song took a moment to open: in a tab the browser had slowed down, when a jump was planned meanwhile, or with End on time on. Fixed with a test for each. The phone keeps a Next waiting and never had this.
+- Website: Liked with nothing liked, and Late Night with no slowed versions, play every song (on purpose). The page now says so. The phone does the same without saying it.
+- Privacy page: no longer offers a Google sign-in that isn't there.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -96,7 +100,7 @@ The phone finds portals between songs it read itself, for people without the PC.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
 - Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
-- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 268 website tests (1 skipped) at 07:55, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
+- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 272 website tests (1 skipped) at 08:45, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 - A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
 - Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed at 05:47. Commits after that one are only on the laptop.
 

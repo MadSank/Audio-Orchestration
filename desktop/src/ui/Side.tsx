@@ -4,6 +4,7 @@ import { ARC, JUKEBOX, LIKE, RARE, STATIONS, VERSUS, type Player } from "../audi
 import type { PortalGraph } from "../core/mixWalk";
 import { Keys } from "./Keys";
 import { LENGTH_TOOLS, LengthPanel } from "./Length";
+import { emptyStation } from "./stations";
 import { hiddenSongs } from "../core/hidden";
 import { mostPlayed } from "../core/plays";
 import { displayName, mainVersion, matchesSearch, versionLabel } from "./names";
@@ -167,9 +168,11 @@ function Stations({ player, tracks, graph, experiments }: { player: Player; trac
   const [versus, setVersus] = useState(false);
   if (versus) return <Versus player={player} tracks={tracks} onClose={() => setVersus(false)} />;
   if (planning) return <Plan player={player} tracks={tracks} graph={graph} onClose={() => setPlanning(false)} />;
+  const empty = emptyStation(s.station, tracks, player.liked);
   return (
     <div className="stations">
       <p className="mono">EVERY SONG, ONE LONG WALK THROUGH PORTALS · THE JUKEBOX PLAYS YOUR PINNED SONGS IN THEIR TURN</p>
+      {empty ? <p role="status">{empty}</p> : null}
       {STATIONS.map((name, i) => (i === ARC || i === RARE || i === LIKE) && !experiments ? null : (
         <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => (i === JUKEBOX ? setPlanning(true) : i === VERSUS ? setVersus(true) : i === ARC ? setArc(!arc) : i === LIKE ? player.startLike() : player.startStation(i))}
           disabled={((i === JUKEBOX || i === ARC) && !graph) || (i === LIKE && !(s.bpm > 0))}>
