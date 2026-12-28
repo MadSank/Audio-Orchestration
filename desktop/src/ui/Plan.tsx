@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { JukeboxSlot } from "../core/jukebox";
 import type { PortalGraph } from "../core/mixWalk";
-import { groupTracks, type SongGroup, type Track } from "../audio/library";
+import { groupTracks, type Track } from "../audio/library";
 import type { Player } from "../audio/player";
-import { displayName } from "./names";
-
-const main = (g: SongGroup) => g.versions.find((v) => v.version === "original" && v.id) ?? g.versions.find((v) => v.id) ?? g.versions[0];
-const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+import { canStart, displayName, mainVersion, matchesSearch, unshownPins } from "./names";
 
 /** Planned Jukebox: pin songs to their turn in the queue; the songs between are chosen to flow. */
 export function Plan({ player, tracks, graph, onClose }: { player: Player; tracks: Track[]; graph: PortalGraph | null; onClose: () => void }) {
@@ -47,15 +44,12 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
   const shown = live ? (live.plan?.slots ?? []) : rows;
   const fileOf = (id: string) => byId.get(id)?.file;
   const slotOf = (file: string) => [...pins].find(([, f]) => f === file)?.[0];
+  const byFile = useMemo(() => new Map(tracks.map((t) => [t.file, t])), [tracks]);
+  // Pins the rows can't show (refused, or waiting for Re-plan), so that they can be seen and taken off.
+  const waiting = live || error ? unshownPins(pins, shown, (f) => byFile.get(f)?.id, nowSlot) : [];
+  const unpin = (file: string) => setPins((p) => new Map([...p].filter(([, f]) => f !== file)));
 
-  const found = useMemo(() => {
-    const words = fold(q).split(" ").filter(Boolean);
-    if (!words.length) return [];
-    return groups.filter((g) => {
-      const text = fold([g.name, ...g.versions.flatMap((v) => [v.title, v.version, v.file])].join(" "));
-      return words.every((w) => text.includes(w));
-    }).slice(0, 14);
-  }, [groups, q]);
+  const found = useMemo(() => (q.trim() ? groups.filter((g) => matchesSearch(g, q)).slice(0, 14) : []), [groups, q]);
 
   function move(file: string, by: number) {
     setPins((p) => {
@@ -119,7 +113,7 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a song" aria-label="Find a song to pin" />
           </label>
           {found.map((g) => {
-            const m = main(g);
+            const m = mainVersion(g);
             const gt = graph?.get(m.id);
             return (
               <button key={g.id} className="row plan-found" onClick={() => add(m.file)}>
@@ -137,7 +131,27 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
       ) : (
         <>
           {error ? <p className="plan-error">{error}</p> : null}
-          {!shown.length ? (
+          {waiting.length ? (
+            <ul className="plan-rows">
+              {waiting.map(([slot, file]) => {
+                const t = byFile.get(file);
+                const name = displayName(t ? t.groupName || t.title : file).title;
+                return (
+                  <li key={file} className="plan-row pinned">
+                    <span className="mono plan-slot">{slot}</span>
+                    <span style={{ minWidth: 0 }}>
+                      <div className="row-title">{name}</div>
+                      <div className="row-note">PINNED{live ? " · AFTER RE-PLAN" : ""}</div>
+                    </span>
+                    <span className="plan-moves">
+                      <button className="word" onClick={() => unpin(file)} aria-label={`Unpin ${name}`}>×</button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {!shown.length && !error ? (
             <p className="plan-empty">
               {live ? "Going in blind: each next song is picked as this one plays. Pin songs and Re-plan to plan from here."
                 : pins.size ? "Planning…" : "Pin a song to a slot. The songs between are chosen so each one flows into the next."}
@@ -156,7 +170,7 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
                   <span style={{ minWidth: 0 }}>
                     <div className="row-title">{name}</div>
                     <div className="row-note">
-                      {playing ? "PLAYING · " : ""}{r.pinned ? "PINNED" : "BRIDGE"}{gt ? ` · ${Math.round(gt.bpm)} BPM · ${gt.camelot}` : ""}
+                      {playing ? "PLAYING · " : ""}{!r.pinned ? "BRIDGE" : r.slot <= nowSlot || (file && slotOf(file) != null) ? "PINNED" : "UNPINNED"}{gt ? ` · ${Math.round(gt.bpm)} BPM · ${gt.camelot}` : ""}
                     </div>
                     {r.handoff ? (
                       <div className={`row-note${r.handoff.kind === "portal" ? " portal" : " cut"}`}>
@@ -168,7 +182,7 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
                     <span className="plan-moves">
                       <button className="word" onClick={() => move(file, -1)} aria-label={`${name}: earlier`}>‹</button>
                       <button className="word" onClick={() => move(file, 1)} aria-label={`${name}: later`}>›</button>
-                      <button className="word" onClick={() => setPins((p) => new Map([...p].filter(([, f]) => f !== file)))} aria-label={`Unpin ${name}`}>×</button>
+                      <button className="word" onClick={() => unpin(file)} aria-label={`Unpin ${name}`}>×</button>
                     </span>
                   ) : null}
                 </li>
@@ -178,7 +192,7 @@ export function Plan({ player, tracks, graph, onClose }: { player: Player; track
           {shown.length ? <p className="mono">{portals} PORTAL{portals === 1 ? "" : "S"} · {cuts} CUT{cuts === 1 ? "" : "S"}</p> : null}
           <div className="plan-bar">
             <button className="word" onClick={() => setAdding(true)}>Pin a song</button>
-            <button className="word on" disabled={busy || !!error || !pins.size} onClick={() => void start(false)}>{live ? "Re-plan" : "Start"}</button>
+            <button className="word on" disabled={busy || !canStart({ playing: !!live, error, asked: pins.size })} onClick={() => void start(false)}>{live ? "Re-plan" : "Start"}</button>
           </div>
           <div className="plan-bar">
             <button className="word" onClick={onClose}>Back</button>

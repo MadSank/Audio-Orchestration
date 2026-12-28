@@ -12,10 +12,20 @@ export interface SongEntry {
   bundle?: string; // saics.analysis/9 JSON
   walk?: SongWalk | null;
   skipped?: string; // why it wasn't analysed (too short, couldn't decode)
-  tries?: number; // analyses started for this file (a crash leaves it counted)
+  starts?: number; // analyses started for this file (a crash leaves it counted)
   lyrics?: string | null; // synced LRC; null: looked, found nothing
   roman?: string; // the lyrics in English letters, from Gemini with the visitor's key
   en?: string; // their meaning in English, from Gemini with the visitor's key
+}
+
+/**
+ * Until 28 December 2026 the published site's worker never started, and songs were blamed for it
+ * ("tries", then "couldn't analyse"). Those marks don't count: the songs are read again.
+ */
+export function unblamed(e: SongEntry & { tries?: number }): SongEntry {
+  const { tries: _, ...rest } = e;
+  if (rest.skipped === "couldn't analyse") delete rest.skipped;
+  return rest;
 }
 
 export interface SongStore {

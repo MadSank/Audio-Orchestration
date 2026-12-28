@@ -108,7 +108,7 @@ describe("ForeverWalk", () => {
     expect(taken.some((j) => j.why === "avoid the ending")).toBe(false);
   });
 
-  // Owner, 2026-12-20 (engine/tests/test_forever_runs.py checks the same on the Python side).
+  // Owner, 2026-12-20 and 2026-12-25 (engine/tests/test_forever_runs.py checks the same on the Python side).
   const bars = Array.from({ length: 65 }, (_, i) => i * 4);
   const secs8: Section[] = [0, 1, 0, 1, 2, 0, 1, 3].map((group, k) => ({ startBar: k * 8, endBar: k * 8 + 8, group }));
   const inForever = (js: Jump[], seed: number) => Object.assign(new ForeverWalk(bars, secs8, js, 56, true, seed), { forever: true });
@@ -131,27 +131,17 @@ describe("ForeverWalk", () => {
     return out;
   }
 
-  it("gives all the jumps back when they run out, in Forever", () => {
+  it("gives used jumps back only when the song has finished, in Forever", () => {
+    const three = [jump(52, 20, 0.9, "a"), jump(30, 10, 0.9, "b"), jump(44, 28, 0.9, "c")];
     for (let seed = 0; seed < 10; seed++) {
-      const got = runs(inForever([jump(52, 20, 0.9, "long")], seed), 1, 600);
-      expect(got.length).toBe(1); // one good jump: the song loops on
-      expect(got[0].length).toBeGreaterThan(2);
+      expect(runs(inForever([jump(52, 20, 0.9, "long")], seed), 4).slice(0, 4).map((r) => r.length)).toEqual([1, 1, 1, 1]);
+      const got = runs(inForever(three, seed), 4);
+      expect(got.length).toBe(5);
+      for (const r of got.slice(0, 4)) {
+        expect(r.length).toBeGreaterThan(0);
+        expect(r.length).toBeLessThanOrEqual(3);
+      }
     }
-    expect(runs(inForever([jump(52, 46, 0.9, "short")], 0), 4).slice(0, 4).map((r) => r.length)).toEqual([1, 1, 1, 1]);
-  });
-
-  it("lets a looping song end now and then", () => {
-    const lasted: number[] = [];
-    for (let seed = 0; seed < 40; seed++) {
-      const got = runs(inForever([jump(52, 20, 0.9, "long")], seed), 3);
-      expect(got.length).toBe(4); // it ended, and again
-      for (const r of got.slice(0, 3)) expect(r.length).toBeGreaterThan(1);
-      lasted.push(got[0][got[0].length - 1]);
-    }
-    lasted.sort((a, b) => a - b);
-    expect(lasted[0]).toBeGreaterThan(300);
-    expect(lasted[20]).toBeGreaterThan(600);
-    expect(lasted[20]).toBeLessThan(1500);
   });
 
   it("lets a song marked not loopable reach its end in Forever too", () => {

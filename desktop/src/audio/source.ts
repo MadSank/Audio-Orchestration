@@ -15,6 +15,8 @@ export interface Source {
   url(path: string): Promise<string | null>;
 }
 
+/** A name with one dot in front is hidden (".trashed-…", "._" twins, .saics); "...Baby One More Time" is a song. */
+const hidden = (name: string) => /^\.(?!\.)/.test(name);
 const AUDIO = /\.(mp3|m4a|flac|wav|ogg|opus|aac|mpeg)$/i;
 
 export class FolderSource implements Source {
@@ -59,7 +61,7 @@ export class FolderSource implements Source {
     const out: string[] = [];
     const walk = async (dir: FileSystemDirectoryHandle, prefix: string) => {
       for await (const [name, h] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
-        if (name.startsWith(".") || name === "_set_aside") continue;
+        if (hidden(name) || name === "_set_aside") continue;
         if (h.kind !== "directory") {
           if (AUDIO.test(name)) out.push(prefix + name);
           continue;
@@ -95,7 +97,7 @@ export class FilesSource implements Source {
       if (parts.length > 1) root ||= parts[0];
       const path = parts.length > 1 ? parts.slice(1).join("/") : rel;
       if (path.startsWith(".saics/")) this.meta.set(path, f); // a folder the PC analysed
-      else if (!path.split("/").some((p) => p.startsWith(".") || p === "_set_aside")) this.byPath.set(path, f);
+      else if (!path.split("/").some((p) => hidden(p) || p === "_set_aside")) this.byPath.set(path, f);
     }
     this.name = root || "music";
   }

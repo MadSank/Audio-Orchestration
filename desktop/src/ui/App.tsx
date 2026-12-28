@@ -1,3 +1,4 @@
+import { arcTime } from "../core/arc";
 import { songKey } from "../core/hidden";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { analyseFile } from "../analysis/client";
@@ -14,6 +15,7 @@ import { Player, type PlayerEvent } from "../audio/player";
 import { canRead, DevSource, FilesSource, FolderSource, pickFolder, rememberedFolder, rememberFolder, type Source } from "../audio/source";
 import { displayName, speedLabel, versionLabel } from "./names";
 import { bodyOpacity, copyOpacity, Grip, incomingStyle, landed, lensOpacity, obiShift, outgoingStyle, useCrossing, type Crossing } from "./Portal";
+import { changeFolder } from "./folder";
 import { forgetLyrics, Lyrics } from "./Lyrics";
 import { modeLabel, nextMode, type LyricKind, type LyricMode } from "../core/lrc";
 
@@ -40,6 +42,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(() => localStorage.getItem(ONLINE) !== "false");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [deaf, setDeaf] = useState(false); // the listening model could not be downloaded
   const run = useRef(0); // the folder being worked through (a new pick stops the last one)
   const [tab, setTab] = useState<SideTab>("crate");
   const [lengthTools, setLengthTools] = useState(lengthToolsOn);
@@ -83,19 +86,24 @@ export function App() {
       sinceRefresh = 0;
     };
     setProgress(local.progress());
-    await runQueue({
+    const ready = await runQueue({
       local,
       store: new IdbStore(local.name),
       analyse: (bytes) => analyseFile(bytes),
       online: lookUp ? (file, s) => lookLyrics(file, s, (url, headers) => fetch(url, { headers })) : null,
       first: () => player.currentFile,
       stopped: () => run.current !== me,
-      onSong: () => {
+      onSong: (e) => {
         setProgress(local.progress());
+        if (e.lyrics) {
+          forgetLyrics(e.id); // it may be the one playing, looked at before its lyrics were found
+          setLyricsVersion((v) => v + 1);
+        }
         if (++sinceRefresh >= 12) void refresh(); // new portals between songs
       },
     });
     if (run.current !== me) return;
+    setDeaf(!ready);
     await refresh();
     setProgress(null);
   }, []);
@@ -321,7 +329,7 @@ export function App() {
       : s.upNext ? `Up next: ${displayName(s.upNext).title}${s.upNextMore ? ` (and ${s.upNextMore} more)` : ""}`
       : s.jukebox ? `Jukebox · slot ${s.jukebox.slot} · ${s.forever ? "Forever" : `play ${Math.min(s.jukebox.done + 1, s.jukebox.completions)} of ${s.jukebox.completions}`}`
       : s.like ? `More like ${displayName(s.like).title}`
-      : s.arc ? `Tempo arc · ${s.arc.bpm} BPM · ${Math.floor(s.arc.played / 60)} of ${s.arc.minutes} min`
+      : s.arc ? `Tempo arc · ${s.arc.bpm} BPM · ${arcTime(s.arc.played, s.arc.minutes)}`
       : s.versus ? `${s.versus.a} vs ${s.versus.b}${s.forever ? ` · Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}` : ""}`
       : s.forever ? `Forever · ${s.jumps} ${s.jumps === 1 ? "jump" : "jumps"}`
       : s.station ?? "");
@@ -360,7 +368,7 @@ export function App() {
         </button>
         <div className="np-text" style={{ opacity: crossing ? bodyOpacity(p) : 1 }}>
           <h1 className="np-title">{name.title}</h1>
-          <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : "", t && s.speed.rate !== 1 ? speedLabel(s.speed) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
+          <div className="np-sub">{[name.artist, t ? versionLabel(t.version) : "", t && s.speed.name !== "Normal" ? speedLabel(s.speed) : ""].filter(Boolean).join(" · ") || "Pick a song or a station"}</div>
           {lyricMode !== "off" && !crossing ? (
             <Lyrics trackId={t?.id || null} position={() => player.position()} source={lib.source} mode={lyricMode} onKinds={setLyricKinds} version={lyricsVersion} />
           ) : null}
@@ -369,12 +377,17 @@ export function App() {
           ) : null}
           <div className="mono" ref={(e) => void (tt.refs.time = e)} />
           <div className="mono status" aria-live="polite">{status}</div>
+          {deaf ? (
+            <div className="mono note" role="status">
+              SAICS COULDN’T DOWNLOAD THE PART THAT LISTENS TO SONGS. GO ONLINE AND LOAD THIS PAGE AGAIN. UNTIL THEN, NEW SONGS PLAY STRAIGHT THROUGH.
+            </div>
+          ) : null}
           <div className="np-words">
             <button className={`word${s.forever ? " on" : ""}`} onClick={() => player.toggleForever()} aria-pressed={s.forever}>
               Forever
             </button>
-            <button className={`word${s.speed.rate !== 1 ? " on" : ""}`} onClick={() => player.cycleSpeed()} aria-pressed={s.speed.rate !== 1}
-              title="Speed: Normal, Slowed ×0.8, Sped up ×1.25, Nightcore ×1.3, made from the song itself (V)">
+            <button className={`word${s.speed.name !== "Normal" ? " on" : ""}`} onClick={() => player.cycleSpeed()} aria-pressed={s.speed.name !== "Normal"}
+              title="Speed: Normal, Slowed, Sped up, Nightcore, made from the song itself and fitted to its tempo (V)">
               {speedLabel(s.speed)}
             </button>
             {lengthTools && t ? (
@@ -426,7 +439,8 @@ export function App() {
         ) : null}
       </main>
       <Side player={player} tracks={lib.tracks} graph={lib.graph} current={t} tab={tab} onTab={(x) => (x !== "lyrics" && setAsking(null), setTab(x))}
-        lengthTools={lengthTools} onLengthTools={setLengthTools}
+        lengthTools={lengthTools} onLengthTools={setLengthTools} folder={lib.source.name}
+        onFolder={() => changeFolder({ canPick: canPickFolders, pick: pickFolder, remember: rememberFolder, reload: () => location.reload() })}
         lyrics={
           <GeminiPanel
             asking={asking?.title ?? null}

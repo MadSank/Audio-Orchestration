@@ -4,9 +4,10 @@ import { ARC, JUKEBOX, LIKE, RARE, STATIONS, VERSUS, type Player } from "../audi
 import type { PortalGraph } from "../core/mixWalk";
 import { Keys } from "./Keys";
 import { LENGTH_TOOLS, LengthPanel } from "./Length";
+import { emptyStation } from "./stations";
 import { hiddenSongs } from "../core/hidden";
 import { mostPlayed } from "../core/plays";
-import { displayName, versionLabel } from "./names";
+import { displayName, mainVersion, matchesSearch, versionLabel } from "./names";
 import { Plan } from "./Plan";
 import { Versus } from "./Versus";
 
@@ -18,9 +19,10 @@ const ONLINE = "saics.online"; // look up lyrics (titles and artists only); on u
  * The side panel: the Crate (every song, searchable), the Stations, Lyrics (the visitor's Gemini key),
  * Length (Fit to length and End on time, when switched on), and the keys with the two settings.
  */
-export function Side({ player, tracks, graph, current, tab, onTab, lyrics, lengthTools, onLengthTools }: {
+export function Side({ player, tracks, graph, current, tab, onTab, lyrics, lengthTools, onLengthTools, folder, onFolder }: {
   player: Player; tracks: Track[]; graph: PortalGraph | null; current: Track | null;
   tab: SideTab; onTab: (t: SideTab) => void; lyrics: ReactNode; lengthTools: boolean; onLengthTools: (on: boolean) => void;
+  folder: string; onFolder: () => Promise<string | null>;
 }) {
   const tabs: SideTab[] = ["crate", "stations", "lyrics", ...(lengthTools ? (["length"] as SideTab[]) : []), "keys"];
   const shown = tabs.includes(tab) ? tab : "crate";
@@ -38,17 +40,25 @@ export function Side({ player, tracks, graph, current, tab, onTab, lyrics, lengt
         {shown === "stations" ? <Stations player={player} tracks={tracks} graph={graph} experiments={lengthTools} /> : null}
         {shown === "lyrics" ? <div className="side-tool">{lyrics}</div> : null}
         {shown === "length" ? <div className="side-tool"><LengthPanel player={player} /></div> : null}
-        {shown === "keys" ? <Settings lengthTools={lengthTools} onLengthTools={onLengthTools} /> : null}
+        {shown === "keys" ? <Settings lengthTools={lengthTools} onLengthTools={onLengthTools} folder={folder} onFolder={onFolder} /> : null}
       </div>
     </aside>
   );
 }
 
-function Settings({ lengthTools, onLengthTools }: { lengthTools: boolean; onLengthTools: (on: boolean) => void }) {
+function Settings({ lengthTools, onLengthTools, folder, onFolder }: {
+  lengthTools: boolean; onLengthTools: (on: boolean) => void; folder: string; onFolder: () => Promise<string | null>;
+}) {
+  const [note, setNote] = useState<string | null>(null);
   const [online, setOnline] = useState(() => localStorage.getItem(ONLINE) !== "false");
   return (
     <div className="side-tool">
       <Keys experiments={lengthTools} />
+      <div className="folder">
+        <p>Your music folder is {folder}. Another one stops the song playing.</p>
+        <button className="word" onClick={() => void onFolder().then(setNote)}>Another folder</button>
+        <p role="status">{note}</p>
+      </div>
       <label className="online-choice">
         <input
           type="checkbox"
@@ -80,11 +90,7 @@ function Crate({ player, tracks, current, experiments }: { player: Player; track
   const [recent, setRecent] = useState<"just" | "most" | "hidden" | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const groups = useMemo(() => groupTracks(tracks), [tracks]);
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return groups;
-    return groups.filter((g) => g.name.toLowerCase().includes(needle) || g.versions.some((v) => v.title.toLowerCase().includes(needle)));
-  }, [groups, q]);
+  const shown = useMemo(() => groups.filter((g) => matchesSearch(g, q)), [groups, q]);
   return (
     <>
       <p className="mono">{groups.length} SONGS · {tracks.length} VERSIONS</p>
@@ -118,7 +124,7 @@ function Crate({ player, tracks, current, experiments }: { player: Player; track
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search songs" aria-label="Search songs" />
       </label>
       {shown.map((g) => {
-        const main = g.versions.find((v) => v.version === "original") ?? g.versions[0];
+        const main = mainVersion(g);
         const analysed = g.versions.some((v) => v.id);
         const playingHere = g.versions.some((v) => v === current);
         const n = g.versions.length;
@@ -159,12 +165,15 @@ function Stations({ player, tracks, graph, experiments }: { player: Player; trac
   const s = player.state();
   const [planning, setPlanning] = useState(false);
   const [arc, setArc] = useState(false);
+  const [few, setFew] = useState(false); // too few songs for an arc
   const [versus, setVersus] = useState(false);
   if (versus) return <Versus player={player} tracks={tracks} onClose={() => setVersus(false)} />;
   if (planning) return <Plan player={player} tracks={tracks} graph={graph} onClose={() => setPlanning(false)} />;
+  const empty = emptyStation(s.station, tracks, player.liked);
   return (
     <div className="stations">
       <p className="mono">EVERY SONG, ONE LONG WALK THROUGH PORTALS · THE JUKEBOX PLAYS YOUR PINNED SONGS IN THEIR TURN</p>
+      {empty ? <p role="status">{empty}</p> : null}
       {STATIONS.map((name, i) => (i === ARC || i === RARE || i === LIKE) && !experiments ? null : (
         <button key={name} className={`word${s.station === name ? " on" : ""}`} onClick={() => (i === JUKEBOX ? setPlanning(true) : i === VERSUS ? setVersus(true) : i === ARC ? setArc(!arc) : i === LIKE ? player.startLike() : player.startStation(i))}
           disabled={((i === JUKEBOX || i === ARC) && !graph) || (i === LIKE && !(s.bpm > 0))}>
@@ -175,10 +184,11 @@ function Stations({ player, tracks, graph, experiments }: { player: Player; trac
         <p className="arc-lengths">
           <span>New, Tempo arc: calm, then lively, then calm again, over</span>
           {[30, 60, 90].map((m) => (
-            <button key={m} className="word" onClick={() => { if (player.startArc(m)) setArc(false); }}>{m} min</button>
+            <button key={m} className="word" onClick={() => (player.startArc(m) ? setArc(false) : setFew(true))}>{m} min</button>
           ))}
         </p>
       ) : null}
+      {arc && experiments && few ? <p role="status">It needs at least four analysed songs.</p> : null}
     </div>
   );
 }

@@ -7,8 +7,9 @@ import type { Player } from "./player";
  */
 const WINDOW_MS = 700;
 
-/** Is this key press meant for a text box or the record, not for the app? */
+/** Is this key press meant for a text box, the record or the browser (Ctrl+F), not for the app? */
 const elsewhere = (e: KeyboardEvent) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return true;
   const el = e.target as HTMLElement;
   return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.getAttribute?.("role") === "slider");
 };
@@ -16,7 +17,7 @@ const elsewhere = (e: KeyboardEvent) => {
 /** R: the road, or the record alone. Ctrl+R stays the browser's. */
 export function bindRoadKey(toggle: () => void): () => void {
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "r" && !e.ctrlKey && !e.metaKey && !e.altKey && !elsewhere(e)) toggle();
+    if (e.key.toLowerCase() === "r" && !e.repeat && !elsewhere(e)) toggle();
   };
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);
@@ -46,7 +47,10 @@ export function bindKeys(player: Player, experiments: () => boolean = () => fals
 
   const onKey = (e: KeyboardEvent) => {
     if (elsewhere(e)) return;
-    if (e.code === "Space" || e.key === "k") {
+    const key = e.key.toLowerCase(); // Caps Lock
+    if (e.repeat) { // held down: once is enough, and Space mustn't scroll
+      if (e.code === "Space") e.preventDefault();
+    } else if (e.code === "Space" || key === "k") {
       e.preventDefault();
       void player.togglePlay();
     } else if (e.key === "ArrowRight") {
@@ -56,11 +60,11 @@ export function bindKeys(player: Player, experiments: () => boolean = () => fals
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
       press("previous");
-    } else if (e.key === "f") player.toggleForever();
-    else if (e.key === "s") player.toggleShuffle();
-    else if (e.key === "v") player.cycleSpeed();
-    else if (e.key === "x" && experiments()) player.toggleNotAgain(player.currentTrack); // Not again (experiment)
-    else if (e.key === "l" && experiments()) player.startLike(); // More like this, from the song playing (experiment)
+    } else if (key === "f") player.toggleForever();
+    else if (key === "s") player.toggleShuffle();
+    else if (key === "v") player.cycleSpeed();
+    else if (key === "x" && experiments()) player.toggleNotAgain(player.currentTrack); // Not again (experiment)
+    else if (key === "l" && experiments()) player.startLike(); // More like this, from the song playing (experiment)
   };
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);

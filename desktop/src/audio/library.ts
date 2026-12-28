@@ -101,7 +101,9 @@ export async function loadLibrary(source: Source): Promise<Library> {
   // The owner's group fixes (groups_overrides.csv), the same rows the phone replays.
   for (const line of ((await source.text(".saics/groups_overrides.csv")) ?? "").split(/\r?\n/)) {
     if (!line.trim() || line.startsWith("#")) continue;
-    const [action, file, value] = parseCsvLine(line);
+    const cells = parseCsvLine(line);
+    const action = cells[0].toLowerCase();
+    const [file, value] = cells.slice(1).map((c) => c.replace(/\\/g, "/")); // both are files in these two
     if (action === "split") tracks = tracks.map((t) => (t.file === file ? { ...t, group: `split:${file}`, groupName: t.title } : t));
     if (action === "merge") {
       const target = tracks.find((t) => t.file === value);

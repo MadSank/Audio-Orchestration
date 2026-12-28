@@ -41,15 +41,15 @@ addEventListener("pointermove", (e) => {
   const d = Math.atan2(Math.sin(a - held.a), Math.cos(a - held.a)), now = performance.now(), dt = Math.max(4, now - held.t) / 1000;
   held.v = mix(held.v, clamp(-d / dt / W, -9, 9), 0.5); held.a = a; held.t = now; idle += d; player.hand(held.v);
 });
-const drop = () => { if (held) { held = null; player.hand(null); document.body.classList.remove("held"); } }; addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+const drop = () => { if (held) { held = null; player.wake(); player.hand(null); document.body.classList.remove("held"); } }; addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
 
 // ── the helmet's three buttons ───────────────────────────────────────
 const say = (t) => { const s = document.createElement("span"); s.textContent = t; $("#did").replaceChildren(s); clearTimeout(say.t); say.t = setTimeout(() => $("#did").replaceChildren(), 3500); };
 const start = async (bar) => { if (player.playing) return false; await player.toggle(true); if (player.bar < bar) player.seek(bar); return true; };
-const SPEEDS = [[1, "Normal speed"], [1.18, "Faster"], [0.84, "Slower"]]; let pace = 0, shuffled = false, presses = 0, timer = 0, which = "";
+const SPEEDS = [[1, "Normal"], [0.8, "Slowed"], [1.25, "Sped up"], [1.3, "Nightcore"]]; let pace = 0, shuffled = false, presses = 0, timer = 0, which = "";
 const DO = {
   play: [() => { player.toggle(); say(player.playing ? "Riding" : "Paused"); }, () => { player.vinyl(!player.isVinyl); say(player.isVinyl ? "Vinyl on" : "Vinyl off"); }, () => say("Next station")],
-  next: [() => say(player.cross() ? "Into the next song" : "Still pressing the next song"), () => { const o = 1 - player.song; if (player.songs[o]) { player.seek(8, o); goal = o; flash = 1; say("A new song, now"); } else say("Still pressing the next song"); }, () => { pace = (pace + 1) % 3; player.setSpeed(SPEEDS[pace][0]); say(SPEEDS[pace][1]); }],
+  next: [() => say(player.cross() ? "Into the next song" : "Still pressing the next song"), () => { const o = 1 - player.song; if (player.songs[o]) { player.seek(8, o); goal = o; flash = 1; say("A new song, now"); } else say("Still pressing the next song"); }, () => { pace = (pace + 1) % SPEEDS.length; player.setSpeed(SPEEDS[pace][0]); say(SPEEDS[pace][1]); }],
   prev: [() => { player.seek(0); say("From the top"); }, () => { player.forever = !player.forever; say(player.forever ? "Forever on" : "Forever off"); }, () => { shuffled = !shuffled; say(shuffled ? "Shuffle on" : "Shuffle off"); }],
 };
 async function press(key) {

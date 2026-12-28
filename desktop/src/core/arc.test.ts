@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { arcBpm, arcPool } from "./arc";
+import { arcBpm, arcPool, arcTime } from "./arc";
 
 test("arcBpm: calm at the start, the peak in the middle stretch, calm again at the end", () => {
   const at = (f: number) => arcBpm(f * 3600, 3600, 80, 140);
@@ -49,4 +49,11 @@ test("a cut keeps to the pool as it is now, not as it was when the song began", 
     w.pool = new Set(["a", other]); // the arc moved on: the old fallback is out
     expect(w.newSong(4)?.to, `seed ${seed}`).toBe(other);
   }
+});
+
+test("arcTime: the minutes so far, and never more than the length", () => {
+  expect(arcTime(0, 30)).toBe("0 of 30 min");
+  expect(arcTime(29 * 60 + 59, 30)).toBe("29 of 30 min");
+  expect(arcTime(30 * 60, 30)).toBe("30 min done, still calm"); // it goes on at its calm end
+  expect(arcTime(47 * 60, 30)).toBe("30 min done, still calm");
 });

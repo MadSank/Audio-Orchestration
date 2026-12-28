@@ -331,6 +331,16 @@ describe("JukeboxWalk", () => {
     expect(trackAt(w.plan!, 3)).toBe("B");
   });
 
+  it("replaces it too when a pinned song has been hidden meanwhile", () => {
+    const g = use(ladder("AXYZB"));
+    const w = walk(g, plan(g, { 1: "A", 4: "B" }));
+    go(w, "A");
+    const planned = w.target()[0];
+    w.pool = new Set(["A", "X", "Y", "Z"]);
+    w.markBad(planned);
+    expect([planned, "B"]).not.toContain(w.target()[0]);
+  });
+
   it("ignores the song still playing when it starts", () => {
     const g = use(graph(track("S"), track("A"), track("X"), track("B")));
     const p = plan(g, { 1: "A", 3: "B" });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { heardBySaics, lineAt, lyricFile, modeLabel, nextMode, parseLrc, type LyricKind } from "./lrc";
+import { heardNote, lineAt, lyricFile, modeLabel, nextMode, parseLrc, type LyricKind } from "./lrc";
 
 test("offset and multiple stamps", () => {
   expect(parseLrc("[offset:+500]\n[00:10.00][00:20.50]Hello")).toEqual([
@@ -68,7 +68,8 @@ test("word-by-word stamps (<mm:ss.xx>) are dropped, the line is kept", () => {
 
 test("lyrics the PC wrote down by ear say so, and the mark is not a line", () => {
   const text = "[by:heard by SAICS]\n[00:01.00]a\n";
-  expect(heardBySaics(text)).toBe(true);
+  expect(heardNote(text)).toBe("heard by SAICS");
+  expect(heardNote("[by:partly heard by SAICS]\n[00:01.00]a\n")).toBe("partly heard by SAICS");
   expect(parseLrc(text)).toEqual([{ t: 1, line: "a" }]);
-  expect(heardBySaics("[by:someone]\n[00:01.00]a\n")).toBe(false);
+  expect(heardNote("[by:someone]\n[00:01.00]a\n")).toBe("");
 });

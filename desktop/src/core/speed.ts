@@ -1,15 +1,33 @@
 /**
  * Speed: plain varispeed made live from the song playing (pitch moves with speed, like a record),
- * at the factors the PC's versions use (engine/saics/versions.py). A part of a song plays from
+ * at the factors the PC's versions use (engine/saics/versions.py), each song from its own tempo as
+ * on the phone (Speed.kt; app/tools/speeds.test.mjs keeps the two the same). A part of a song plays from
  * `offset` song seconds at context time `at`, `rate` song seconds per second.
  */
 
 export const SPEEDS = [
-  { name: "Normal", rate: 1 },
-  { name: "Slowed", rate: 0.8 },
-  { name: "Sped up", rate: 1.25 },
-  { name: "Nightcore", rate: 1.3 },
+  { name: "Normal", rate: 1, low: 1, high: 1 },
+  { name: "Slowed", rate: 0.8, low: 0.7, high: 0.9 },
+  { name: "Sped up", rate: 1.25, low: 1.1, high: 1.4 },
+  { name: "Nightcore", rate: 1.3, low: 1.15, high: 1.45 },
 ] as const;
+
+/** The tempo the factors above are right for; other songs aim at the same tempo instead. */
+const REF_BPM = 108;
+
+/**
+ * The rate for speed `i` on a song at `bpm`: a fast song is slowed more and sped up less, within the
+ * speed's limits. No tempo: the plain factor. A file already slowed (`version`) isn't slowed again,
+ * nor a fast one sped up.
+ */
+export function rateFor(i: number, bpm: number | undefined, version: string): number {
+  const c = SPEEDS[i];
+  const has = version.toLowerCase().split("+").map((x) => x.trim());
+  if (c.rate < 1 && has.includes("slowed")) return 1;
+  if (c.rate > 1 && (has.includes("sped up") || has.includes("nightcore"))) return 1;
+  if (!bpm || !(bpm > 0) || c.rate === 1) return c.rate;
+  return Math.round(Math.min(c.high, Math.max(c.low, (c.rate * REF_BPM) / bpm)) * 100) / 100;
+}
 
 export interface Part {
   at: number;

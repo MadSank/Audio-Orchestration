@@ -47,8 +47,9 @@ export function lineAt(lines: LrcLine[], seconds: number): number {
 }
 
 /** The PC wrote these down by listening (`saics lyrics --listen`), so there can be mistakes: the
- *  lyrics say so. The same first line as the engine's `lyrics_by_ear.BY_EAR`. */
-export const heardBySaics = (text: string): boolean => text.startsWith("[by:heard by SAICS]");
+ *  lyrics say so; partly, when people's words had a verse in another language added. The same
+ *  first lines as the engine's `lyrics_by_ear` (BY_EAR, PARTLY). */
+export const heardNote = (text: string): string => /^\[by:((?:partly )?heard by SAICS)\]/.exec(text)?.[1] ?? "";
 
 /** The three forms a song's lyrics can come in: as sung, in Latin letters, in English. */
 export type LyricKind = "orig" | "roman" | "en";

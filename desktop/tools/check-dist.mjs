@@ -10,6 +10,8 @@ const forbidden = [
   ["the dev music setting", /SAICS_MUSIC/],
   ["a Windows home path", /[A-Za-z]:[\\/]+Users[\\/]/i],
   ["an email address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/],
+  // It worked on the dev server and pointed outside the app once published (8 to 28 December 2026).
+  ["an address made of the origin and \"./\"", /location\.origin\s*\+\s*["'`]\.\//],
   ["a Gemini key", /AIza[0-9A-Za-z_-]{30,}/],
 ];
 // Words that must never ship but can't be written here (a name, a user name): a comma-separated

@@ -8,10 +8,11 @@ import { Rng } from "../core/rng";
 import { LIMIT_RANGE, limitCurve } from "./limiter";
 import { EndOnTime, endPlan } from "../core/endOnTime";
 import type { LengthPlan } from "../core/fit";
-import { ctxAt, nextSpeed, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
-import { perSide, sides, versusBlocked, versusQueue } from "../core/versus";
+import { ctxAt, nextSpeed, rateFor, SPEEDS, songAt, songSecondsFor, startOffset, wallMsLeft } from "../core/speed";
+import { norm, perSide, sides, suggestions, versusBlocked, versusQueue } from "../core/versus";
 import { arcBpm, arcPool } from "../core/arc";
 import { notAgain, readHidden, saveHidden, songKey } from "../core/hidden";
+import { Trail } from "../core/trail";
 import { heard, readHeard, type Heard } from "../core/history";
 import { insertNext } from "../core/upNext";
 import { likeThis } from "../core/likeThis";
@@ -113,6 +114,7 @@ export class Player {
   private songStartMs = 0;
   private plans: Plans | null = null;
   private mixOn = false;
+  private trail = new Trail<Track>((t) => songKey(t));
   private entered = false;
   private stationIndex = -1;
   private queue: Track[] = [];
@@ -128,6 +130,9 @@ export class Player {
   private bad = new Map<string, number>(); // file -> until (ms)
   private jumps = 0;
   private loading = false;
+  private asked = 0; // the latest song asked for: an earlier one that opens later is dropped
+  private coming = 0; // songs being opened to follow this one
+  private stuck = { tries: 0, at: 0 }; // the song is over and nothing followed: when to look again
   private timer = 0;
   // Saved for the stations; the Jukebox keeps its own, off at the start of every ride.
   private foreverSetting = new ForeverSetting(localStorage.getItem("saics.forever") !== "false");
@@ -146,8 +151,9 @@ export class Player {
   /** Artist vs Artist: the two names, and each song's side (by file), from the library as it is now. */
   private versus: { a: string; b: string; side: Map<string, "a" | "b"> } | null = null;
   private wantSpeed: number | null = null;
-  private get rate(): number {
-    return SPEEDS[this.speedIndex].rate;
+  /** How fast `L` plays at speed `i`: each song has its own, from its tempo. */
+  private rateOf(L: Loaded | undefined, i = this.speedIndex): number {
+    return L ? rateFor(i, L.bundle?.bpm, L.track.version) : SPEEDS[i].rate;
   }
   private playCounts: Record<string, number> = readPlays();
   private counter = new PlayCounter();
@@ -301,7 +307,9 @@ export class Player {
    */
   startVersus(a: string, b: string): boolean {
     if (!this.lib || !sides(this.lib.tracks, a, b)) return false;
-    this.versus = { a: a.trim(), b: b.trim(), side: new Map() };
+    const names = suggestions(this.lib.tracks); // spelled as the songs spell them, not as typed
+    const named = (x: string) => names.find((n) => norm(n.name) === norm(x))?.name ?? x.trim();
+    this.versus = { a: named(a), b: named(b), side: new Map() };
     this.versusSides();
     this.startStation(VERSUS);
     return true;
@@ -353,7 +361,7 @@ export class Player {
       endsAt: this.endsAt,
       shuffle: this.shuffle,
       versus: this.inVersus && this.versus ? { a: this.versus.a, b: this.versus.b } : null,
-      speed: SPEEDS[this.wantSpeed ?? this.speedIndex],
+      speed: { name: SPEEDS[this.wantSpeed ?? this.speedIndex].name, rate: this.rateOf(this.live?.loaded, this.wantSpeed ?? this.speedIndex) },
       arc: this.inArc && this.arc ? { bpm: Math.round(this.arcTarget()), minutes: this.arc.minutes, played: this.arc.played } : null,
       upNext: this.upNext?.picks[0]?.title ?? null,
       like: this.stationIndex === LIKE && this.like && !this.jukeOn ? this.like.title : null,
@@ -460,13 +468,13 @@ export class Player {
   private source(L: Loaded, when: number, offset: number, fade: number): { src: AudioBufferSourceNode; gain: GainNode } {
     const src = this.ctx.createBufferSource();
     src.buffer = L.buffer;
-    src.playbackRate.value = this.rate;
+    src.playbackRate.value = this.rateOf(L);
     const gain = this.ctx.createGain();
     src.connect(gain).connect(this.master);
     const start = Math.max(this.ctx.currentTime, when - fade / 2);
     gain.gain.setValueAtTime(fade ? 0 : L.gain, start);
     if (fade) gain.gain.linearRampToValueAtTime(L.gain, when + fade / 2);
-    src.start(start, startOffset(offset, when, start, this.rate));
+    src.start(start, startOffset(offset, when, start, this.rateOf(L)));
     return { src, gain };
   }
 
@@ -482,7 +490,7 @@ export class Player {
       old.src.stop(when + fade / 2 + 0.05);
     }
     const { src, gain } = this.source(L, when, offset, fade);
-    const seg: Seg = { loaded: L, src, gain, at: when, offset, rate: this.rate, ...info };
+    const seg: Seg = { loaded: L, src, gain, at: when, offset, rate: this.rateOf(L), ...info };
     if (!old) {
       this.live = seg;
       this.songStarted(null, seg);
@@ -535,7 +543,7 @@ export class Player {
       this.songStarted(prev, this.live);
     }
     if (this.wantSpeed != null && !this.pending) this.applySpeed();
-    else if (!this.pending && this.live.rate !== this.rate) this.matchRate(); // a speed seam was cancelled (Shuffle, End on time…)
+    else if (!this.pending && this.live.rate !== this.rateOf(this.live.loaded)) this.matchRate(); // a speed seam was cancelled (Shuffle, End on time…)
     const L = this.live.loaded;
     if (this.stopping) {
       if (this.stopping !== this.live) this.letGoOfEnding(); // a seek, Previous or another song: not this ending
@@ -551,12 +559,22 @@ export class Player {
       if (!this.pending && this.position() > L.buffer.duration - 1.5) this.songEnd();
       return;
     }
+    if (this.overdue(L)) return void this.decide(L.barT.length - 1);
     const bar = barAt(L.barT, this.position());
     if (bar !== this.lastBar) {
       this.lastBar = bar;
       if (!this.pending) this.decide(bar + 1);
       this.emit();
     }
+  }
+
+  /** The song has ended and the one to follow couldn't be opened: choose again, less and less often. */
+  private overdue(L: Loaded): boolean {
+    if (this.pending || this.coming || this.loading || this.stopping || this.position() < L.buffer.duration + 0.3) return false;
+    const now = this.ctx.currentTime;
+    if (now < this.stuck.at) return false;
+    this.stuck = { tries: this.stuck.tries + 1, at: now + Math.min(30, 0.5 * 2 ** this.stuck.tries) };
+    return true;
   }
 
   private decide(boundary: number): void {
@@ -610,13 +628,13 @@ export class Player {
     const n = L.barT.length - 1;
     if (boundary < 1 || boundary >= n) return null;
     const lead = L.barT[boundary] - pos;
-    const remaining = songSecondsFor(seconds, this.rate) - lead;
+    const remaining = songSecondsFor(seconds, this.rateOf(L)) - lead;
     const plan = endPlan(L.barT, L.bundle.jumps, remaining, boundary);
     if (!plan) return null;
     if (this.pending) this.cancelPending(); // a Forever jump already scheduled for that downbeat
     this.lastBar = boundary - 1;
     this.ending = new EndOnTime(plan, n, boundary);
-    this.endsAt = Date.now() + ((lead + plan.seconds) / this.rate) * 1000;
+    this.endsAt = Date.now() + ((lead + plan.seconds) / this.rateOf(L)) * 1000;
     this.decide(boundary);
     this.emit();
     return plan;
@@ -671,7 +689,7 @@ export class Player {
   }
 
   private preloadNext(): void {
-    const next = this.queue[(this.index + 1) % Math.max(1, this.queue.length)];
+    const next = this.nextInQueue();
     if (next && !this.mixOn) void this.load(next).catch(() => {});
   }
 
@@ -684,11 +702,12 @@ export class Player {
     }
     const next = this.nextInQueue();
     if (!next) return;
-    void this.load(next).then((N) => {
+    this.coming++;
+    void this.load(next).finally(() => this.coming--).then((N) => {
       if (this.live?.loaded !== L || this.pending) return;
       this.index = placeOf(this.queue, this.index + 1, next);
       this.seam(N, Math.max(this.ctx.currentTime + 0.05, this.when(L.buffer.duration)), 0, 0, { why: "start" });
-    });
+    }, () => {}); // said by load; the next look at the clock chooses again
   }
 
   private nextInQueue(): Track | null {
@@ -699,8 +718,11 @@ export class Player {
     return null;
   }
 
-  /** A cross-song move from the walk (or Next): at its bar, with the portal's timing. */
-  private async issueMove(m: Move, now = false): Promise<void> {
+  /**
+   * A cross-song move from the walk, or `byHand` from Next: at its bar, with the portal's timing.
+   * Whatever was planned while the song opened (a jump, a speed change, End on time) gives way to Next.
+   */
+  private async issueMove(m: Move, byHand = false): Promise<void> {
     const L = this.live?.loaded;
     if (!L || !L.barT) return;
     if (m.kind === "end") {
@@ -708,30 +730,43 @@ export class Player {
       return;
     }
     const target = this.byId.get(m.to);
-    if (!target) return;
+    if (!target) {
+      this.walker?.markBad(m.to); // not in this folder: the walk must not choose it again
+      return;
+    }
     const n = L.barT.length - 1;
     const atEnd = m.at >= n;
     let N: Loaded;
+    this.coming++;
     try {
       N = await this.load(target);
     } catch {
       return;
+    } finally {
+      this.coming--;
     }
-    if (this.live?.loaded !== L || this.pending) return;
-    if (this.ending && !now && m.at >= 0) return; // End on time took over while this song loaded; a Next still goes
+    if (this.pending && this.ctx.currentTime >= this.pending.at) this.tick(); // it is playing already: a hidden tab's clock runs slowly
+    if (this.live?.loaded !== L) return;
+    if (this.pending && byHand && (this.pending.why === "jump" || this.pending.why === "speed")) this.cancelPending();
+    if (this.pending) return;
+    if (this.ending && !byHand && m.at >= 0) return; // End on time took over while this song loaded; a Next still goes
     const early = Seams.earlyMs(m.kind, m.toBar) / 1000;
     const land = N.barT && m.toBar > 0 ? N.barT[Math.min(m.toBar, N.barT.length - 2)] + m.offsetMs / 1000 + early : 0;
     let when: number;
-    if (now || m.at < 0) {
+    if (m.at < 0) {
       when = this.ctx.currentTime + 0.08;
     } else {
       when = this.when(atEnd ? L.buffer.duration : L.barT[m.at] + early);
       if (when < this.ctx.currentTime + 0.02) {
         if (atEnd) when = this.ctx.currentTime + 0.05;
-        else if (this.lastBar + 1 < n) {
-          when = this.when(L.barT[this.lastBar + 1]); // decoding took too long: the next downbeat
-          if (when < this.ctx.currentTime + 0.02) return;
-        } else return;
+        else {
+          // Decoding took too long: the next downbeat, by the song's own clock (the last tick may be old).
+          let b = barAt(L.barT, this.position()) + 1;
+          if (b < n && this.when(L.barT[b]) < this.ctx.currentTime + 0.02) b++;
+          if (b < n) when = this.when(L.barT[b]);
+          else if (byHand) when = this.ctx.currentTime + 0.08;
+          else return;
+        }
       }
     }
     const came: [string, number, number] | undefined = m.kind === "portal" ? [L.track.id, m.at, m.toBar] : undefined;
@@ -749,6 +784,7 @@ export class Player {
     }
     if (songChanged) {
       this.jumps = 0;
+      this.stuck = { tries: 0, at: 0 };
       this.letGoOfEnding(); // another song: End on time was for the one before
       if (prev && this.entered) this.walker?.left();
       this.songStartMs = performance.now();
@@ -756,6 +792,7 @@ export class Player {
       L.walk?.newVisit();
       const i = placeOf(this.queue, this.index, L.track); // its next turn: a queue may hold a song twice
       this.upNextArrived(L.track.file); // Play next: a pick has come
+      this.trail.arrived(L.track);
       if (i >= 0) this.index = i;
       if (prev && (seg.why === "move" || seg.why === "skip")) {
         this.emit({ type: "portal", kind: seg.move?.kind ?? "cut", title: L.track.title, pair: seg.move?.kind === "portal" ? seg.move.pair : "" });
@@ -782,18 +819,23 @@ export class Player {
 
   // ── what the owner does ────────────────────────────────────────────────────
 
-  private async startNow(t: Track, why: Seg["why"] = "start"): Promise<void> {
+  private async startNow(t: Track, why: Seg["why"] = "start", orNext = false): Promise<void> {
+    const turn = ++this.asked;
     this.loading = true;
     this.emit();
     try {
       const N = await this.load(t);
+      if (turn !== this.asked) return; // another song was asked for meanwhile
       this.wantPlaying = true;
       if (this.ctx.state !== "running") await this.ctx.resume();
+      if (turn !== this.asked) return;
       this.seam(N, this.ctx.currentTime + 0.06, 0, this.live ? SWITCH_S : 0, { why });
     } catch {
-      /* reported by load */
+      // Reported by load. A station whose first song won't open starts with the next one.
+      const nxt = orNext && turn === this.asked ? this.nextInQueue() : null;
+      if (nxt) return void (await this.startNow(nxt, why, true));
     } finally {
-      this.loading = false;
+      if (turn === this.asked) this.loading = false;
       this.emit();
     }
   }
@@ -981,7 +1023,7 @@ playNext(t: Track): boolean {
     this.mixOn = this.shuffle || this.stationIndex === ARC || this.stationIndex === LIKE; // the Tempo arc and More like this always walk
     this.leaveJukebox();
     if (this.mix) this.mix.pool = new Set(pool.map((t) => t.id).filter(Boolean));
-    void this.startNow(queue[0]);
+    void this.startNow(queue[0], "start", !picked);
   }
 
   /** Shuffled: one version per song in random order (Late Night: any slowed one). In order: the crate's order. */
@@ -1046,11 +1088,11 @@ playNext(t: Track): boolean {
     const i = this.wantSpeed;
     this.wantSpeed = null;
     if (i == null || i === this.speedIndex) return;
-    const old = this.rate;
+    const old = this.rateOf(this.live?.loaded);
     this.speedIndex = i;
     if (this.endsAt != null) {
       const from = this.pausedAt || Date.now();
-      this.endsAt = from + wallMsLeft(this.endsAt - from, old, this.rate);
+      this.endsAt = from + wallMsLeft(this.endsAt - from, old, this.rateOf(this.live?.loaded));
     }
     this.matchRate();
     this.emit();
@@ -1059,7 +1101,7 @@ playNext(t: Track): boolean {
   /** The part playing goes on at the speed chosen, from the same place (nothing else scheduled). */
   private matchRate(): void {
     const s = this.live;
-    if (!s || this.pending || s.rate === this.rate) return;
+    if (!s || this.pending || s.rate === this.rateOf(s.loaded)) return;
     const when = this.ctx.currentTime + 0.06;
     this.seam(s.loaded, when, Math.min(songAt(s, when), s.loaded.buffer.duration - 0.05), SWITCH_S, { why: "speed" });
   }
@@ -1112,14 +1154,14 @@ playNext(t: Track): boolean {
     if (!(hard && this.forever) && this.mixActive && this.entered && this.mix) {
       const m = this.mix.nextNow(bar);
       if (m) {
-        void this.issueMove(hard ? { ...m, kind: "cut", at: -1 } : m);
+        void this.issueMove(hard ? { ...m, kind: "cut", at: -1 } : m, true);
         return;
       }
     }
     if (this.forever || this.mixActive) {
       const m = this.mix && this.entered ? this.mix.newSong(bar) : null;
       if (m) {
-        void this.issueMove(m);
+        void this.issueMove(m, true);
         return;
       }
       const v = this.inVersus ? this.versus!.side : null;
@@ -1143,7 +1185,7 @@ playNext(t: Track): boolean {
       j.markBad(m.to); // not in this folder: plan around it
       return;
     }
-    void this.issueMove(m);
+    void this.issueMove(m, true);
   }
 
   /** Previous: the song before when it has only just started, else from the top. */
@@ -1165,7 +1207,10 @@ playNext(t: Track): boolean {
       this.lastBar = -2;
       return;
     }
-    if (this.position() < 5 && this.index > 0 && !this.mixOn) {
+    if (this.position() < 5 && this.mixOn) {
+      const t = this.trail.back((x) => !this.isBad(x.file) && !this.notAgainSongs.has(songKey(x)));
+      if (t) return void this.startNow(t, "skip");
+    } else if (this.position() < 5 && this.index > 0) {
       this.index--; // the song before, not an earlier turn of the same song
       void this.startNow(this.queue[this.index], "skip");
       return;

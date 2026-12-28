@@ -1,4 +1,5 @@
 import type { AnalyseResult } from "../analysis/pipeline";
+import { NotReady } from "../analysis/limits";
 import type { LocalSource } from "./local";
 import type { SongEntry, SongStore } from "./store";
 
@@ -28,12 +29,15 @@ const lengthOf = (bundle: string): number => {
 /**
  * Works through the folder in the background, one song at a time: analyses each song this browser
  * hasn't seen (or whose file changed), then looks up its lyrics if allowed. Resumable:
- * everything is stored as it goes, so a reload carries on where it stopped.
+ * everything is stored as it goes, so a reload carries on where it stopped. False when the listening
+ * model could not be had (offline before its first download): it stops, and no song is blamed.
  */
-export async function runQueue(d: QueueDeps): Promise<void> {
+export async function runQueue(d: QueueDeps): Promise<boolean> {
   const scanned = new Map(d.local.songs().map((f) => [f.file, f]));
   const fresh = (f: string, e: SongEntry | undefined) =>
     !!e && (e.bundle !== undefined || e.skipped !== undefined) && e.size === scanned.get(f)?.size;
+  // Storage full or blocked: the song still counts for this visit (LocalSource has it), only not for the next.
+  const keep = (e: SongEntry) => d.store.put(e).catch(() => undefined);
   const files = [...scanned.keys()];
   const todo = files.filter((f) => !fresh(f, d.local.entry(f)) || (d.online && needsOnline(d.local.entry(f))));
   const failed = new Set<string>();
@@ -46,28 +50,32 @@ export async function runQueue(d: QueueDeps): Promise<void> {
     let e = d.local.entry(file);
     if (!fresh(file, e)) {
       // Counted before the work, so a song that takes the page down is given up on after two tries.
-      const tries = (e?.size === meta.size ? (e.tries ?? 0) : 0) + 1;
-      e = { file, size: meta.size, id: meta.id, tries };
-      if (tries > 2) {
-        e.skipped = "couldn't analyse";
-        await d.store.put(e);
+      const starts = (e?.size === meta.size ? (e.starts ?? 0) : 0) + 1;
+      e = { file, size: meta.size, id: meta.id, starts };
+      if (starts > 2) {
+        e.skipped = "stopped twice while being read";
+        await keep(e);
         d.local.remember(e);
         d.onSong(e);
         continue;
       }
-      await d.store.put(e);
+      await keep(e);
       try {
         const r = await d.analyse(await d.local.bytes(file));
         if (r.ok) Object.assign(e, { bundle: r.bundle, walk: r.walk });
         else e.skipped = r.skipped;
-      } catch {
+      } catch (err) {
+        if (err instanceof NotReady) {
+          await keep({ ...e, starts: starts - 1 });
+          return false;
+        }
         // Often passing (the worker restarting, the file busy): try once more at the end.
         if (!failed.has(file)) {
           failed.add(file);
           todo.push(file);
           continue;
         }
-        continue; // left for the next visit; its tries count gives up on it at the third
+        continue; // left for the next visit; its starts count gives up on it at the third
       }
     }
     if (d.online && e && needsOnline(e) && e.bundle) {
@@ -76,10 +84,11 @@ export async function runQueue(d: QueueDeps): Promise<void> {
       // A failed lookup (undefined) is tried again on a later visit.
       if (found !== undefined) e = { ...e, lyrics: found };
     }
-    await d.store.put(e!);
+    await keep(e!);
     d.local.remember(e!);
     d.onSong(e!);
   }
+  return true;
 }
 
 const needsOnline = (e: SongEntry | undefined) => !!e?.bundle && e.lyrics === undefined;
