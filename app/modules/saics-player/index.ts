@@ -240,6 +240,8 @@ declare class SaicsPlayerModule extends NativeModule<Events> {
   pickFolder(): Promise<string | null>;
   getFolder(): string | null;
   scanLibrary(): Promise<Track[]>;
+  /** Songs came or went since the last scan (names only: quick). Rejects when the folder can't be read. */
+  folderChanged(): Promise<boolean>;
   refreshAnalysis(): Promise<void>;
   /** What the laptop set aside, from .saics/set_aside_manifest.json (empty if it isn't on the phone). */
   getSetAside(): Promise<{ source: string; dest: string }[]>;

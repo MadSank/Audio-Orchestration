@@ -22,6 +22,16 @@ class MusicFilesTest {
     assertTrue(MusicFiles.song("...Baby One More Time.mp3"))
   }
 
+  /** Opening the app: a rescan only when songs came or went. */
+  @Test fun theFolderChangedWhenSongsCameOrWent() {
+    val tree = "content://x/tree/Music"
+    val known = listOf("$tree/document/a", "$tree/document/b", "content://media/7") // one from Download
+    assertFalse(MusicFiles.changed(setOf("$tree/document/b", "$tree/document/a"), known, tree))
+    assertTrue("deleted", MusicFiles.changed(setOf("$tree/document/a"), known, tree))
+    assertTrue("added", MusicFiles.changed(setOf("$tree/document/a", "$tree/document/b", "$tree/document/c"), known, tree))
+    assertFalse("a folder that lists nothing may be a card taken out: keep the library", MusicFiles.changed(emptySet(), known, tree))
+  }
+
   @Test fun foldersSetAsideDeletedOrHiddenArentWalked() {
     for (n in listOf("_set_aside", ".saics", ".trashed-1767225600-Album", ".thumbnails")) assertFalse(n, MusicFiles.folder(n))
     for (n in listOf("Album", "...And Justice for All")) assertTrue(n, MusicFiles.folder(n))

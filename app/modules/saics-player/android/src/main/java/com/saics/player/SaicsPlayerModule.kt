@@ -219,6 +219,33 @@ class SaicsPlayerModule : Module() {
       }
     }
 
+    /** Whether songs came or went since the last scan: names only, so it can be asked whenever the app opens. */
+    AsyncFunction("folderChanged") { promise: Promise ->
+      val folder = prefs.getString("folder", null) ?: return@AsyncFunction promise.resolve(false)
+      val tree = Uri.parse(folder)
+      val found = HashSet<String>()
+      val cols = arrayOf(
+        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE,
+      )
+      fun walk(docId: String) {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        context.contentResolver.query(children, cols, null, null, null)?.use { c ->
+          while (c.moveToNext()) {
+            val name = c.getString(1) ?: continue
+            if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+              if (MusicFiles.folder(name)) walk(c.getString(0))
+            } else if (MusicFiles.song(name)) {
+              found.add(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)).toString())
+            }
+          }
+        }
+      }
+      walk(DocumentsContract.getTreeDocumentId(tree))
+      onService(promise) { svc -> MusicFiles.changed(found, svc.library.map { it.uri }, folder) }
+    }
+
     AsyncFunction("getSetAside") { promise: Promise ->
       val folder = prefs.getString("folder", null)
       val doc = prefs.getString("saicsDoc", null)

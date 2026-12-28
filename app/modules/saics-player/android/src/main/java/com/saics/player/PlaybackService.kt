@@ -410,6 +410,7 @@ class PlaybackService : MediaLibraryService() {
         else -> endStep = -1 // off, or lost (a seek moved the song)
       }
       "error" -> feedback.confirm("error", detail)
+      "stranded" -> { player.pause(); feedback.confirm("error", detail) }
       "jumped" -> detail.split("|", limit = 3).let { (from, to, uri) -> rode("jump", uri, from.toDouble(), to.toDouble()) }
       "mixed" -> rode("mix", detail)
     }

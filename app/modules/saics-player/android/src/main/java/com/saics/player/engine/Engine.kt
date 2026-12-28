@@ -148,6 +148,7 @@ class Engine(private val context: Context, private val listener: Listener) {
   private var executedSeen = 0
   private var starvedSeen = 0
   private val bad = Bans() // songs that wouldn't open or decode just now (the bans run out)
+  private val stranded = Stranded()
   private var skipTo: String? = null // a skip's target: it arrives with the two hands, like a portal
 
   // Mix Web (P4a).
@@ -411,6 +412,20 @@ class Engine(private val context: Context, private val listener: Listener) {
   fun play() {
     renderer.playing = true
     LockSupport.unpark(audioThread)
+    post {
+      if (nothingToPlay()) { // the folder may be back: try them all again
+        bad.forgiveAll()
+        queue.getOrNull(index)?.let { intent = Intent(Kind.TRACK, it) }
+      }
+    }
+  }
+
+  /** Nothing sounds, nothing is on its way, and no song in the queue will open. */
+  private fun nothingToPlay(): Boolean {
+    if (queue.isEmpty() || intent != null || moveRetry != null || renderer.pending.get() != null) return false
+    val cur = loaded.getOrNull(renderer.slot)
+    if (cur != null && (!cur.pcm.complete || renderer.frame < cur.pcm.frames)) return false
+    return nextInQueue() == null
   }
 
   fun pause() {
@@ -767,6 +782,10 @@ class Engine(private val context: Context, private val listener: Listener) {
       jumpPending = null // dropped (Forever turned off, or a button replaced it)
     }
     resolveIntent()
+    if (stranded.check(renderer.playing && nothingToPlay())) {
+      renderer.playing = false // the service pauses too
+      event("stranded", "None of these songs will open. Check the music folder, then press play.")
+    }
     val cur = loaded.getOrNull(cs) ?: run { preload(); return }
     if (cur.song.id != rateTrack || speedChoice != rateChoice) { // Speed is set per song, from its tempo
       rateTrack = cur.song.id
