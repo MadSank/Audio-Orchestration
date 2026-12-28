@@ -100,6 +100,7 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Tempo read by the small tracker (phone and browser), measured on 96 random songs of the library against the PC: 88 the same, 1 at half, 1 at double, 6 otherwise off (mostly songs without a steady tempo). Left as it is: a correction would risk more songs than it helps.
 - `bundle-check` passed a store bundle signed with the debug key, which Play refuses: the build falls back to that key without a word when the upload key's lines are missing or misspelled. It fails now, and says so; so does an unsigned bundle. The bundle on disk is debug-signed, as expected until the upload key exists.
 - The 82 tests that keep the owner's top-rated jumps skipped unless the music folder was named by hand. They find it by themselves on this PC now (from `desktop/.env.local`, not in git), and all 82 jumps are still there. 575 engine tests pass, 1 skipped.
+- Jukebox plan (an open item): beside its three buttons a pinned song had room for about nine letters on the phone, and its tempo and key were cut too. The buttons are under the text now, and titles may take two lines, on the website as well.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).

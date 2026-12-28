@@ -176,7 +176,8 @@ button { font: inherit; color: inherit; }
 .plan-line .word { padding: 2px 8px; }
 .plan-rows { list-style: none; margin: 4px 0; padding: 0; }
 .plan-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; }
-.plan-row .row-title { color: var(--paper-dim); }
+.plan-row .row-title { color: var(--paper-dim); white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+.plan-row .row-note { white-space: normal; }
 .plan-row.pinned .row-title { color: var(--paper); font-size: 20px; }
 .plan-row.pinned > span > .row-note:first-of-type, .plan-row.pinned .plan-slot { color: var(--vermilion); }
 .plan-row.now { opacity: 0.55; }

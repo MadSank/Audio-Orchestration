@@ -12,3 +12,9 @@ it("the Crate's row of words wraps", () => {
   const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
   expect(css).toMatch(/\.crate-modes\s*\{[^}]*flex-wrap:\s*wrap/);
 });
+
+// Beside its three buttons a pinned song had room for about 15 letters.
+it("titles in the Jukebox plan wrap", () => {
+  const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.plan-row \.row-title\s*\{[^}]*white-space:\s*normal/);
+});

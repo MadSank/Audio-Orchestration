@@ -277,7 +277,7 @@ export default function Plan() {
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
                 <Pressable onPress={() => choose(item)} accessibilityRole="button" style={({ pressed }) => [s.found, { opacity: pressed ? 0.6 : 1 }]}>
-                  <Head size={19} numberOfLines={1}>{displayName(item.name).title}</Head>
+                  <Head size={19} numberOfLines={2}>{displayName(item.name).title}</Head>
                   <Mono>{playable(item).length > 1 ? `${playable(item).length} versions, choose one` : `${Math.round(main(item).bpm)} bpm, ${main(item).camelot}`}</Mono>
                 </Pressable>
               )}
@@ -300,7 +300,7 @@ export default function Plan() {
               {waiting.map((x) => (
                 <View key={`pin ${x.uri}`} style={s.inc}>
                   <View style={{ flex: 1 }}>
-                    <Head size={17} numberOfLines={1}>{displayName(versionOf.get(x.uri)?.title ?? x.uri).title}</Head>
+                    <Head size={17} numberOfLines={2}>{displayName(versionOf.get(x.uri)?.title ?? x.uri).title}</Head>
                     <Mono c={color.ember}>{`PINNED · SLOT ${x.slot}${playing ? " · AFTER RE-PLAN" : ""}`}</Mono>
                   </View>
                   <Word label="×" size={22} onPress={() => unpin(x.uri)} accessibilityLabel="Unpin" style={s.step} />
@@ -309,7 +309,7 @@ export default function Plan() {
               {includes.map((x) => (
                 <View key={x.uri} style={s.inc}>
                   <View style={{ flex: 1 }}>
-                    <Head size={17} numberOfLines={1}>{displayName(versionOf.get(x.uri)?.title ?? x.uri).title}</Head>
+                    <Head size={17} numberOfLines={2}>{displayName(versionOf.get(x.uri)?.title ?? x.uri).title}</Head>
                     {ranging === x.uri ? (
                       <View style={s.line}>
                         <Narrow>Somewhere from slot</Narrow>
@@ -361,7 +361,7 @@ export default function Plan() {
                 <Mono size={22} c={item.pinned ? color.ember : color.paperDim} style={s.slot}>{item.slot}</Mono>
               )}
               <View style={{ flex: 1 }}>
-                <Head size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={1}>{displayName(item.title).title}</Head>
+                <Head size={item.pinned ? 21 : 18} c={item.pinned ? color.paper : color.paperDim} numberOfLines={2}>{displayName(item.title).title}</Head>
                 <Mono c={item.pinned ? color.ember : color.paperDim}>
                   {item.slot === nowSlot ? "Playing, " : ""}{item.pinned ? (item.slot <= nowSlot || pinnedNow(item) ? "pinned" : "unpinned") : item.included ? "included" : "bridge"}{item.uri && versionOf.get(item.uri) && versionOf.get(item.uri)!.version !== "original" ? `, ${versionLabel(versionOf.get(item.uri)!.version)}` : ""}, {Math.round(item.bpm)} bpm, <Mono c={keyColor(item.camelot)}>{item.camelot}</Mono>
                 </Mono>
@@ -370,16 +370,17 @@ export default function Plan() {
                     ↓ {item.handoff === "portal" ? `Portal ${item.score.toFixed(2)}` : "Cut on the phrase"}
                   </Mono>
                 ) : null}
+                {/* under the text: beside it they left the title nine letters */}
+                {pinnedNow(item) && item.uri && item.slot > nowSlot ? (
+                  <View style={s.moves}>
+                    <Word label="‹" size={24} onPress={() => move(item.uri!, -1)} accessibilityLabel="Earlier" style={s.step} />
+                    <Word label="›" size={24} onPress={() => move(item.uri!, 1)} accessibilityLabel="Later" style={s.step} />
+                    <Word label="×" size={22} onPress={() => unpin(item.uri!)} accessibilityLabel="Unpin" style={s.step} />
+                  </View>
+                ) : null}
               </View>
               {!item.pinned && item.slot > nowSlot && item.trackId ? (
                 <Word label="↻" size={22} onPress={() => reroll(item)} accessibilityLabel={item.included ? "Play this song in another slot" : "Another song here"} style={s.step} />
-              ) : null}
-              {pinnedNow(item) && item.uri && item.slot > nowSlot ? (
-                <View style={s.moves}>
-                  <Word label="‹" size={24} onPress={() => move(item.uri!, -1)} accessibilityLabel="Earlier" style={s.step} />
-                  <Word label="›" size={24} onPress={() => move(item.uri!, 1)} accessibilityLabel="Later" style={s.step} />
-                  <Word label="×" size={22} onPress={() => unpin(item.uri!)} accessibilityLabel="Unpin" style={s.step} />
-                </View>
               ) : null}
             </View>
           )}
@@ -420,7 +421,7 @@ const s = StyleSheet.create({
   slot: { width: 44, textAlign: "right" },
   slotTap: { textDecorationLine: "underline" },
   slotInput: { fontFamily: font.text, fontSize: 22, color: color.ember, borderBottomWidth: 1, borderColor: color.vermilion, paddingVertical: 0 },
-  moves: { flexDirection: "row", alignItems: "center" },
+  moves: { flexDirection: "row", alignItems: "center", marginLeft: -18 },
   inc: { flexDirection: "row", alignItems: "center", minHeight: 64, paddingVertical: 4, gap: 8 },
   rangeInput: { fontFamily: font.text, fontSize: 18, color: color.paper, borderBottomWidth: 1, borderColor: color.paper, paddingVertical: 0, minWidth: 36, textAlign: "center" },
   bar: { flexDirection: "row", justifyContent: "space-between" },
