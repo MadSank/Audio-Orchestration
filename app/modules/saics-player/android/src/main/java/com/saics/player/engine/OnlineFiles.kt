@@ -32,7 +32,7 @@ class OnlineFiles(private val dir: File) {
   @Synchronized fun saveLyrics(id: String, text: String?) {
     if (!plain(id)) return
     dir.mkdirs()
-    if (text != null) File(dir, "$id.lrc").writeText(text)
+    if (text != null) File(dir, "$id.lrc").save(text) // in one step: half a file would count as the song's lyrics
     mark(id, 'l')
   }
 

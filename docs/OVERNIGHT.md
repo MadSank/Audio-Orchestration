@@ -1,6 +1,6 @@
 # Overnight log, 2026-12-28
 
-The owner set the loop before sleeping: finish open work, hunt for bugs, fix them, find new work, repeat.
+The owner set the loop before sleeping: finish open work, hunt for bugs, fix them, find new work, repeat. In the morning: it goes on until the owner says stop.
 
 **Allowed tonight:** the graphics card, and one fresh Drive backup in the morning.
 **Not allowed:** pushing or publishing anything (the owner reviews first). The phone isn't connected.
@@ -74,6 +74,11 @@ Each one with a test that failed first. All 457 engine tests pass afterwards (83
 - Phone, Versions with nothing playing asked for a tap on a record with no rings. Now it says to play a song.
 - Tried while music played, muted (07:23 to 07:31), nothing wrong: all ten sounds and back to Normal, quick taps on Sound, the rings, seeking and skipping quickly, lyrics on and off.
 - Explainer page: its app pictures were from early November, one with "Official Lyric Video" as the title. Now the current screens with made-up names, the Ride screen too. The button list said Next x3 is "Slower or faster"; it is the next sound. The front page on GitHub shows the same pictures, so it is right as soon as the website is published.
+- **Website, the published version could not read songs (since 8 December, live now).** In a folder the PC program hasn't analysed, the listening part looked for its files at the wrong address and stopped, so every song just played straight through: no jumps, no portals. Folders with `.saics` were not affected. It worked on the dev server, which is why the tests didn't show it. Fixed 07:53, tried on a published-style copy in a sub-folder: two made-up tracks read in 15 s. The build now refuses that kind of address. Songs already given up on because of it are read again.
+- Website: when the listening part can't be downloaded, no song is blamed for it any more (three such visits marked songs as unreadable for good), and the page says so.
+- Website: "opens offline" was only true from the second visit; the first one left an empty page. Now one visit is enough (tried with the server off). Files of older builds are let go.
+- Website: once a folder was open there was no way to choose another. "Another folder" is now in the Keys panel. The browser's own folder window can't be tried automatically, so that last click is untried.
+- Phone in airplane mode (07:58, muted, 0 crashes): opens, plays, skips, lyrics button, back online: all fine. Looked-up lyrics are now saved in one step.
 
 ## On its own branch: `phone-portals` (not on v6, waiting for the owner)
 The phone finds portals between songs it read itself, for people without the PC. The website already does this for plain folders, but 71% of those portals leave in the middle of a sung line (the PC's: 0%).
@@ -84,13 +89,14 @@ The phone finds portals between songs it read itself, for people without the PC.
 - The network was trained on the owner's own music collection. That is worth a thought before it goes into a public app.
 
 ## Waiting for the owner
+- **The live website can't read songs for visitors** (see above). The fix is on `v6`; publishing it needs your OK. `phone-portals` has the same fault in its own copy of `worker.ts`: keep `v6`'s way when merging.
 - Review tonight's work on `v6`, then decide about pushing. The live website still has the faults listed above.
-- Install the new phone build (made 07:40 from `v6`, all fixes in it) when the phone is plugged in.
+- Install the new phone build (made 07:40 from `v6`; only the small lyrics-saving change is newer) when the phone is plugged in.
 - Store bundle rebuilt at 07:42, same fixes: `app/android/app/build/outputs/bundle/release/app-release.aab` (112 MB). It has no personal text or music in it. It carries the debug signature, so it can't go to the Play Store until you make your upload key and it is built again with it.
 - `phone-portals`: listen to some of its portals, then decide whether it goes in.
 - Previous after a portal: a portal lands in the middle of a song, so Previous starts that song from the top, even 2 seconds after arriving. Going back to the song you came from may feel more natural. Not changed: it's your rule ("within 5 s of the start").
 - Wording to decide: "Your whole library, one long walk through portals" (Infinite Ride) also shows for people whose songs have no portals. It would be true if `phone-portals` goes in.
-- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests (1 skipped) by 06:35, not changed since; 75 app tests at 07:33. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
+- Checks: 489 engine tests (83 skipped) at 03:37, not changed since; 317 phone player tests and 256 website tests by 06:35; 75 app tests at 07:33; 268 website tests (1 skipped) at 07:55, and the phone player and app tests again at 08:00. All passing. One run of the phone player tests crashed inside Java itself while the emulator was also open; the rerun passed, and Windows logged no new processor error.
 - A sideways tablet: on Now playing the song title lies over the edge of the record. Usable; whether tablets deserve their own layout is a design choice.
 - Drive backup: `saics-backup-2026-12-28.zip` (71 MB) beside yesterday's, same contents plus ten reports, all branches up to 265bfba. Restore tested. Upload confirmed at 05:47. Commits after that one are only on the laptop.
 
