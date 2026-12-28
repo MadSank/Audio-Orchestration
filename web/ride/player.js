@@ -27,8 +27,9 @@ export class Player {
     });
   }
   #send(i) { if (this.songs[i]) this.deck.port.postMessage({ type: "song", i, samples: this.songs[i].samples }); }
+  /** Call it on every press: a finger going down isn't enough for a browser to allow sound, and a call can take it away. */
   async wake() {
-    if (this.waking) return this.waking;
+    if (this.waking) { if (this.ctx.state !== "running") this.ctx.resume(); return this.waking; }
     this.waking = (async () => {
       this.ctx = new AudioContext({ sampleRate: SR });
       this.ctx.resume();
